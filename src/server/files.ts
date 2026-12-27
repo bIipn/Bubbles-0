@@ -135,11 +135,30 @@ export function writeJson(file: string, data: unknown, opts: { secret?: boolean 
   writeFile(file, JSON.stringify(data, null, 2) + "\n", opts);
 }
 
+/** The path with every link in it followed, as far as it exists. What isn't there yet keeps its name. */
+export function realOf(full: string): string {
+  const tail: string[] = [];
+  for (let probe = path.resolve(full); ; ) {
+    try {
+      return path.join(fs.realpathSync.native(/*turbopackIgnore: true*/ probe), ...tail);
+    } catch {
+      const parent = path.dirname(probe);
+      if (parent === probe) return path.resolve(full);
+      tail.unshift(path.basename(probe));
+      probe = parent;
+    }
+  }
+}
+
 /** True for the app's own folders, where settings and sign-ins are. */
 export function isPrivate(full: string): boolean {
   // To a Mac or a Windows computer, .app and .APP are the same folder.
   const same = (p: string) => (LINUX ? p : p.toLowerCase()) + path.sep;
-  return [APP, ACCOUNTS].some((dir) => same(full).startsWith(same(fs.existsSync(dir) ? fs.realpathSync(dir) : dir)));
+  // A folder can be reached by more than one path: through a link, and on Windows by a short name
+  // (RUNNER~1). Both the path as written and the place it really is are looked at, on both sides.
+  const both = (p: string) => [...new Set([path.resolve(p), realOf(p)])].map(same);
+  const ours = [APP, ACCOUNTS].flatMap(both);
+  return both(full).some((f) => ours.some((dir) => f.startsWith(dir)));
 }
 
 /**

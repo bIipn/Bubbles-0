@@ -19,7 +19,7 @@ const installed = (name) => dirs.map((d) => path.join(d, name)).find((f) => fs.e
 const ids = ["claude", "chatgpt", "grok", "gemini"].filter((id) => !PROGRAM[id] || installed(PROGRAM[id]));
 
 // ── Everything it needs, in a folder of its own ─────────────────────────────
-const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "bubbles-models-")));
+const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "bubbles-models-")));
 const standins = await start();
 const clis = path.join(home, "clis");
 fs.mkdirSync(clis);

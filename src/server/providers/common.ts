@@ -184,7 +184,7 @@ function toolFolders(tool: Tool): string[] {
  * is told to keep its model out of these, in every mode.
  */
 export function privatePlaces(): { path: string; folder: boolean }[] {
-  const real = secretPaths().filter((p) => fs.existsSync(/*turbopackIgnore: true*/ p)).flatMap((p) => [p, fs.realpathSync(/*turbopackIgnore: true*/ p)]);
+  const real = secretPaths().filter((p) => fs.existsSync(/*turbopackIgnore: true*/ p)).flatMap((p) => [p, fs.realpathSync.native(/*turbopackIgnore: true*/ p)]);
   return [...new Set(real)].map((p) => ({ path: p, folder: fs.statSync(/*turbopackIgnore: true*/ p).isDirectory() }));
 }
 

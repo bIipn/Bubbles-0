@@ -57,13 +57,34 @@ test("a project can't reach outside its folder, or into the app's own", async ()
       return false;
     }
   })();
-  assert.equal(await files.resolveInside(root, "a/b.txt"), path.join(fs.realpathSync(root), "a", "b.txt"));
+  assert.equal(await files.resolveInside(root, "a/b.txt"), path.join(fs.realpathSync.native(root), "a", "b.txt"));
   await assert.rejects(files.resolveInside(root, "../x"), /outside/);
   if (linked) await assert.rejects(files.resolveInside(root, "way-out/x"), /outside/);
   else assert.ok(process.platform === "win32", "links can always be made on a Mac and on Linux");
   await assert.rejects(files.resolveInside(root, "/etc/hosts"), /outside/);
   store.saveSettings({ geminiKey: "test" });
   await assert.rejects(files.resolveInside(files.ROOT, ".app/settings.json"), /sign-ins/);
+});
+
+test("the app's own folder is known by every path that leads to it", () => {
+  store.saveSettings({ geminiKey: "test" });
+  const inside = path.join(files.APP, "settings.json");
+  assert.ok(files.isPrivate(inside));
+  assert.ok(files.isPrivate(fs.realpathSync.native(inside)), "by where it really is: a Mac keeps this folder behind a link, and Windows may write a short name");
+  assert.ok(files.isPrivate(path.join(files.APP, "not-there-yet.json")));
+  assert.ok(files.isPrivate(path.join(fs.realpathSync.native(files.APP), "not-there-yet.json")));
+  assert.ok(!files.isPrivate(path.join(files.ROOT, "projects", "general", "notes.md")));
+  assert.ok(!files.isPrivate(`${files.APP}-backup`), "a folder that only starts with the same letters is another folder");
+  // Through a link made later, too.
+  const door = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "bubbles-door-")), "in");
+  try {
+    fs.symlinkSync(files.ROOT, door, "dir");
+  } catch {
+    return; // Windows only lets some accounts make links.
+  }
+  assert.ok(files.isPrivate(path.join(door, ".app", "settings.json")));
+  assert.ok(files.isPrivate(path.join(door, ".accounts", "claude", "x", ".credentials.json")));
+  assert.ok(!files.isPrivate(path.join(door, "memory", "work.md")));
 });
 
 test("every tool is told to stay out of the app's own folder", () => {

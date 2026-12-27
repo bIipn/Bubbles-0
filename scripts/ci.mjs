@@ -41,7 +41,16 @@ child.on("close", (code, signal) => {
   if (code === 0) return console.log(`\n${title}: done in ${took}`);
   // Without the colours and the lines that only draw progress.
   const plain = printed.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/\r(?!\n)/g, "\n");
+  const how = `${signal ? `Stopped by ${signal}` : `Ended with code ${code}`} after ${took}.`;
+  // The tests list what failed at the end. Each one gets a note of its own, so none is cut off.
+  const failing = plain.split(/\n✖ failing tests:\n/)[1];
+  if (failing) {
+    const each = failing.split(/\n(?=test at )/).map((t) => t.trim()).filter(Boolean);
+    for (const t of each.slice(0, 9)) note("error", `${title} failed on ${where}: ${t.split("\n")[1]?.replace(/^✖ /, "").replace(/ \([\d.]+ms\)$/, "") ?? "a test"}`, t.slice(0, 3500));
+    if (each.length > 9) note("error", `${title} failed on ${where}`, `${how}\n\nAnd ${each.length - 9} more:\n${each.slice(9).map((t) => t.split("\n")[1] ?? t).join("\n")}`);
+    process.exit(code || 1);
+  }
   const lines = plain.split("\n").map((l) => l.trimEnd()).filter((l, i, all) => l || all[i - 1]);
-  note("error", `${title} failed on ${where}`, `${signal ? `Stopped by ${signal}` : `Ended with code ${code}`} after ${took}.\n\n${lines.slice(-70).join("\n").slice(-6000)}`);
+  note("error", `${title} failed on ${where}`, `${how}\n\n${lines.slice(-70).join("\n").slice(-6000)}`);
   process.exit(code || 1);
 });

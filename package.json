@@ -19,7 +19,7 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 4141",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.ts",
+    "test": "node --test --test-reporter=spec tests/*.test.ts",
     "test:models": "node tests/models.mjs",
     "test:computer": "node tests/computer.mjs",
     "bundle": "node scripts/bundle.mjs",

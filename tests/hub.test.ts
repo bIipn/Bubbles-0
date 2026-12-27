@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { after, test } from "node:test";
 import type { Mode } from "../src/shared/types.ts";
 
@@ -43,7 +44,8 @@ test("what needs a yes", () => {
 
 test("a connection asks, and no means no", async () => {
   const server = path.join(home, "server.mjs");
-  const sdk = path.join(process.cwd(), "node_modules/@modelcontextprotocol/sdk/dist/esm/server");
+  // As an address, so it reads the same on Windows, where a path has backslashes and a drive letter.
+  const sdk = pathToFileURL(path.join(process.cwd(), "node_modules/@modelcontextprotocol/sdk/dist/esm/server")).href;
   fs.writeFileSync(
     server,
     `import { McpServer } from "${sdk}/mcp.js"; import { StdioServerTransport } from "${sdk}/stdio.js";
@@ -51,7 +53,7 @@ test("a connection asks, and no means no", async () => {
      s.registerTool("post", { description: "Post it" }, async () => ({ content: [{ type: "text", text: "posted" }] }));
      await s.connect(new StdioServerTransport());`,
   );
-  const id = connections.addConnection({ name: "Notice board", command: `${process.execPath} ${server}` });
+  const id = connections.addConnection({ name: "Notice board", command: `"${process.execPath}" "${server}"` });
   assert.equal(id, "notice-board");
 
   const thread = chat("ask");
