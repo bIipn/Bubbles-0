@@ -62,7 +62,8 @@ test("signing in names the right folder", () => {
 test("no model gets to see anyone's sign-in", () => {
   const id = accounts.inUse("claude");
   const secret = path.join(accounts.homeFor("claude", id)!, ".credentials.json");
-  assert.ok(common.privateRules("claude").some((r) => r.includes(secret.split(path.sep).join("/")) && r.startsWith("Read(")), "also before it has been signed in");
+  // Written the way Claude Code reads a full path, which on Windows starts with the drive as a folder.
+  assert.ok(common.privateRules("claude").includes(`Read(${common.rulePath(secret, "claude")})`), "also before it has been signed in");
   fs.writeFileSync(secret, "{}");
   assert.ok(common.privatePlaces().some((p) => p.path === secret));
   assert.ok(files.isPrivate(secret), "and the app's own file list leaves it out");
