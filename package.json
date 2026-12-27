@@ -1,0 +1,67 @@
+{
+  "name": "bubbles",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "One chat, four AI models, on the plans you already have.",
+  "homepage": "https://github.com/bIipn/Bubbles-0#readme",
+  "bugs": "https://github.com/bIipn/Bubbles-0/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bIipn/Bubbles-0.git"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "dev": "next dev -H 127.0.0.1 -p 4141",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 4141",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "test:models": "node tests/models.mjs",
+    "test:computer": "node tests/computer.mjs",
+    "bundle": "node scripts/bundle.mjs",
+    "app": "npm run bundle && electron desktop",
+    "dist": "npm run bundle && electron-builder --config electron-builder.config.cjs",
+    "pack:npm": "node scripts/pack-npm.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.357",
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-semi-condensed": "5.3.1",
+    "@fontsource/commit-mono": "5.3.1",
+    "@google/genai": "3.12.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@nut-tree-fork/libnut-darwin": "2.7.5",
+    "@nut-tree-fork/libnut-win32": "2.7.5",
+    "@playwright/mcp": "0.0.88",
+    "cross-spawn": "8.0.0",
+    "jpeg-js": "0.4.4",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "uqr": "0.1.3",
+    "x11": "4.4.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "resedit": "3.1.1",
+    "typescript": "7.1.2"
+  },
+  "main": "desktop/main.cjs",
+  "bin": {
+    "bubbles": "bin/bubbles.mjs"
+  },
+  "optionalDependencies": {
+    "@hurdlegroup/robotjs": "0.12.3"
+  }
+}

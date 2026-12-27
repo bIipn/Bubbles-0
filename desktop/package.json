@@ -1,0 +1,15 @@
+{
+  "name": "bubbles",
+  "productName": "Bubbles",
+  "version": "0.3.0",
+  "private": true,
+  "description": "One chat, four AI models, on the plans you already have.",
+  "author": {
+    "name": "Bubbles",
+    "email": "nobody@bubbles.invalid"
+  },
+  "license": "UNLICENSED",
+  "main": "main.cjs",
+  "homepage": "https://bubbles.invalid",
+  "desktopName": "bubbles.desktop"
+}
