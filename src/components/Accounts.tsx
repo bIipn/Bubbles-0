@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { AccountInfo, ProviderId, ProviderStatus, Step } from "@/shared/types";
 import { BY_HAND, PROVIDER_NAME } from "@/shared/types";
 import { LocalModels } from "./Local";
-import { call, copyText, desktop } from "./client";
+import { call, copyText, desktop, messageOf } from "./client";
 
 /** A command from the company that makes the tool. The desktop app runs it at a press. In a browser it's copied. */
 function Command({ step, onRan }: { step: Step; onRan: () => void }) {
@@ -28,6 +28,7 @@ function Command({ step, onRan }: { step: Step; onRan: () => void }) {
         )}
         <button
           className="plain"
+          aria-label={copied ? `Copied ${step.command}` : `Copy ${step.command}`}
           onClick={async () => {
             setCopied(await copyText(step.command));
             setTimeout(() => setCopied(false), 1500);
@@ -169,7 +170,7 @@ export function Accounts({ accounts, checking, onCheck, onLocal, onAccounts }: P
       onAccounts(await call<ProviderStatus[]>("PUT", "/api/accounts", { geminiKey }));
       setKey("");
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
     }
   };
 
@@ -179,7 +180,7 @@ export function Accounts({ accounts, checking, onCheck, onLocal, onAccounts }: P
       onAccounts(await call<ProviderStatus[]>(method, `/api/accounts/${provider}`, data));
       return true;
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
       return false;
     }
   };
@@ -189,7 +190,7 @@ export function Accounts({ accounts, checking, onCheck, onLocal, onAccounts }: P
     try {
       onAccounts(await call<ProviderStatus[]>("PUT", "/api/accounts", { payPerUse: { provider, on } }));
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
     }
   };
 
@@ -218,7 +219,7 @@ export function Accounts({ accounts, checking, onCheck, onLocal, onAccounts }: P
                 <span>
                   {l.label}: {l.usedPercent}% used{l.resetsAt && `, resets ${when(l.resetsAt)}`}
                 </span>
-                <div>
+                <div role="meter" aria-label={l.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(l.usedPercent))}>
                   <i style={{ width: `${Math.min(100, l.usedPercent)}%` }} />
                 </div>
               </div>

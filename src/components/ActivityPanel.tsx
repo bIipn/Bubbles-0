@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Activity } from "@/shared/types";
 import { PROVIDER_NAME } from "@/shared/types";
 import { timeWords } from "@/shared/words";
-import { call } from "./client";
+import { call, messageOf } from "./client";
 
 // Everyone who is at work right now, in any chat, and what finished lately.
 
@@ -28,19 +28,34 @@ interface Props {
 export function ActivityPanel({ threadId, onOpen, onProblem }: Props) {
   const [activity, setActivity] = useState<Activity>();
   const [problem, setProblem] = useState("");
-  const load = useCallback(() => call<Activity>("GET", "/api/activity").then(setActivity, (e: Error) => setProblem(e.message)), []);
+  const load = useCallback(
+    () =>
+      call<Activity>("GET", "/api/activity").then(
+        (next) => {
+          setActivity(next);
+          setProblem("");
+        },
+        (e) => setProblem(messageOf(e)),
+      ),
+    [],
+  );
   useEffect(() => {
     void load();
     const t = setInterval(() => !document.hidden && void load(), 1500);
     return () => clearInterval(t);
   }, [load]);
 
-  if (!activity) return <p className="quiet">{problem || "One moment."}</p>;
+  if (!activity) return <p className={problem ? "problem" : "quiet"} role={problem ? "alert" : undefined}>{problem || "One moment."}</p>;
   const stop = (thread: string, answer?: string) => call("POST", `/api/threads/${thread}/stop`, { answer }).then(load, onProblem);
   const chats = [...new Set(activity.now.map((w) => w.thread))];
 
   return (
     <>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
       {activity.now.length === 0 ? (
         <p className="quiet">Nobody is working right now. When a model is writing an answer, in this chat or any other, it shows up here.</p>
       ) : (

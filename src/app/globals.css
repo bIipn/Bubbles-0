@@ -9,7 +9,7 @@
   --paper: light-dark(#f4f7f4, #1e2b25);
   --raised: light-dark(#e6ede8, #28382f);
   --sunken: light-dark(#eaf0eb, #1a2620);
-  --line: light-dark(#bccac1, #3a4d43);
+  --line: light-dark(#717f76, #6f8278);
   --ink: light-dark(#14211b, #e5ede8);
   --soft: light-dark(#4c5e55, #a2b4aa);
   --alarm: light-dark(#9c2b1b, #ff9e8c);
@@ -55,6 +55,21 @@ button:disabled { cursor: default; opacity: 0.5; }
 h1, h2, h3, p, ul, ol { margin: 0; }
 :where(input) { margin: 0; }
 .hidden-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 20;
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 15px/1.2 var(--label);
+  text-decoration: none;
+  translate: 0 -160%;
+}
+.skip:focus { translate: 0; }
+.title { margin: 0; font: inherit; min-width: 0; }
 
 /* ── Buttons and fields ─────────────────────────────────────────────────── */
 
@@ -94,7 +109,7 @@ a.button { display: inline-block; text-decoration: none; }
   font-size: 15px;
   line-height: 1.4;
 }
-.field::placeholder { color: var(--soft); opacity: 0.85; }
+.field::placeholder { color: var(--soft); opacity: 1; }
 textarea.field { resize: vertical; }
 /* Without this a long word or command would push a panel wider than its place. */
 .stack, .drawer-body, .group, .items, .item, .listing, .facts { grid-template-columns: minmax(0, 1fr); }
@@ -111,6 +126,7 @@ textarea.field { resize: vertical; }
 .frame.with-drawer { grid-template-columns: 256px minmax(0, 1fr) minmax(360px, 430px); }
 
 .side { display: flex; flex-direction: column; min-height: 0; padding: 16px 10px 12px; }
+.side .close-side { display: none; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 2px 12px 6px; font: 600 22px/1 var(--label); }
 .brand .push { display: flex; }
 .side .button.new { width: 100%; background: var(--paper); border-color: transparent; }
@@ -118,6 +134,7 @@ textarea.field { resize: vertical; }
 .chats { flex: 1; min-height: 0; overflow-y: auto; margin: 14px -4px 0; padding: 0 4px; scrollbar-width: thin; }
 .project { margin-bottom: 18px; }
 .project-head { display: flex; align-items: center; padding: 0 4px 4px 8px; font: 600 14px/1.3 var(--label); color: var(--soft); }
+.project-head h2 { font: inherit; }
 .project-head .plain { padding: 4px; }
 .chat-link {
   display: flex;
@@ -438,7 +455,7 @@ button.helper:hover { background: var(--raised); }
 
 .start { margin: auto 0 26px; padding-left: calc(var(--cord-x) + 24px); max-width: 60ch; }
 .start .eyes { width: 125px; height: 80px; margin-bottom: 14px; }
-.start h1 { font: 600 32px/1.2 var(--label); margin-bottom: 8px; letter-spacing: -0.005em; }
+.start h1, .start h2 { font: 600 32px/1.2 var(--label); margin-bottom: 8px; letter-spacing: -0.005em; }
 .start p { font-size: 18px; line-height: 1.55; color: var(--soft); }
 .start p + p { margin-top: 8px; }
 kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0.02em 0.42em; }
@@ -465,7 +482,7 @@ kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid
 .ways button { border: 0; background: none; border-radius: 7px; padding: 9px 10px; font: 500 15px/1 var(--label); color: var(--soft); white-space: nowrap; }
 .ways button:hover:not(:disabled) { color: var(--ink); }
 .ways button[aria-checked="true"] { background: var(--raised); color: var(--ink); }
-.ways button:disabled { opacity: 1; }
+.ways button:disabled { opacity: 0.55; }
 /* Never seen: it only tells how wide each socket is. */
 .jacks.ruler { visibility: hidden; pointer-events: none; right: auto; width: max-content; justify-content: flex-start; }
 /* The socket that holds whichever models there is no room for. */
@@ -540,11 +557,12 @@ kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid
   .hand { padding: 7px; }
 }
 
-.box { background: var(--raised); border: 2px solid transparent; border-radius: 12px; transition: border-color 0.2s; }
+.box { background: var(--raised); border: 2px solid var(--line); border-radius: 12px; transition: border-color 0.2s; }
 .box:focus-within { border-color: var(--cord); }
 .box.drop { border-color: var(--cord); border-style: dashed; }
 .box textarea { display: block; width: 100%; border: 0; background: none; resize: none; padding: 13px 16px 4px; font-size: 16.5px; line-height: 1.5; max-height: 42vh; min-height: 48px; }
 .box textarea:focus { outline: none; }
+.box:has(textarea:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 .box textarea::placeholder { color: var(--soft); }
 .box footer { display: flex; align-items: center; gap: 4px; padding: 4px 8px 8px 8px; }
 .box .button { margin-left: auto; }
@@ -794,6 +812,7 @@ kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid
   .box .pick:has(select[aria-label="What it may do"]) { flex: none; }
   .side { position: fixed; z-index: 6; inset: 0 auto 0 0; width: min(300px, 86vw); background: var(--panel); translate: -102%; transition: translate 0.2s; box-shadow: 1px 0 0 var(--line); }
   .side.open { translate: 0; }
+  .side .close-side { display: inline-grid; }
   .stage, .with-drawer .stage { border-radius: 0; }
   :root { --cord-x: 6px; }
   .turn, .start { padding-left: calc(var(--cord-x) + 18px); }
@@ -806,7 +825,7 @@ kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid
   .talk, .desk { padding-left: 12px; padding-right: 12px; }
   .beside { padding-left: calc(var(--cord-x) + 18px); }
   .joined { padding-left: calc(var(--cord-x) + 18px); }
-  .start h1 { font-size: 27px; }
+  .start h1, .start h2 { font-size: 27px; }
   .box footer { gap: 0; padding: 4px 6px 6px 4px; }
   .box footer .icon, .box .button { flex: none; }
   .pick select { padding: 8px 20px 8px 6px; }

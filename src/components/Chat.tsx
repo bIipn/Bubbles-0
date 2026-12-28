@@ -216,14 +216,18 @@ export function Chat(p: Props) {
         pinned.current = Math.abs(resting(el) - el.scrollTop) < 60;
       }}
     >
-      <div className="talk" role="log" aria-label="Chat" aria-busy={running}>
+      <p className="hidden-label" role="status">
+        {running ? `${answering.map((id) => PROVIDER_NAME[id]).join(", ") || "A model"} ${answering.length > 1 ? "are" : "is"} answering.` : ""}
+      </p>
+      {/* Words arrive a few at a time. A live log would read every scrap out loud, so the status above says when an answer starts. */}
+      <div className="talk" role="log" aria-live="off" aria-label="Chat" aria-busy={running}>
         {list.map((x, i) => (
           <Round key={x.id} {...p} exchange={x} first={i === 0} last={i === list.length - 1} next={next} />
         ))}
         {messages.length === 0 && !talk.id && opening === "start" && (
           <div className="start">
             {p.face}
-            <h1>Start with any of them</h1>
+            <h2>Start with any of them</h2>
             <p>
               Pick a model below and say what you need. Switch whenever you like. With several on, they can answer side by side, take turns,
               or swarm it: make it together until they all agree it&apos;s done.
@@ -239,7 +243,7 @@ export function Chat(p: Props) {
         {messages.length === 0 && !talk.id && opening === "set up" && (
           <div className="start">
             {p.face}
-            <h1>First, sign in to one of them</h1>
+            <h2>First, sign in to one of them</h2>
             <p>
               Each model runs on the account you already have with that company. One is enough to start, and you can add the rest any time. Or
               run one on this computer with no account at all: that&apos;s under Local.

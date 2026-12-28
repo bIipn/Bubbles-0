@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sizeWords } from "@/shared/localmodels";
 import type { LocalDownload, LocalModel, LocalOffer, LocalState } from "@/shared/types";
-import { call, desktop } from "./client";
+import { call, desktop, messageOf } from "./client";
 
 // The part of the Accounts panel for models that run on this computer: which are
 // here, which are worth getting, and how far a download is.
@@ -34,7 +34,7 @@ export function LocalModels({ checked, onChanged }: Props) {
     try {
       setState(await call<LocalState>("GET", "/api/local"));
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
     }
   }, []);
   useEffect(() => void load(), [load, checked]);
@@ -58,14 +58,19 @@ export function LocalModels({ checked, onChanged }: Props) {
       if (what === "remove") onChanged();
       return true;
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
       return false;
     } finally {
       setBusy(false);
     }
   };
 
-  if (!state || state.ollama !== "running") return problem ? <p className="problem">{problem}</p> : null;
+  if (!state || state.ollama !== "running")
+    return problem ? (
+      <p className="problem" role="alert">
+        {problem}
+      </p>
+    ) : null;
 
   const getting = (id: string) => state.downloads.some((d) => d.model === id && d.state !== "done");
   const offers = state.offers.filter((o) => !o.have && !getting(o.id));
@@ -134,7 +139,7 @@ export function LocalModels({ checked, onChanged }: Props) {
       )}
       {d.state === "going" && (
         <div className="meter">
-          <div>
+          <div role="progressbar" aria-label={`Downloading ${d.model}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={d.percent}>
             <i style={{ width: `${d.percent}%` }} />
           </div>
         </div>

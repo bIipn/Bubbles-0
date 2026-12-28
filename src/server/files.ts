@@ -45,12 +45,18 @@ export class PersonError extends Error {
   status: number;
   constructor(message: string, status = 400) {
     super(message);
+    this.name = "PersonError";
     this.status = status;
   }
 }
 
 /** A plan's limit is used up, so another model can be offered. */
-export class LimitError extends PersonError {}
+export class LimitError extends PersonError {
+  constructor(message: string, status = 400) {
+    super(message, status);
+    this.name = "LimitError";
+  }
+}
 
 export function ensureDir(dir: string): string {
   fs.mkdirSync(dir, { recursive: true });
