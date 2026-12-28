@@ -240,6 +240,29 @@ try {
     }),
   );
 
+  await report("on a phone, nothing makes the page wider than the screen, with a panel open or not", () =>
+    on(PHONE, `/#${long}`, async (page) => {
+      const wider = () =>
+        page.evaluate(() => {
+          window.scrollTo(1e6, 0);
+          const moved = window.scrollX;
+          window.scrollTo(0, 0);
+          return { wider: document.scrollingElement.scrollWidth - innerWidth, moved };
+        });
+      assert.deepEqual(await wider(), { wider: 0, moved: 0 });
+      // The Bridge panel holds the longest line in the app: the one to paste into Terminal.
+      await page.locator('button.tab:has-text("Bridge")').click();
+      await page.locator("#panel pre").first().waitFor();
+      assert.deepEqual(await wider(), { wider: 0, moved: 0 }, "with the Bridge panel open");
+      const line = await page.evaluate(() => {
+        const pre = document.querySelector("#panel pre");
+        return { right: Math.round(pre.getBoundingClientRect().right), screen: innerWidth, scrolls: pre.scrollWidth > pre.clientWidth };
+      });
+      assert.ok(line.right <= line.screen, `the line's box ends at ${line.right} on a screen ${line.screen} wide`);
+      assert.ok(line.scrolls, "and the long line scrolls inside its own box");
+    }),
+  );
+
   await report("on a phone, a long chat name ends in three dots, inside the screen", () =>
     on(PHONE, `/#${long}`, async (page) => {
       const name = await page.evaluate(() => {

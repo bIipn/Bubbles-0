@@ -492,8 +492,8 @@ kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid
 .ways button:hover:not(:disabled) { color: var(--ink); }
 .ways button[aria-checked="true"] { background: var(--raised); color: var(--ink); }
 .ways button:disabled { opacity: 0.55; }
-/* Never seen: it only tells how wide each socket is. */
-.jacks.ruler { visibility: hidden; pointer-events: none; right: auto; width: max-content; justify-content: flex-start; }
+/* Never seen: it only tells how wide each socket is. It sits off to the left, where it can't make a phone's page wider than its screen. */
+.jacks.ruler { visibility: hidden; pointer-events: none; left: auto; right: 100%; width: max-content; justify-content: flex-start; }
 /* The socket that holds whichever models there is no room for. */
 .more { position: relative; display: flex; flex: none; }
 .jack .socket.rest { --cord: var(--ink); }

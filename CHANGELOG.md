@@ -17,6 +17,8 @@ Pictures a model makes now show in the chat, and are kept in the project's pictu
 
 A very long answer comes back in parts, so the app that asked gets all of it and nothing is cut off.
 
+On a phone, the page could slide a little to the side, past the edge of the screen. It stays put now.
+
 Only apps on this computer can use the bridge so far, and Bubbles has to be open. Asking from a phone comes next.
 
 ## 0.8.1
