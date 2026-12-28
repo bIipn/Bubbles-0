@@ -126,7 +126,7 @@ In the last three, clicking a name turns that model on or off. Where the row has
 
 Press Swarm and write what you want, or end any message with "swarm it". Then:
 
-1. **Plan.** One model writes down what has to be true before it's done, and whether the job is better split up.
+1. **Plan.** One model writes down what has to be true before it's done, and whether the job is better split up. If it is, the plan also says who makes which part.
 2. **Make.** Every model that's on makes its own version, or its own part, in a copy of the project. They can't see each other's work yet.
 3. **Compare.** Everyone scores all the versions. Names are taken off, the order is different for each judge, and a score a model gives its own work doesn't count.
 4. **Combine.** The one that made the best version puts the best of all of them into one result, in your project.
@@ -137,6 +137,10 @@ It goes round until everyone agrees it's done. You can watch each of them at wor
 With four models on, a swarm takes at least 13 answers from your plans, and about four more for every extra round. The message box says so before you send. With one model on, it makes a few versions by itself and compares those.
 
 Taking the names off and dropping their own votes keeps the comparison as fair as it can be made. It doesn't make it perfectly neutral: a model may still know its own style when it sees it.
+
+**Who makes which part.** When a job is split, the planner is told who is in the swarm and what each tends to be good at, and gives each part to whoever suits it: something that needs today's news to Grok, a long document to read to Gemini, code that has to be right to Claude. The swarm shows the list under Parts, with a few words on why. To decide it yourself, say so in your message, such as "Grok looks up the prices, Claude writes the page". That settles it.
+
+If the one a part was meant for can't make it, because its plan ran out for instance, another takes it over and the swarm says so. A small model on your own computer gets a part only when the plan picks it for one, and doesn't plan a swarm or put the result together while anyone else can.
 
 ### Commands
 

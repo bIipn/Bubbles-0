@@ -3,6 +3,16 @@
 What's written under a version's heading is what the app shows when it offers
 that version, and what its page on GitHub says. Plain sentences, newest first.
 
+## 0.8.0
+
+A swarm now picks who makes which part. When a job is split up, the planner is told who is in the swarm and what each tends to be good at, and gives every part to the one that suits it. The swarm shows who got what under Parts, with a few words on why.
+
+Say it yourself and that settles it: "Grok looks up the prices, Claude writes the page."
+
+If the one a part was meant for can't make it, another takes it over, and the swarm says so. A small model on your own computer gets a part only when the plan picks it for one, and no longer plans a swarm or puts the result together while anyone else can.
+
+Fixed: when Copilot signed its version in a swarm, the others could read its name while comparing. It is taken off now, as it is for every other model.
+
 ## 0.7.0
 
 Copilot: a sixth line. It runs through GitHub's own Copilot CLI, on your GitHub Copilot plan, the free one included. There is no key to paste: open Accounts, press Install Copilot CLI, then Sign in.

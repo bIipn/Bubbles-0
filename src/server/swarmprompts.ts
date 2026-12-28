@@ -84,7 +84,9 @@ const share = (n: number) => Math.floor(ALL_PIECES / Math.max(1, n));
 
 // ── The jobs ────────────────────────────────────────────────────────────────
 
-export function planJob(o: { most: number; goal?: string; split?: boolean; many?: boolean }): string {
+export function planJob(o: { most: number; goal?: string; split?: boolean; many?: boolean; crew?: { name: string; good: string }[] }): string {
+  // With more than one model, the plan also says who makes which part.
+  const crew = (o.crew ?? []).length > 1 ? o.crew! : undefined;
   return `Several models are about to work on this message at the same time. Then others compare or check what they made, and it goes round until it's right. You plan it. Don't do the work itself.
 
 1. Look around in the folder as far as you need to understand the job.
@@ -98,13 +100,21 @@ export function planJob(o: { most: number; goal?: string; split?: boolean; many?
    - "parts": the job is split, and everyone makes a different part at the same time. Only if there are parts that don't have to wait for each other, and that together make the whole. At most ${o.most} parts.${
      o.split ? " The person would like it split, so do that if it can be done at all." : ""
    }${o.many ? " The person wants a lot of helpers on this, so split it as finely as still makes sense." : ""}
-   Someone making a part doesn't see the others. So say in each task which files it makes, and settle beforehand what has to fit together: names, formats, sizes, colours, tone.
+   Someone making a part doesn't see the others. So say in each task which files it makes, and settle beforehand what has to fit together: names, formats, sizes, colours, tone.${
+     crew
+       ? `
+
+   For parts, also say who makes each one. These are here, with what each tends to be good at:
+${crew.map((c) => `   - ${c.name}: ${c.good}`).join("\n")}
+   Give each part to whoever suits it. Where it makes no difference, spread the parts out so that nobody waits for someone who has three. Someone may get more than one part, and not everyone has to get one. If the person said who should do something, that settles it. Add in a few words why that one.`
+       : ""
+   }
 
 End your answer with this block. It has to be valid JSON, in the language the person writes in:
 \`\`\`plan
 {"finish": ["…", "…"], "way": "versions", "parts": []}
 \`\`\`
-For parts: {"finish": ["…"], "way": "parts", "parts": [{"name": "Short name", "task": "All someone needs to know to make it"}]}`;
+For parts: {"finish": ["…"], "way": "parts", "parts": [{"name": "Short name", "task": "All someone needs to know to make it"${crew ? `, "who": "${crew[0]!.name}", "why": "A few words"` : ""}}]}`;
 }
 
 export function makeJob(o: { finish: string[]; own: boolean; part?: { name: string; task: string }; others?: { name: string; task: string }[] }): string {

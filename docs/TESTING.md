@@ -48,6 +48,15 @@ If the app doesn't open at all, say which device, and what the screen showed.
 - [ ] With two accounts for one model: answer once from each, switching by hand. "Split by version and account" shows both, and the one in use is marked.
 - [ ] On a phone: all six tabs fit in one row. Say so if the last one is cut off.
 
+## A swarm that hands out the parts
+
+With two or more models set up. A swarm uses a fair number of answers from your plans: the message box says how many before you send.
+
+- [ ] Press Swarm and ask for something with clearly different parts, such as "make a one-page site for a barbershop: look up three real barbershop sites for ideas, write the text, and build the page. Split it up." When the plan is in, open "Show how". Under Parts, each part has a model's name and a few words on why. Say whether the picks make sense to you.
+- [ ] The colours in the Make row match the names under Parts.
+- [ ] Do it again and say who does what yourself: "… Grok looks things up, Claude builds the page." The list under Parts follows what you said.
+- [ ] With a local model turned on as well: it gets no part, or only a small one such as summing up.
+
 ## A model on the computer itself
 
 On each computer, not on a phone. It needs a few GB of disk, and the first download takes a while.

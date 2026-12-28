@@ -141,7 +141,7 @@ export interface Swarm {
   wanted: number;
   /** Everyone does the whole job, or each a different part of it. */
   way?: "versions" | "parts";
-  parts?: { name: string; task: string }[];
+  parts?: SwarmPart[];
   /** What has to be true before it's done. Written down before anyone starts. */
   finish: string[];
   /** The versions by letter, best first. */
@@ -152,6 +152,16 @@ export interface Swarm {
   folder?: string;
   /** How much it may do, when a command gave this swarm more than the rest of the chat. */
   mode?: Mode;
+}
+
+/** One part of a job that was split up. */
+export interface SwarmPart {
+  name: string;
+  task: string;
+  /** Who the plan gave it to, when it picked someone. */
+  who?: ProviderId;
+  /** Why that one, in a few words. */
+  why?: string;
 }
 
 /** Extra wishes for one swarm. */

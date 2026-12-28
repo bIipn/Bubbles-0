@@ -18,7 +18,7 @@
 //   slow                 writes for a long time, to test Stop
 //
 // In a swarm they each do the job they're given, for messages like
-//   build <file> [in parts] [slowly] [never happy] [limit <model>]
+//   build <file> [in parts [to nobody | all to <model>]] [slowly] [never happy] [limit <model>]
 // Everyone makes the file. The judges like A best, then B, and so on. The first
 // check asks for a title, and the next is happy once it hears there is one.
 import http from "node:http";
@@ -65,7 +65,13 @@ function work(name, { kind, job, last }, { done, files }) {
   const canWrite = !/can't change files|set to Read only/.test(job);
   switch (kind) {
     case "plan": {
-      const parts = ["One", "Two", "Three", "Four", "Five"].map((n) => ({ name: n, task: `Make ${n.toLowerCase()}.txt` }));
+      // The planner is told who is here. It hands the parts out starting from the last one, which is the other way
+      // round from how they'd fall by themselves, so a test can tell that its pick was followed. "to nobody" leaves
+      // the picking out, and "all to <name>" gives one model every part.
+      const here = [...job.matchAll(/^\s*- (Claude|ChatGPT|Grok|Gemini|Local|Copilot): /gm)].map((m) => m[1]);
+      const all = last.match(/all to (\w+)/)?.[1];
+      const pick = (i) => (here.length === 0 || /to nobody/.test(last) ? {} : { who: all ?? here[here.length - 1 - (i % here.length)], why: "It suits this one" });
+      const parts = ["One", "Two", "Three", "Four", "Five"].map((n, i) => ({ name: n, task: `Make ${n.toLowerCase()}.txt`, ...pick(i) }));
       return { say: ["I had a look around.", asBlock("plan", { finish: [`${file} is there`, "It has a title"], way: /in parts/.test(last) ? "parts" : "versions", parts: /in parts/.test(last) ? parts : [] })] };
     }
     case "version":

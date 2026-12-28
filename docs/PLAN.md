@@ -55,11 +55,26 @@ The rule for each: it is only added if its own terms let another app run it on t
 
 Needs: what `providers/grok.ts` and `providers/copilot.ts` share made into one ACP client, and a short list of agents (`providers/agents.ts`). The row of sockets already copes with any number of models.
 
-## 4. Swarms that pick who does what
+## 4. Swarms that pick who does what: done in 0.8.0
 
-Today every model in a swarm does the same job, or the parts are dealt out in order. Next: the plan says what each part needs (careful reasoning, a lot of reading, the browser, speed), and each part goes to the model that suits it. A small local model gets the parts it can handle, such as summing up or checking a list, and none it can't.
+When a job is split, the planner is told who is in the swarm and what each tends to be good at (`src/shared/strengths.ts`), and its plan says who makes each part and why. `swarm.ts` hands each part to that one first, and to another when it can't. What the person says in their message settles it. A small model on the computer gets a part only when the plan picks it, and neither plans nor puts the result together while anyone else can. See "Who makes which part" in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Needs: a line per model about what it is good at (`src/shared/strengths.ts`), used by the planner's prompt and by `swarm.ts` when it deals out parts. The person can still say who does what.
+Left for later:
+
+- The lines about what each model is good at are fixed, and rough. A place in the app to change them, and to add one per version of a model, would let a person tune it to their own plans.
+- The planner goes by those lines and by the job. It doesn't know yet how much of each plan is left, or how fast each model has been lately, which Usage could tell it.
+- Outside a swarm, a message goes to whoever is picked. A way to have the app pick the model for an ordinary message ("Auto") isn't built. It was left out on purpose until it's clear that's wanted: picking well costs an extra question to a model each time.
+
+## What was asked for on 27 December, and where it stands
+
+| Asked for | Where |
+| --- | --- |
+| More models than the four | Local in 0.5.0, Copilot in 0.7.0. Others are listed under 3 |
+| Models that are downloaded and run on the computer | 0.5.0 |
+| Models to simply sign in to | Copilot in 0.7.0 |
+| What each model has used | Usage, in 0.6.0 |
+| What every agent is working on | Activity, in 0.6.0 |
+| Splitting work between them, and certain models for certain things | 0.8.0 |
 
 ## Not planned
 

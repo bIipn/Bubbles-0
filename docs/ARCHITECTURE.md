@@ -142,6 +142,18 @@ What it can't see: a script a model writes and then runs, and a program that giv
 
 `editKey` in `events.ts`, which decides whether an edit is "in the project" for "Yes, always" and for Hands-free, goes by where the file really is too.
 
+### Who makes which part
+
+A swarm (`swarm.ts`) goes plan, make, compare, combine, check, and round again until everyone is happy. When the plan splits the job into parts, it also says who makes each one:
+
+- `src/shared/strengths.ts` has one rough line per model about what it tends to be good at. `planJob` in `swarmprompts.ts` gives the planner those lines for everyone in the swarm, and asks for `"who"` and a `"why"` of a few words with every part. With one model on, there is nobody to choose between, and the planner isn't asked.
+- `readPlan` in `shared/swarm.ts` keeps a `who` only when it names someone who is in this swarm. A name the planner made up picks nobody.
+- `makePart` in `swarm.ts` tries the models in the order `makersFor` gives: whoever the plan picked, then the others, starting at a different one for each part so the work is spread. When someone else ends up making a part, the swarm says so in a note.
+- What the person says in their message wins. That is an instruction to the planner, not a rule in code.
+- `SMALL` lists the models for small jobs, which is Local. They get a part only when the plan picks them, and `leadsFirst` puts them last for planning and for putting the result together.
+
+Only the planner is told who is in the swarm. Whoever compares or checks still isn't told who made what.
+
 ### What was used, and who is at work
 
 `answers.ts` runs every answer, a plain one or a helper's in a swarm, so that is where one line is written when an answer ends (`noteUsage` in `usage.ts`). A line has the model, the account, the version by the name the screen shows, the chat's id, how long it took, how it ended, how many tools it used, its job if it was part of a swarm, and tokens read and written where the model says. Nothing of what was said. One file per month, `.app/usage/2026-12.jsonl`, a line of JSON each. An answer that never reached its model, because it wasn't signed in, writes no line.

@@ -550,7 +550,7 @@ try {
     for (const b of bodies) {
       const job = b.slice(b.lastIndexOf("<your_job>"), b.lastIndexOf("</your_job>"));
       assert.ok(job.length > 500);
-      assert.doesNotMatch(job, /Claude|ChatGPT|Codex|Grok|Gemini|\bLocal\b|qwen|Ollama/);
+      assert.doesNotMatch(job, /Claude|ChatGPT|Codex|Grok|Gemini|\bLocal\b|qwen|Ollama|Copilot/);
     }
   });
   await report("a big job is split up, and the parts are put together", async () => {
@@ -562,6 +562,49 @@ try {
     for (const f of ["one", "two", "three", "four", "five"]) assert.equal(read(`${f}.txt`), "a part of whole.html");
     assert.equal(r.at("compare").length, 0);
   });
+  if (ids.length > 1) {
+    await report("each part goes to whoever the plan gave it to", async () => {
+      const r = await sayAll(ids, "build dealt.html in parts", { how: "swarm", mode: "auto" });
+      assert.equal(r.swarm.state, "done", r.swarm.notes.join(" "));
+      // The planner was told who is here and what each is good at, and nobody after it was.
+      const plans = log.map((x) => JSON.stringify(x.body)).filter((b) => b.includes("dealt.html") && b.includes("say who makes each one"));
+      assert.ok(plans.some((b) => ids.every((id) => b.includes(`- ${NAME[id]}: `))), "the planner got the list of who is here");
+      // The stand-in hands them out from the last one in the list backwards.
+      const want = r.swarm.parts.map((p, i) => [p.name, ids[ids.length - 1 - (i % ids.length)]]);
+      assert.deepEqual(r.swarm.parts.map((p) => [p.name, p.who]), want);
+      assert.ok(r.swarm.parts.every((p) => p.why === "It suits this one"));
+      assert.deepEqual(r.at("make").filter((a) => a.status === "done").map((a) => [a.work.part, a.provider]).sort(), [...want].sort(), "and that is who made them");
+      assert.deepEqual(r.swarm.notes, []);
+    });
+    await report("one model can be given every part, and makes them one after another", async () => {
+      const one = ids.find((id) => id !== "local") ?? ids[0];
+      const r = await sayAll(ids, `build mine.html in parts all to ${NAME[one]}`, { how: "swarm", mode: "auto" });
+      assert.equal(r.swarm.state, "done", r.swarm.notes.join(" "));
+      assert.deepEqual([...new Set(r.at("make").map((a) => a.provider))], [one]);
+      assert.equal(r.at("make").filter((a) => a.status === "done").length, 5);
+    });
+    await report("a part meant for someone who can't make it goes to another, and the chat says so", async () => {
+      // Someone other than the planner, and not a model on this computer, whose stand-in has no plan to run out of.
+      const gone = ids.filter((id) => id !== "local" && id !== ids[0]).at(-1);
+      if (!gone) return;
+      const r = await sayAll(ids, `build passed-on.html in parts limit ${NAME[gone]}`, { how: "swarm", mode: "auto" });
+      assert.equal(r.swarm.state, "done", r.swarm.notes.join(" "));
+      const theirs = r.swarm.parts.filter((p) => p.who === gone);
+      assert.ok(theirs.length > 0, "the plan gave it a part");
+      for (const part of theirs) {
+        const maker = r.at("make").find((a) => a.work.part === part.name && a.status === "done");
+        assert.ok(maker && maker.provider !== gone, `someone else made "${part.name}"`);
+        assert.ok(r.swarm.notes.includes(`"${part.name}" was meant for ${NAME[gone]}, who couldn't make it, so ${NAME[maker.provider]} did.`), r.swarm.notes.join(" | "));
+      }
+    });
+    await report("with no pick in the plan, the parts are spread over everyone", async () => {
+      const r = await sayAll(ids, "build spread.html in parts to nobody", { how: "swarm", mode: "auto" });
+      assert.equal(r.swarm.state, "done", r.swarm.notes.join(" "));
+      assert.ok(r.swarm.parts.every((p) => !p.who));
+      const makers = r.at("make").map((a) => a.provider);
+      assert.equal(new Set(makers).size, Math.min(5, ids.filter((id) => id !== "local").length || 1), `one each, and a small model on this computer only when it's needed: ${makers.join(", ")}`);
+    });
+  }
   await report("in Read only, nothing changes", async () => {
     const r = await sayAll(ids, "build looked.html", { how: "swarm", mode: "read" });
     assert.equal(r.swarm.state, "done", r.swarm.notes.join(" "));

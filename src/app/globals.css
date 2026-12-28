@@ -363,6 +363,13 @@ button.helper:hover { background: var(--raised); }
 .finish .mark { position: relative; width: 15px; height: 15px; margin-top: 3px; border-radius: 50%; border: 1.6px solid var(--soft); }
 .finish .met .mark { background: var(--ink); border-color: var(--ink); }
 .finish .met .mark::after { content: ""; position: absolute; left: 3.6px; top: 1.2px; width: 3.4px; height: 6.4px; border: solid var(--paper); border-width: 0 1.7px 1.7px 0; rotate: 42deg; }
+.dealt { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 4px 8px; padding-top: 11px; border-top: 1px solid var(--line); font: 500 15px/1.4 var(--label); }
+.dealt > b { font-weight: 600; color: var(--soft); }
+.dealt ul { list-style: none; padding: 0; display: grid; gap: 6px; }
+.dealt li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 9px; }
+.dealt .socket { width: 14px; height: 14px; margin-top: 3px; }
+.dealt em { font-style: normal; font-weight: 600; margin-left: 8px; color: var(--cord); }
+.dealt small { display: block; font: 500 14px/1.35 var(--label); color: var(--soft); }
 .swarm .note { margin: 0; }
 .swarm .button.main { background: var(--ink); }
 
@@ -806,7 +813,7 @@ kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid
   .pick svg { right: 5px; }
   .effort { display: none; }
   .swarm { margin-left: calc(var(--cord-x) + 18px); padding: 11px 12px 13px; }
-  .stage-row, .finish { grid-template-columns: minmax(0, 1fr); }
+  .stage-row, .finish, .dealt { grid-template-columns: minmax(0, 1fr); }
   .stage-row > b { padding-top: 0; }
   .stage-row > :is(.opened, .scores) { grid-column: 1; }
   .start .eyes { width: 106px; height: 68px; }

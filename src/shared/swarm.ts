@@ -1,4 +1,5 @@
-import type { ProviderId, Score, Verdict } from "./types.ts";
+import type { ProviderId, Score, SwarmPart, Verdict } from "./types.ts";
+import { PROVIDER_NAME } from "./types.ts";
 
 // The parts of a swarm that are plain rules: reading what planners, judges and
 // checkers send back, and counting votes so that nobody can vote for itself.
@@ -54,15 +55,27 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 export interface Plan {
   finish: string[];
   way: "versions" | "parts";
-  parts: { name: string; task: string }[];
+  parts: SwarmPart[];
 }
 
-export function readPlan(text: string, mostParts: number): Plan | undefined {
+/** Who a plan means by a name. Only someone who is in the swarm counts. */
+function whoIs(said: unknown, crew: readonly ProviderId[]): ProviderId | undefined {
+  const name = words(said, 40).toLowerCase();
+  return name ? crew.find((id) => id === name || PROVIDER_NAME[id].toLowerCase() === name) : undefined;
+}
+
+export function readPlan(text: string, mostParts: number, crew: readonly ProviderId[] = []): Plan | undefined {
   const p = readBlock(text, "plan") as { finish?: unknown; way?: unknown; parts?: unknown } | undefined;
   if (!p) return undefined;
   const finish = list(p.finish).map((f) => words(f)).filter(Boolean).slice(0, 8);
   const parts = list(p.parts)
-    .map((x) => ({ name: words((x as { name?: unknown })?.name, 60), task: words((x as { task?: unknown })?.task, 4000) }))
+    .map((x): SwarmPart => {
+      const given = (x ?? {}) as { name?: unknown; task?: unknown; who?: unknown; why?: unknown };
+      const who = whoIs(given.who, crew);
+      const why = words(given.why, 160);
+      // A reason without someone it's for says nothing.
+      return { name: words(given.name, 60), task: words(given.task, 4000), ...(who ? { who, ...(why ? { why } : {}) } : {}) };
+    })
     .filter((x) => x.task)
     .map((x, i) => ({ ...x, name: x.name || `Part ${i + 1}` }))
     .slice(0, mostParts);
@@ -115,7 +128,7 @@ export function readLeft(text: string): string[] {
  * known of those are taken out too.
  */
 export function unsigned(text: string): string {
-  const who = "(?:Claude|ChatGPT|Codex|Grok|Gemini|Qwen|Gemma|Llama|Mistral|DeepSeek)(?: Code| Build)?";
+  const who = "(?:GitHub )?(?:Claude|ChatGPT|Codex|Grok|Gemini|Copilot|Qwen|Gemma|Llama|Mistral|DeepSeek)(?: Code| Build| CLI)?";
   // "Local" is also an ordinary word, so it only counts where it can't be anything but a name.
   const any = `(?:${who}|Local)`;
   return text

@@ -192,6 +192,24 @@ export function SwarmView({ swarm: s, helpers, running, last, onStop, onGoOn, ch
               );
             })}
           </div>
+          {/* The plan's own pick of who makes which part, and why. */}
+          {s.way === "parts" && s.parts?.some((p) => p.who) && (
+            <div className="dealt">
+              <b>Parts</b>
+              <ul>
+                {s.parts.map((p) => (
+                  <li key={p.name} data-model={p.who}>
+                    <span className={`socket ${p.who ? "in" : "off"}`} />
+                    <span>
+                      {p.name}
+                      {p.who && <em>{PROVIDER_NAME[p.who]}</em>}
+                      {p.why && <small>{p.why}</small>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {s.finish.length > 0 && (
             <div className="finish">
               <b>Done when</b>

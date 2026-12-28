@@ -122,7 +122,7 @@ function Choose({ start, custom, onPick, onCancel }: { start?: string; custom: b
   return (
     <div className="group">
       <p className="quiet">
-        Pick the folder the models should work in. Choose one you trust: Claude Code, Codex and Grok also follow the settings and scripts a
+        Pick the folder the models should work in. Choose one you trust: Claude Code, Codex, Grok and Copilot CLI also follow the settings and scripts a
         project keeps in its own folder.
       </p>
       <p style={{ overflowWrap: "anywhere" }}>{at?.path}</p>

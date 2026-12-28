@@ -9,8 +9,10 @@ import { test } from "node:test";
 process.env.BUBBLES_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bubbles-swarm-"));
 
 const { isBig, orderFor, rank, readBlock, readLeft, readPlan, readScores, readVerdict, shuffled, unsigned, withoutBlock } = await import("../src/shared/swarm.ts");
+const { STRENGTHS, leadsFirst, makersFor } = await import("../src/shared/strengths.ts");
+const { PROVIDERS, PROVIDER_NAME } = await import("../src/shared/types.ts");
 const { bringOver, copyFiles, differences, keepOnly, listing, pick } = await import("../src/server/benches.ts");
-const { checkJob, compareJob, helperInstructions, opinions } = await import("../src/server/swarmprompts.ts");
+const { checkJob, compareJob, helperInstructions, opinions, planJob } = await import("../src/server/swarmprompts.ts");
 const store = await import("../src/server/store.ts");
 
 const block = (name: string, body: unknown) => `Some words first.\n\n\`\`\`${name}\n${JSON.stringify(body)}\n\`\`\``;
@@ -24,6 +26,55 @@ test("a plan is read, whatever it's wrapped in", () => {
   assert.deepEqual(readPlan(block("plan", { finish: ["a"], way: "whatever" }), 8), { finish: ["a"], way: "versions", parts: [] });
   assert.equal(readPlan("I'd start with the header.", 8), undefined);
   assert.equal(readPlan(block("plan", {}), 8), undefined);
+});
+
+test("a plan can say who makes each part, and only someone in the swarm counts", () => {
+  const crew = ["claude", "grok", "local"] as const;
+  const parts = [
+    { name: "Research", task: "Look up prices", who: "Grok", why: "It needs  today's prices" },
+    { name: "Page", task: "Write the page", who: "claude" },
+    { name: "Summary", task: "Sum it up", who: "LOCAL", why: "" },
+    // Not in this swarm, made up, or not a name at all: nobody is picked, and the reason goes with it.
+    { name: "Tests", task: "Write tests", who: "Copilot", why: "Good at tests" },
+    { name: "Logo", task: "Draw it", who: "Midjourney" },
+    { name: "Notes", task: "Write notes", who: 7, why: "?" },
+  ];
+  const read = readPlan(block("plan", { finish: ["a"], way: "parts", parts }), 8, crew)!;
+  assert.deepEqual(read.parts, [
+    { name: "Research", task: "Look up prices", who: "grok", why: "It needs today's prices" },
+    { name: "Page", task: "Write the page", who: "claude" },
+    { name: "Summary", task: "Sum it up", who: "local" },
+    { name: "Tests", task: "Write tests" },
+    { name: "Logo", task: "Draw it" },
+    { name: "Notes", task: "Write notes" },
+  ]);
+  // Without a crew to check against, nobody is taken at their word.
+  assert.ok(readPlan(block("plan", { finish: ["a"], way: "parts", parts }), 8)!.parts.every((p) => !p.who && !p.why));
+});
+
+test("the plan's pick makes the part first, and the work is spread when there is none", () => {
+  const crew = (["claude", "chatgpt", "grok", "local"] as const).map((provider) => ({ provider }));
+  const order = (who: Parameters<typeof makersFor>[1], part: number) => makersFor(crew, who, part).map((c) => c.provider);
+  assert.deepEqual(order("grok", 0), ["grok", "claude", "chatgpt", "local"]);
+  // A small model on this computer is picked only when the plan says so.
+  assert.deepEqual(order("local", 0), ["local", "claude", "chatgpt", "grok"]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => order(undefined, i)[0]), ["claude", "chatgpt", "grok", "claude"]);
+  assert.deepEqual(order(undefined, 1), ["chatgpt", "grok", "claude", "local"]);
+  // Someone who isn't here any more: the others, in their turn.
+  assert.deepEqual(order("copilot", 2), ["grok", "claude", "chatgpt", "local"]);
+  assert.deepEqual(makersFor([{ provider: "local" as const }], undefined, 3).map((c) => c.provider), ["local"]);
+  assert.deepEqual(leadsFirst([{ provider: "local" as const }, { provider: "gemini" as const }, { provider: "claude" as const }]).map((c) => c.provider), ["gemini", "claude", "local"]);
+  assert.deepEqual(Object.keys(STRENGTHS).sort(), [...PROVIDERS].sort(), "every model has a line about what it's good at");
+});
+
+test("the planner is told who is here only when there is someone to choose between", () => {
+  const two = planJob({ most: 4, crew: [{ name: "Claude", good: "careful work" }, { name: "Grok", good: "what is new" }] });
+  assert.match(two, /- Claude: careful work\n\s+- Grok: what is new/);
+  assert.match(two, /If the person said who should do something, that settles it/);
+  assert.match(two, /"who": "Claude", "why": "A few words"/);
+  for (const alone of [planJob({ most: 4 }), planJob({ most: 4, crew: [{ name: "Claude", good: "careful work" }] })]) {
+    assert.doesNotMatch(alone, /"who"|Claude/);
+  }
 });
 
 test("the last block counts, and braces in the text don't get in the way", () => {
@@ -84,6 +135,11 @@ test("judges don't get to read who made it", () => {
   // A model on this computer goes by "Local", or signs with its own name.
   assert.equal(unsigned("Hi, I'm Local and here it is.\n\n— Local"), "Hi, Here it is.");
   assert.equal(unsigned("I am Qwen, here is the page.\n\n-- Qwen"), "Here is the page.");
+  // Copilot, by any of the names it goes by.
+  assert.equal(unsigned("Hi, I'm Copilot and here it is.\n\n— Copilot"), "Hi, Here it is.");
+  assert.equal(unsigned("I'm GitHub Copilot, here is the page.\n\n— GitHub Copilot CLI\nGenerated by GitHub Copilot"), "Here is the page.");
+  // Every model in the app is covered, so a new one can't be forgotten here.
+  for (const name of Object.values(PROVIDER_NAME)) assert.equal(unsigned(`I'm ${name} and here it is.\n\n— ${name}`), "Here it is.", name);
   assert.equal(unsigned("Where it runs:\n- Local\n- Staging\n\nLocal first."), "Where it runs:\n- Local\n- Staging\n\nLocal first.", "the plain word is left alone");
   const piece = (letter: string, text: string) => ({ letter, text, files: [], gone: [] });
   const job = compareJob({ finish: ["It's short"], pieces: [piece("B", "Hello, I'm ChatGPT and here it is"), piece("A", "Hi")] });

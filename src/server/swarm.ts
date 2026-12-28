@@ -1,6 +1,7 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { isBig, orderFor, rank, readLeft, readPlan, readScores, readVerdict, shuffled, unsigned, withoutBlock } from "../shared/swarm.ts";
+import { STRENGTHS, leadsFirst, makersFor } from "../shared/strengths.ts";
 import type { Message, Mode, ProviderId, Stage, Swarm, SwarmWish, Thread, Work } from "../shared/types.ts";
 import { PROVIDER_NAME } from "../shared/types.ts";
 import { perform } from "./answers.ts";
@@ -18,7 +19,7 @@ import type { Piece } from "./swarmprompts.ts";
 
 // Several models on one job, until it's done:
 //
-//   plan      one writes down when it's done, and whether to split the job
+//   plan      one writes down when it's done, whether to split the job, and who makes which part
 //   make      everyone makes a version, or a part, apart from each other
 //   compare   everyone scores the versions, without a name on them
 //   combine   one turns them into a single result, in the project itself
@@ -260,17 +261,20 @@ async function plan(r: Run): Promise<Stage> {
   const { swarm: s, thread } = r;
   s.wanted = 1;
   tell(r);
-  for (const asked of able(r)) {
+  // What each one is good at goes to the planner, so it can say who makes which part. A small model on this
+  // computer plans only when nobody else can.
+  const crew = able(r).map((c) => ({ name: PROVIDER_NAME[c.provider], good: STRENGTHS[c.provider] }));
+  for (const asked of leadsFirst(able(r))) {
     const reply = await give(r, {
       asked,
       stage: "plan",
-      job: planJob({ most: s.size, goal: s.goal, split: s.split, many: s.size > 8 }),
+      job: planJob({ most: s.size, goal: s.goal, split: s.split, many: s.size > 8, crew }),
       folder: workFolder(getProject(thread.projectId)),
       mode: "read",
     });
     if (r.stop.aborted) return "plan";
     if (reply.status !== "done") continue;
-    const p = readPlan(plainText(reply), s.size);
+    const p = readPlan(plainText(reply), s.size, able(r).map((c) => c.provider));
     s.way = p?.way ?? "versions";
     s.parts = p?.parts.length ? p.parts : undefined;
     s.finish = p?.finish.length ? p.finish : [...(s.goal ? [s.goal] : []), "It does everything that was asked for.", "Nothing in it is wrong, missing or broken."];
@@ -324,13 +328,17 @@ async function makePart(r: Run, i: number, folder: string, original: Listing | u
   const parts = r.swarm.parts!;
   const part = parts[i]!;
   const job = (own: boolean) => makeJob({ finish: r.swarm.finish, own, part, others: parts.filter((p) => p !== part) });
-  // When one can't do it, another takes it over.
+  // Whoever the plan gave it to goes first. When that one can't do it, another takes it over.
+  const tried = new Set<ProviderId>();
   for (let tries = 0; tries < 3; tries++) {
-    const crew = able(r);
-    const asked = crew[(i + tries) % Math.max(1, crew.length)];
+    const asked = makersFor(able(r), part.who, i).find((c) => !tried.has(c.provider)) ?? makersFor(able(r), part.who, i)[0];
     if (!asked) return;
+    tried.add(asked.provider);
     const reply = await makeOne(r, { asked, letter: LETTERS[i]!, part: part.name, job, folder, original });
-    if (reply.status === "done" || r.stop.aborted) return;
+    if (r.stop.aborted) return;
+    if (reply.status !== "done") continue;
+    if (part.who && part.who !== asked.provider) note(r, `"${part.name}" was meant for ${PROVIDER_NAME[part.who]}, who couldn't make it, so ${PROVIDER_NAME[asked.provider]} did.`);
+    return;
   }
 }
 
@@ -442,7 +450,8 @@ function handsInOrder(r: Run): Asked[] {
   const { swarm: s } = r;
   const makers = finished(r, "make");
   const byRank = (s.ranking ?? []).map((l) => makers.find((m) => m.work.version === l)?.provider);
-  const order = [...new Set([...byRank, ...r.crew.map((c) => c.provider)])];
+  // With nothing to rank, as with parts, a small model on this computer puts it together only when nobody else can.
+  const order = [...new Set([...byRank, ...leadsFirst(r.crew).map((c) => c.provider)])];
   const crew = able(r).sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
   const from = crew.length ? (s.round - 1) % crew.length : 0;
   return [...crew.slice(from), ...crew.slice(0, from)];
