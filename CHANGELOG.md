@@ -11,7 +11,7 @@ Check-up, at the bottom of the sidebar, looks this device over: your folder, eac
 
 One line installs it on a Mac, a PC or a Linux computer.
 
-A sign-in file is now recognised as private by every path that leads to it, also behind a link or under a short Windows name.
+Found by trying it on real Mac and Windows machines, and fixed: on a Mac, a model could click in Bubbles' own window, because the Dock's see-through window was taken for the one under the click. A sign-in file is now recognised as private by every path that leads to it, also behind a link or under a short Windows name. Typing on a Mac waits for a busy program to take the keys in.
 
 ## 0.3.0
 
