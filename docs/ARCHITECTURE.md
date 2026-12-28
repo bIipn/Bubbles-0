@@ -214,6 +214,8 @@ What an app says about itself is only ever shown: `appName()` cuts it down to pl
 
 **How long a call waits.** Most apps give a connector under a minute. `ask` waits 45 seconds, then says the answer is still being written, and `answer` waits again for the same chat. When the other app gives up on a call, the request is aborted, and the answer is stopped here too.
 
+**How much comes back at once.** Most apps cut off, or refuse, a tool result much over ten thousand tokens. So `partsOf` in `src/server/bridge.ts` cuts an answer of more than 40,000 letters into parts, at a blank line where it can, else a line end, else a space. The first part says how many there are, and `answer` with `part` gets each next one. Put back together the parts are the answer, letter for letter; the bridge test checks that. Pictures go with the first part. `BUBBLES_BRIDGE_AT_ONCE` changes the size, for tests.
+
 **Pictures.** An answer can hold a `picture` part. `pictures.ts` keeps the file in the project's `pictures` folder, under a name a person can read, and only if its first bytes say it is a picture. `codex.ts` makes one from Codex's `imageGeneration` step, which says where Codex saved the picture, and `gemini.ts` from a picture inside an answer. The screen gets it from `/api/threads/<chat>/pictures/<name>`, which only gives out pictures that are in that chat. To another app it goes as it is when it is small. A big PNG is read (`readPng`), made smaller and sent as a JPEG, because most apps refuse an answer over about a megabyte. The file on the computer stays whole.
 
 ## The screen, with the keyboard or a screen reader

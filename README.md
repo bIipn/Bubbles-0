@@ -284,7 +284,7 @@ Open **Bridge** at the top to set it up.
 
 **In Bubbles itself,** every question that came through the bridge is a chat in the project called Bridge, marked with the app that asked. Carry on there if you like: what you type in Bubbles' own window has your usual say over files and tools again.
 
-**A long answer.** Most apps give a connector under a minute. So after 45 seconds the bridge says the answer is still being written, and the app asks again for the rest. Pressing stop over there stops the answer here.
+**A long answer.** Most apps give a connector under a minute. So after 45 seconds the bridge says the answer is still being written, and the app asks again for the rest. Pressing stop over there stops the answer here. Most apps also cut off a very long piece of text, so an answer of more than about 40,000 letters is handed over in parts, cut between paragraphs, and the app asks for each next part. Nothing is left out.
 
 **Good to know.**
 

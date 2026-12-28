@@ -33,13 +33,18 @@
   {
     "name": "answer",
     "title": "Get the rest of an answer",
-    "description": "Wait for an answer that was still being written when ask returned, and get it. Call it with the chat id ask gave. It can be called again if the answer still isn't done.",
+    "description": "Wait for an answer that was still being written when ask returned, and get it. Call it with the chat id ask gave. It can be called again if the answer still isn't done. A very long answer comes in parts: the first part says how many there are, and part gets the next.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "chat": {
           "type": "string",
           "description": "The chat id ask returned."
+        },
+        "part": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Which part of a long answer to get. Leave out for the first."
         }
       },
       "required": ["chat"]

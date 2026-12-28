@@ -94,6 +94,22 @@ test("a model can be named the way people say it", () => {
   assert.equal(modelNamed("llama"), null);
 });
 
+test("a long answer is cut between paragraphs, and the parts together are the answer", () => {
+  assert.deepEqual(bridge.partsOf("short", 100), ["short"]);
+  assert.deepEqual(bridge.partsOf("", 100), [""]);
+  const paragraphs = Array.from({ length: 12 }, (_, i) => `Paragraph ${i} ${"word ".repeat(12)}`.trim()).join("\n\n");
+  const parts = bridge.partsOf(paragraphs, 200);
+  assert.ok(parts.length > 3);
+  assert.equal(parts.join(""), paragraphs);
+  for (const p of parts) assert.ok(p.length <= 200, String(p.length));
+  // Every part but the last ends where a paragraph does.
+  for (const p of parts.slice(0, -1)) assert.ok(p.endsWith("\n\n"), JSON.stringify(p.slice(-12)));
+  // With nowhere to cut, it is cut anyway, and nothing is lost.
+  const wall = "x".repeat(950);
+  assert.deepEqual(bridge.partsOf(wall, 300).map((p) => p.length), [300, 300, 300, 50]);
+  assert.equal(bridge.partsOf(wall, 300).join(""), wall);
+});
+
 // ── The tools and the extension ─────────────────────────────────────────────
 
 test("the tools are the same list for the app and for the small program", () => {

@@ -182,6 +182,24 @@ const patience = (): number => Number(process.env.BUBBLES_BRIDGE_WAIT_MS) || 45_
 
 const say = (text: string, isError = false): CallToolResult => ({ content: [{ type: "text", text }], isError });
 
+/** How much of an answer is handed over at once, in letters. Most apps cut off, or refuse, much more than about ten thousand tokens. */
+const atOnce = (): number => Number(process.env.BUBBLES_BRIDGE_AT_ONCE) || 40_000;
+
+/** A long answer in parts that each fit, cut between paragraphs or lines where it can be. Put back together they are the answer, letter for letter. */
+export function partsOf(text: string, most = atOnce()): string[] {
+  const parts: string[] = [];
+  let rest = text;
+  while (rest.length > most) {
+    const piece = rest.slice(0, most);
+    // The last blank line in the second half of the piece, else the last line end, else the last space.
+    const cut = [piece.lastIndexOf("\n\n") + 2, piece.lastIndexOf("\n") + 1, piece.lastIndexOf(" ") + 1].find((at) => at > most / 2) ?? most;
+    parts.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  if (rest || parts.length === 0) parts.push(rest);
+  return parts;
+}
+
 /** Chats through the bridge are kept in a project of their own, away from the person's files. */
 function bridgeProject(): Project {
   const id = kept().project;
@@ -305,7 +323,7 @@ async function ask(args: Record<string, unknown>, o: Asking): Promise<CallToolRe
   return waitFor(thread, carry(thread, text, line, o), o);
 }
 
-async function waitFor(thread: Thread, g: Going | undefined, o: Asking): Promise<CallToolResult> {
+async function waitFor(thread: Thread, g: Going | undefined, o: Asking, part = 1): Promise<CallToolResult> {
   const done = g?.done ?? (isRunning(thread.id) ? roundOver(thread.id) : undefined);
   if (done) {
     let timer: NodeJS.Timeout | undefined;
@@ -319,13 +337,13 @@ async function waitFor(thread: Thread, g: Going | undefined, o: Asking): Promise
       return say("Stopped.");
     }
   }
-  return resultOf(thread, g?.problem);
+  return resultOf(thread, g?.problem, part);
 }
 
 const named = (m: Message): string => `${PROVIDER_NAME[m.provider!]}${m.modelName ? ` (${m.modelName})` : ""}`;
 
 /** What the other app is told: who answered, the answer, its pictures, and how to carry on. */
-function resultOf(thread: Thread, problem?: string): CallToolResult {
+function resultOf(thread: Thread, problem?: string, part = 1): CallToolResult {
   const answers = answersTo(thread);
   const last = answers.at(-1);
   if (!last) return say(problem ?? "Nothing has been asked in that chat yet.", true);
@@ -342,7 +360,10 @@ function resultOf(thread: Thread, problem?: string): CallToolResult {
 
   const text = plainText(last);
   if (last.status === "done") {
-    const pictures = picturesOf(last);
+    // An answer too long to hand over at once goes in parts. Its pictures go with the first.
+    const pieces = partsOf(text || "(It said nothing in words.)");
+    const at = Math.min(Math.max(Math.trunc(part) || 1, 1), pieces.length);
+    const pictures = at === 1 ? picturesOf(last) : [];
     const sent: CallToolResult["content"] = [];
     const kept: string[] = [];
     for (const p of pictures) {
@@ -360,8 +381,9 @@ function resultOf(thread: Thread, problem?: string): CallToolResult {
         `${named(last)} made ${pictures.length === 1 ? "a picture" : `${pictures.length} pictures`}${sent.length === pictures.length ? ", attached here" : sent.length ? ", some of them attached here" : ", too big to attach"}. On the person's computer ${kept.length === 1 ? "it is" : "they are"} at: ${kept.join(", ")}.`,
       );
     } else lead.push(`${named(last)} answered.`);
-    lead.push(`To carry on with it, ${more}.`);
-    return { content: [{ type: "text", text: `${lead.join(" ")}\n\n${text || "(It said nothing in words.)"}` }, ...sent] };
+    if (pieces.length > 1) lead.push(`The answer is long, so it comes in parts. This is part ${at} of ${pieces.length}.${at < pieces.length ? ` For the next, call answer with chat "${thread.id}" and part ${at + 1}.` : ""}`);
+    if (at === pieces.length) lead.push(`To carry on with it, ${more}.`);
+    return { content: [{ type: "text", text: `${lead.join(" ")}\n\n${pieces[at - 1]}` }, ...sent] };
   }
   if (last.status === "stopped") {
     lead.push(`${named(last)} was stopped before it finished.`);
@@ -380,7 +402,7 @@ function resultOf(thread: Thread, problem?: string): CallToolResult {
 async function answer(args: Record<string, unknown>, o: Asking): Promise<CallToolResult> {
   const thread = typeof args.chat === "string" ? bridgeChat(args.chat) : undefined;
   if (!thread) return say("No chat with that id came through the bridge.", true);
-  return waitFor(thread, going.get(thread.id), o);
+  return waitFor(thread, going.get(thread.id), o, Number(args.part) || 1);
 }
 
 async function models(): Promise<CallToolResult> {

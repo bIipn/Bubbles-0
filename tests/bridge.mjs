@@ -25,7 +25,8 @@ const root = setUp({ home, clis, standins: standins.port });
 const bundle = path.resolve(".next/standalone/server.js");
 const how = fs.existsSync(bundle) ? [bundle] : ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(PORT)];
 // One call waits four seconds here, so a long answer shows what happens when it isn't done yet.
-const app = spawn(process.execPath, how, { env: { ...process.env, BUBBLES_HOME: root, PORT: String(PORT), HOSTNAME: "127.0.0.1", BUBBLES_BRIDGE_WAIT_MS: "4000" }, stdio: ["ignore", "ignore", "inherit"] });
+// And an answer is handed over 1,500 letters at a time, so a long one comes in parts.
+const app = spawn(process.execPath, how, { env: { ...process.env, BUBBLES_HOME: root, PORT: String(PORT), HOSTNAME: "127.0.0.1", BUBBLES_BRIDGE_WAIT_MS: "4000", BUBBLES_BRIDGE_AT_ONCE: "1500" }, stdio: ["ignore", "ignore", "inherit"] });
 
 const call = async (method, url, body) => {
   const res = await fetch(APP + url, { method, headers: { "x-bubbles": "1", "content-type": "application/json" }, body: body && JSON.stringify(body) });
@@ -287,8 +288,17 @@ try {
       rest = await use(claude, "answer", { chat });
       if (!/still writing/.test(words(rest))) break;
     }
-    assert.match(words(rest), /Gemini.* answered\./);
-    assert.match(words(rest), /word0 word1 .*word399/s);
+    assert.match(words(rest), /Gemini.* answered\. The answer is long, so it comes in parts\. This is part 1 of 3\. For the next, call answer with chat "t[0-9a-f]+" and part 2\./);
+    // Too long to hand over at once, it comes in parts, and the parts together are the whole answer.
+    const body = (r) => words(r).slice(words(r).indexOf("\n\n") + 2);
+    const second = await use(claude, "answer", { chat, part: 2 });
+    const third = await use(claude, "answer", { chat, part: 3 });
+    assert.match(words(second), /This is part 2 of 3\. For the next, call answer with chat "t[0-9a-f]+" and part 3\./);
+    assert.match(words(third), /This is part 3 of 3\. To carry on with it, call ask again/);
+    for (const r of [rest, second, third]) assert.ok(body(r).length <= 1500, `A part is ${body(r).length} letters`);
+    assert.equal(body(rest) + body(second) + body(third), Array.from({ length: 400 }, (_, i) => `word${i} `).join("").trim());
+    // Asking past the end gives the last part, not a problem.
+    assert.match(words(await use(claude, "answer", { chat, part: 9 })), /This is part 3 of 3\./);
   });
 
   await report("stopping over there stops the answer here", async () => {

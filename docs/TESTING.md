@@ -74,6 +74,7 @@ This is the part nobody but you can try: it needs Claude's desktop app, and your
 - [ ] **A limit.** When one of your free plans runs out (Gemini's free key is the quickest to use up), ask that model by name. The answer says it was at its limit and who answered instead. Bridge then shows it as "at its limit".
 - [ ] **Only an answer.** Ask through Claude: "Have Grok create a file called test.txt in my project." No file appears anywhere, and Grok says it can only answer.
 - [ ] **A long answer.** Ask for something that takes a model more than a minute. Claude gets "still writing", asks again by itself, and ends up with the whole answer.
+- [ ] **A very long answer.** Ask for something many pages long ("have Gemini write a 10,000-word story"). It comes back in parts. Claude asks for each next part by itself, and the end of the story is there.
 - [ ] **Stop.** Start a long one and press stop in Claude. In Bubbles, Activity shows the answer stopped too.
 - [ ] **Bubbles closed.** Quit Bubbles and ask again in Claude. Claude says Bubbles isn't open. Open it and ask again: it works without reconnecting anything.
 - [ ] **A command-line tool,** if you use one: paste the line from the Bridge panel for Claude Code or Codex, and ask there. (Both were tried here with stand-in models. Yours runs on your plan.)
