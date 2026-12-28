@@ -75,6 +75,38 @@ Left for later:
 - On a phone, a measuring strip under the message box that is never seen is wider than the screen. Nothing shows, and nothing a person does moves the page, but it should be boxed in.
 - Whether the darker lines and the second ring around the message box while typing stay as they are is a matter of taste, and the owner's to say.
 
+## 5. The bridge: 0.9.0
+
+Asked for on 28 December: a connector, so that a person in one AI app can have it ask the models they have elsewhere, get the answer back there, and still see it all in Bubbles. Free for everyone, with nothing hosted and no cloud of ours to pay for. And a gateway: with several free plans connected, a question moves on when one of them is used up.
+
+What is built (see "The bridge" in [ARCHITECTURE.md](ARCHITECTURE.md)):
+
+- Bubbles is a connector of its own: three tools, `ask`, `answer` and `models`, spoken in the Model Context Protocol, which every large chat app takes.
+- On the same computer it needs no internet at all. Another app starts a small program (`helpers/bridge`), which passes its questions on to Bubbles. Claude's desktop app installs it from one file. Claude Code, Codex and editors take a line.
+- A question through the bridge gets an answer and nothing else, in a project of its own.
+- At a limit, the question goes to the next model in the person's order. Never to another account with the same company.
+- Pictures a model makes are kept, shown in the chat, and handed back to the app that asked.
+
+Why this matters for giving Bubbles to other people: with the bridge, a person uses Claude in Claude's own app, on their plan, the ordinary way, and Bubbles only brings the others. Nothing here offers a Claude sign-in or runs on someone's Claude plan from outside.
+
+What other companies say about a tool like this, read on 28 December 2026. It is here so it can be read again before anything is published, not as advice:
+
+| Company | What was found |
+| --- | --- |
+| OpenAI | Since September 2026, "Sign in with ChatGPT" lets people use their plan in other tools, and its pages have a path for open-source tools built on `codex app-server`, which is what Bubbles runs |
+| xAI | Its launch page for Grok Build says ACP is there so that people can build their own bots and apps that direct agents. Bubbles runs it over ACP |
+| GitHub | Documents starting Copilot CLI over ACP from another app, and calls it a preview |
+| Anthropic | Doesn't allow another app to offer a Claude sign-in or to run on people's Claude plans for them. Through the bridge, Claude is used in Claude's own app |
+
+Next, in this order:
+
+1. **The owner tries it with real accounts** (TESTING.md, "The bridge"). ChatGPT's pictures above all: that path follows how Codex describes a picture it made, and couldn't be tried without a ChatGPT account.
+2. **From a phone, and from Claude on the web.** Those apps call a connector from their company's servers, so the computer needs a door to the internet. The plan: Bubbles starts a free tunnel the person runs themselves (Cloudflare's quick tunnel needs no account, and gives a new address each time. Tailscale's Funnel is free for one person and keeps its address), and the other app signs in to Bubbles itself, with a yes in the Bubbles window. The same `/api/bridge` answers. It already answers in one piece, not as a stream, because Cloudflare's free tunnel doesn't carry streams. Nothing is hosted by anyone but the person.
+3. **A card in the other app's chat** that shows the picture or the answer itself (MCP Apps), where the app can draw one. Today the picture is handed to the model there, and a person opens it from the tool's result.
+4. **The same passing on inside Bubbles' own chats.** Today a used-up plan there offers the question to the others with a button.
+5. **Which version of a model answers,** and how hard it thinks, as a choice for the app that asks.
+6. **Signing the extension,** so Claude's desktop app doesn't warn about it.
+
 ## What was asked for on 27 December, and where it stands
 
 | Asked for | Where |
@@ -89,4 +121,4 @@ Left for later:
 ## Not planned
 
 - **Every model through a pay-per-message key** (OpenRouter and the like). It goes against the one rule this app has: nothing bills by itself. If it is ever added, it sits behind the same button as the other pay-per-use keys.
-- **Moving to another account by itself when a limit is reached.** The companies don't allow it.
+- **Moving to another account by itself when a limit is reached.** The companies don't allow it. Moving to another model is a different thing, and the bridge does it.

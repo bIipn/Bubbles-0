@@ -60,7 +60,24 @@ If the app doesn't open at all, say which device, and what the screen showed.
 - [ ] Open Usage. Every model you used has today's answers and time. Say which models show tokens and which don't.
 - [ ] For Claude and ChatGPT, say whether a bar for the plan shows above the numbers after an answer, and whether its percent looks like the one in their own apps.
 - [ ] With two accounts for one model: answer once from each, switching by hand. "Split by version and account" shows both, and the one in use is marked.
-- [ ] On a phone: all six tabs fit in one row. Say so if the last one is cut off.
+- [ ] On a phone: the tabs fit in one row, or the row can be pushed sideways to reach Bridge. Say so if one can't be reached.
+
+## The bridge: asking from another AI app
+
+This is the part nobody but you can try: it needs Claude's desktop app, and your own accounts. GitHub's machines try it with a real connector client and stand-ins for the models. Before 0.9.0 is released, do the first three on one computer.
+
+- [ ] **Connect Claude's desktop app.** In Bubbles, open Bridge and press "Download the extension". Open the file. Claude shows a page about it and asks before it installs. It warns that the file isn't signed: that is expected. Say what the page looked like, and whether "Bubbles" then shows among Claude's extensions.
+- [ ] **Ask.** In a new chat in Claude: "Ask Grok through Bubbles what it thinks of pineapple on pizza." Claude asks whether it may use Bubbles the first time. Grok's answer comes back, and Claude says it was Grok's. In Bubbles, the project called Bridge has that chat, marked "Asked through Claude".
+- [ ] **A picture from ChatGPT.** "Have ChatGPT make a picture of a red kite, through Bubbles." This is the one that could not be tried without a real ChatGPT account, so say exactly what came back: a picture in Claude, the picture in the chat in Bubbles, a file in `~/Bubbles/projects/bridge/pictures/`, or only words. If only words, open the chat in Bubbles and say what ChatGPT's answer shows there.
+- [ ] **Carry on.** Ask a follow-up to the same model in the same Claude chat. In Bubbles it lands in the same chat, not a new one.
+- [ ] **Nobody named.** "Ask Bubbles for a second opinion on this." The first ready model in your list answers. Move another one to the top under Bridge, "Who answers", and ask again.
+- [ ] **A limit.** When one of your free plans runs out (Gemini's free key is the quickest to use up), ask that model by name. The answer says it was at its limit and who answered instead. Bridge then shows it as "at its limit".
+- [ ] **Only an answer.** Ask through Claude: "Have Grok create a file called test.txt in my project." No file appears anywhere, and Grok says it can only answer.
+- [ ] **A long answer.** Ask for something that takes a model more than a minute. Claude gets "still writing", asks again by itself, and ends up with the whole answer.
+- [ ] **Stop.** Start a long one and press stop in Claude. In Bubbles, Activity shows the answer stopped too.
+- [ ] **Bubbles closed.** Quit Bubbles and ask again in Claude. Claude says Bubbles isn't open. Open it and ask again: it works without reconnecting anything.
+- [ ] **A command-line tool,** if you use one: paste the line from the Bridge panel for Claude Code or Codex, and ask there. (Both were tried here with stand-in models. Yours runs on your plan.)
+- [ ] **Off.** Turn the switch at the top of Bridge off and ask in Claude. Claude is told the bridge is turned off.
 
 ## A swarm that hands out the parts
 

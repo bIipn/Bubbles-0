@@ -12,6 +12,7 @@ import { LINUX } from "./system.ts";
 //     projects/<project>/
 //       memory/               what they know in this project only
 //       chats/                a readable copy of each chat
+//       pictures/             the pictures a model made
 //       files/                the project's own folder, unless another was picked
 //       versions/             what each helper in a swarm made, before it was combined
 //     commands/               the person's own / commands, one Markdown file each

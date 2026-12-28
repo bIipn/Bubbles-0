@@ -1,0 +1,35 @@
+{
+  "manifest_version": "0.3",
+  "name": "bubbles",
+  "display_name": "Bubbles",
+  "version": "0.0.0",
+  "description": "Ask your other AI models from here: ChatGPT, Grok, Gemini, Copilot and models on your own computer, each on your own plan.",
+  "long_description": "Bubbles is an app on your own computer that holds your other AI models. With this extension you can say \"ask Grok what it thinks\" or \"have ChatGPT make a picture of that\", and the answer comes back into this chat. Each model answers on the plan you already have with its company. When one is at its limit, the question can be passed on to the next. The same exchange is kept as a chat in Bubbles, on your computer.\n\nBubbles has to be open on this computer. Nothing is sent to a server of Bubbles's own: there isn't one.",
+  "author": {
+    "name": "Bubbles",
+    "url": "https://github.com/bIipn/Bubbles-0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bIipn/Bubbles-0"
+  },
+  "homepage": "https://github.com/bIipn/Bubbles-0#readme",
+  "support": "https://github.com/bIipn/Bubbles-0/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/main.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/main.mjs"]
+    }
+  },
+  "tools": [],
+  "keywords": ["chatgpt", "grok", "gemini", "copilot", "ollama", "models", "second opinion"],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  }
+}

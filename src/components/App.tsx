@@ -12,6 +12,7 @@ import { Checkup } from "./Checkup";
 import { CommandList, crewFor } from "./Commands";
 import { Composer } from "./Composer";
 import { Connections } from "./Connections";
+import { Bridge } from "./Bridge";
 import { Devices } from "./Devices";
 import { Eyes } from "./Eyes";
 import type { Moment, Mood } from "./Eyes";
@@ -27,7 +28,7 @@ import { Bigger, Close, Menu, Trash } from "./icons";
 import type { Talk } from "./useThread";
 import { useThread } from "./useThread";
 
-type Panel = "memory" | "screen" | "connections" | "files" | "activity" | "usage" | "accounts" | "phone" | "commands" | "checkup";
+type Panel = "memory" | "screen" | "connections" | "files" | "activity" | "usage" | "bridge" | "accounts" | "phone" | "commands" | "checkup";
 const PANEL_NAME: Record<Panel, string> = {
   memory: "Memory",
   screen: "Screen",
@@ -35,12 +36,13 @@ const PANEL_NAME: Record<Panel, string> = {
   files: "Files",
   activity: "Activity",
   usage: "Usage",
+  bridge: "Bridge",
   accounts: "Accounts",
   phone: "Devices",
   commands: "Commands",
   checkup: "Check-up",
 };
-const TABS: Panel[] = ["memory", "screen", "connections", "files", "activity", "usage"];
+const TABS: Panel[] = ["memory", "screen", "connections", "files", "activity", "usage", "bridge"];
 
 /** Which version of each model, and how hard it should think. */
 export type Picks = Partial<Record<ProviderId, { model: string; effort?: string }>>;
@@ -685,6 +687,7 @@ export function App() {
             )}
             {panel === "phone" && <Devices />}
             {panel === "usage" && <Usage accounts={accounts} />}
+            {panel === "bridge" && <Bridge system={state.system} onDevice={Boolean(state.device)} />}
             {panel === "activity" && (
               <ActivityPanel
                 threadId={threadId}

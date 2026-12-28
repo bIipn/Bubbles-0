@@ -1,11 +1,11 @@
 "use client";
 
-import { memo, useState } from "react";
+import { createContext, memo, useContext, useState } from "react";
 import type { ReactNode } from "react";
 import Markdown from "react-markdown";
 import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { Message, Part, ToolPart } from "@/shared/types";
+import type { Message, Part, PicturePart, ToolPart } from "@/shared/types";
 import { PROVIDER_NAME } from "@/shared/types";
 import { asRequest } from "@/shared/words";
 import { safeHref } from "./a11y";
@@ -136,6 +136,20 @@ function Tool({ part }: { part: ToolPart }) {
   );
 }
 
+/** The chat an answer is in, so a picture in it knows where to find its file. */
+export const ChatId = createContext("");
+
+function Picture({ part }: { part: PicturePart }) {
+  const chat = useContext(ChatId);
+  if (!chat) return null;
+  return (
+    <figure className="picture">
+      <img src={`/api/threads/${chat}/pictures/${encodeURIComponent(part.file)}`} alt={part.about || "A picture the model made"} loading="lazy" />
+      <figcaption>Kept in this project&apos;s pictures as {part.file}</figcaption>
+    </figure>
+  );
+}
+
 function PartView({ part, latest }: { part: Part; latest: boolean }) {
   switch (part.type) {
     case "text":
@@ -151,6 +165,8 @@ function PartView({ part, latest }: { part: Part; latest: boolean }) {
       return <Tool part={part} />;
     case "note":
       return <p className="note">{part.text}</p>;
+    case "picture":
+      return <Picture part={part} />;
   }
 }
 

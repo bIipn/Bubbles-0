@@ -26,6 +26,7 @@ flowchart TB
   release -- "install line, once" --> app
   release -- "update, about 13 MB" --> app
   phone["A phone, or another computer of yours"] -- "paired, over your own network" --> server
+  other["Another AI app on this computer<br/>Claude, Codex, an editor"] -- "starts helpers/bridge,<br/>which carries a key" --> server
 ```
 
 ## Two halves
@@ -179,6 +180,42 @@ An answer that uses tools asks its model several times, and `Answer.used()` adds
 
 A helper that is waiting in line for its turn (`inLine` in `swarm.ts`) has no message yet, so it isn't listed.
 
+## The bridge
+
+The hub (`hub.ts`) gives the models here their tools. The bridge is the other way round: another AI app asks the models here. A person in Claude says "ask Grok", Grok answers on the person's own plan, and the answer goes back into Claude. `bridge.ts` is all of it on the server's side.
+
+```mermaid
+flowchart LR
+  app["Claude's desktop app,<br/>Claude Code, Codex, an editor"] -- "one line of JSON in,<br/>one out" --> program["helpers/bridge/main.mjs<br/>started by that app"]
+  program -- "POST /api/bridge<br/>with the key from .app/bridge.json" --> bridge["bridge.ts<br/>ask, answer, models"]
+  bridge -- "send(), as for any message" --> runs["runs.ts, answers.ts"]
+  runs --> models["the model that was asked,<br/>or the next one at a limit"]
+```
+
+- **It speaks the Model Context Protocol,** as the hub does, with the same SDK. One short-lived server per request, answered in one piece (`enableJsonResponse`), so nothing stays open in between and a tunnel that can't carry a stream can carry it later.
+- **The small program** (`helpers/bridge/main.mjs`) is what another app starts. It has no dependencies and keeps nothing: it reads where Bubbles listens and the key from `.app/bridge.json` for every message, passes the message on, and writes the answer back. While Bubbles is closed it still answers "hello" and lists the tools from `tools.json` beside it, and answers a question with "open Bubbles". It tells Bubbles who is asking (`x-bubbles-from`), because each request stands alone and the app only says its name in its first.
+- **One list of tools.** `helpers/bridge/tools.json` is read by the program and by `bridge.ts`. There is no second copy to keep in step.
+- **Where the program is.** `startBridge()`, run when the app starts, copies it to `.app/bridge/` and writes the address into `.app/bridge.json`. That place doesn't move with an update, so the line a person pasted into another tool keeps working. It is also inside the folder no model may open or change, which matters: this program runs inside other apps.
+- **The key** is made once and kept, with the rights of a file only this user may read. `/api/bridge` takes nothing without it, nothing from a page (a browser says where a request comes from, and any that does is refused), and nothing from another computer. The key opens the bridge and nothing else: `/api/bridge/state`, which the panel uses, takes the window's key like every other route.
+- **The extension** for Claude's desktop app (`bridgeExtension()`, behind `/api/bridge/extension`) is a zip with the program, the tools and `manifest.json` from `helpers/bridge`, with the version filled in. `zip.ts` writes it by hand. Claude runs it with its own Node.
+
+What a question through the bridge may do is decided in one place, by one mark. `send()` puts `via` on the message, with the asking app's name. Everything else follows from that message, not from the chat, so what the person types in the app's own window afterwards is theirs as before:
+
+| | For a message with `via` |
+| --- | --- |
+| `runs.ts` | Read only whatever the chat says, no browser and no computer, no memory unless the person allowed it, and `helper` set, so each tool does without what is connected to the person's own account |
+| `hub.ts` | `bridged()`: the model gets `chat_history`, and `memory_search` when memory is allowed. Everything else is refused by name, also after the answer is over |
+| `prompt.ts` | `throughTheBridge()`: the model is told the message came from another app, and that its answer goes back there |
+| `bridge.ts` | The chat is made in a project of its own, "Bridge", away from the person's files. A chat without `via` on it can't be reached from outside at all |
+
+What an app says about itself is only ever shown: `appName()` cuts it down to plain letters, and nothing is decided by it except that a question for "anyone" isn't handed back to the model that is asking.
+
+**Who answers** is `lineUp()` in `shared/bridge.ts`: the model that was named, or the person's order, with whoever isn't ready left out. `carry()` asks the first. When that answer fails on a used-up plan (`limitReached`), it asks the next with `send({ again: true })`, the same call the "Ask … instead" button makes, until someone answers or the line ends. A model whose plan ran out is passed over until its company says the plan resets, or for half an hour when it didn't say. The line holds each model once, and only models: it never reaches for another account.
+
+**How long a call waits.** Most apps give a connector under a minute. `ask` waits 45 seconds, then says the answer is still being written, and `answer` waits again for the same chat. When the other app gives up on a call, the request is aborted, and the answer is stopped here too.
+
+**Pictures.** An answer can hold a `picture` part. `pictures.ts` keeps the file in the project's `pictures` folder, under a name a person can read, and only if its first bytes say it is a picture. `codex.ts` makes one from Codex's `imageGeneration` step, which says where Codex saved the picture, and `gemini.ts` from a picture inside an answer. The screen gets it from `/api/threads/<chat>/pictures/<name>`, which only gives out pictures that are in that chat. To another app it goes as it is when it is small. A big PNG is read (`readPng`), made smaller and sent as a JPEG, because most apps refuse an answer over about a megabyte. The file on the computer stays whole.
+
 ## The screen, with the keyboard or a screen reader
 
 Everything on the screen has to work with the keyboard alone, and say what it is to a screen reader. `tests/keyboard.mjs` holds the app to that in a real Chrome: it goes where the keyboard goes, and runs an automatic checker (axe) over the main screens. What it can't tell is how it sounds. Nobody has listened to it with VoiceOver, NVDA or TalkBack yet.
@@ -213,7 +250,7 @@ On the screen, `client.ts` turns every failure into an `AppError` with a sentenc
 
 | Job | Where | What it proves |
 | --- | --- | --- |
-| Check | Linux and Linux ARM, Mac Apple and Intel, Windows and Windows ARM | The types, the tests and a full build pass there. The check-up runs there, and its report is kept as a note. On Linux, the screen helper works a real browser window on a desktop of its own, and the built app's own screen is worked with the keyboard alone in a real Chrome, with an accessibility checker run over it |
+| Check | Linux and Linux ARM, Mac Apple and Intel, Windows and Windows ARM | The types, the tests and a full build pass there. The check-up runs there, and its report is kept as a note. A real connector client starts the bridge's small program and asks the models through it. On Linux, the screen helper works a real browser window on a desktop of its own, and the built app's own screen is worked with the keyboard alone in a real Chrome, with an accessibility checker run over it |
 | Working the screen | Mac Apple and Intel, Windows | On the machine's own screen, a real browser window is seen, clicked, typed in, scrolled and dragged, and a program is opened by name. A window with this app's name refuses a model's clicks and keys, and takes the person's |
 | A real local model | Mac, Windows, Linux | Installs the real Ollama with its own install line, the one the app's button runs. The app then downloads a small real model through it, gets answers with and without thinking first, offers it a file tool, and removes it. Whether so small a model uses the tool is noted, not failed |
 | The real Copilot CLI | Mac, Windows, Linux | Installs GitHub's real Copilot CLI with its own install line, the one the app's button runs. With no account, the app has to find it and say it isn't signed in. Then, pointed at a stand-in for the model, it has to answer, save to memory, ask before it writes, change nothing in Read only, keep out of the app's keys by every roundabout path, and stop when told to |
@@ -240,6 +277,8 @@ gh api "repos/bIipn/Bubbles-0/check-runs/<id>/annotations" --jq '.[] | "\(.title
 - **Copilot with a real GitHub account.** Signing in from the app, the models a plan offers, what a used-up allowance looks like, and two accounts side by side have only been tried against a stand-in.
 - **A local model of a useful size.** GitHub's machines download the smallest one, to prove the app and Ollama understand each other. How well a 4 or 8 GB model answers, and how fast, only shows on a real computer.
 - **A real person at a Mac.** GitHub's Macs have already allowed their own programs to see and work the screen. Yours asks you. The first press of "This Mac" in the Screen panel is yours to try.
+- **Claude's desktop app, with the extension in it.** The file passes the official packer's check, and the program in it is tried on every push by a real connector client. `npm run test:models` also has the real Claude Code and the real Codex ask through it. Nobody has installed it in Claude's desktop app yet.
+- **ChatGPT making a picture.** Codex only offers its picture tool to a signed-in ChatGPT account, so no stand-in can make it draw. What Codex reports when it has made one is tested from Codex's own description of that step.
 - **A phone.** Pairing and the page a phone gets are covered by tests, with a stand-in for the phone. A real one on your Wi-Fi isn't.
 - **A file downloaded by hand.** The install lines don't run into the first-open warning. A download in a browser does, until the apps are signed.
 
@@ -253,6 +292,7 @@ src/components/     the screen
 src/app/api/        thin routes: they check who is asking, then call src/server
 src/server/         everything else the server does
 helpers/computer/   a program of its own that sees the screen and moves the mouse
+helpers/bridge/     the small program another AI app starts, its list of tools, and the page Claude's desktop app shows about it
 desktop/            the desktop app
   main.cjs          starts and swaps servers, the window, the bar
   updater.cjs       finds, fetches, checks an update, and falls back
@@ -275,7 +315,8 @@ tests/              the app's rules, tested without any model
 ## Rules that hold everywhere
 
 - Models run on the person's own subscriptions, through each company's own tool, or on the person's own computer. Nothing bills an API key unless the person pressed the button that says so.
-- Accounts are switched by the person, by hand. Nothing switches to another account by itself when a limit is reached.
+- Accounts are switched by the person, by hand. Nothing switches to another account by itself when a limit is reached. The bridge passes a question on to another model, never to another account.
+- What comes through the bridge is another app's words, not the person typing. It gets an answer and nothing else, whatever the chat it lands in is set to.
 - No model opens the places where sign-ins and keys are kept: not with a file tool, and not with a command that the app can follow there.
 - What a model's tool calls a step is never proof of what the step is. Some of those words are the model's own.
 - In anything under `src/`, ask which system it is with `src/server/system.ts`, never with `process.platform`. The same build runs everywhere.

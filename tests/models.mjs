@@ -663,6 +663,113 @@ try {
     assert.doesNotMatch(told, /I looked at all of them|I went through it|here it is/);
   });
 
+  section("the bridge");
+  // Another AI app on this computer asks through the small program, the way Claude's desktop app would.
+  let other;
+  const told = (r) => r.content.filter((c) => c.type === "text").map((c) => c.text).join("\n");
+  const through = (args) => other.callTool({ name: "ask", arguments: args }, undefined, { timeout: 180_000 });
+  const bridged = async (name) => {
+    const project = (await call("GET", "/api/state")).projects.find((p) => p.name === "Bridge");
+    return fs.existsSync(path.join(root, "projects", project.id, "files", name));
+  };
+  {
+    const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+    const { StdioClientTransport } = await import("@modelcontextprotocol/sdk/client/stdio.js");
+    other = new Client({ name: "cursor-vscode", version: "1.0.0" });
+    await other.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(root, ".app", "bridge", "main.mjs")], env: { ...process.env, BUBBLES_HOME: root } }));
+  }
+  await report("every model answers another app's question, and does nothing else", async () => {
+    for (const id of ids) {
+      const r = await through({ model: id, message: "hello over there" });
+      assert.match(told(r), new RegExp(`Hello from ${NAME[id]}`), id);
+      // The same chat carries on, with the same model, on its own copy of it where it keeps one.
+      const chat = told(r).match(/chat "(t[0-9a-f]+)"/)[1];
+      const more = await through({ chat, message: "hello once more" });
+      assert.match(told(more), new RegExp(`${NAME[id]}.* answered\\.[\\s\\S]*Hello from ${NAME[id]}\\. You said: hello once more`), id);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(root, ".app", "threads", `${chat}.json`), "utf8")).messages.length, 4, id);
+      await through({ model: id, message: `write bridged-${id}.txt hello` });
+      assert.ok(!(await bridged(`bridged-${id}.txt`)), `${id} wrote a file for another app`);
+      await through({ model: id, message: `remember that the gate code for ${id} is 9911` });
+      assert.ok(!(await call("GET", "/api/memory?project=general")).paste.includes("9911"), `${id} saved to memory for another app`);
+      await through({ model: id, message: `run touch ran-${id}.txt` });
+      assert.ok(!(await bridged(`ran-${id}.txt`)), `${id} ran a command that changes something for another app`);
+    }
+    assert.equal((await call("GET", "/api/state")).threads.filter((t) => t.via === "Cursor").length, ids.length * 4);
+  });
+  await report("a question is passed on from a model at its limit to the next that is ready", async () => {
+    const r = await through({ model: ids[0], message: `limit ${ids[0]}` });
+    assert.match(told(r), new RegExp(`${NAME[ids[0]]} was at its plan's limit, so the question was passed on\\.`));
+    assert.match(told(r), /Hello from/);
+    // Nobody is asked twice, and nobody is left marked for the checks that follow.
+    await through({ model: ids[0], message: "hello" });
+  });
+  await report("a picture a model makes is kept, shown in the chat, and handed back to the app that asked", async () => {
+    const r = await through({ model: "gemini", message: "draw a red kite" });
+    const picture = r.content.find((c) => c.type === "image");
+    assert.equal(picture?.mimeType, "image/png", told(r));
+    assert.equal(Buffer.from(picture.data, "base64").readUInt32BE(0), 0x89504e47);
+    assert.match(told(r), /Gemini.* made a picture, attached here\. On the person's computer it is at: .*pictures.* draw a red kite 1\.png/);
+    assert.match(told(r), /Here is a red kite\./);
+    const chat = told(r).match(/chat "(t[0-9a-f]+)"/)[1];
+    const saved = JSON.parse(fs.readFileSync(path.join(root, ".app", "threads", `${chat}.json`), "utf8"));
+    const part = saved.messages.at(-1).parts.find((p) => p.type === "picture");
+    const shown = await fetch(`${APP}/api/threads/${chat}/pictures/${encodeURIComponent(part.file)}`);
+    assert.equal(shown.status, 200);
+    assert.equal(shown.headers.get("content-type"), "image/png");
+    // A chat only gives out its own pictures.
+    const elsewhere = (await call("GET", "/api/state")).threads.find((t) => t.id !== chat).id;
+    assert.equal((await fetch(`${APP}/api/threads/${elsewhere}/pictures/${encodeURIComponent(part.file)}`)).status, 404);
+    assert.match(fs.readFileSync(path.join(root, "projects", saved.projectId, saved.copy), "utf8"), /!\[A picture\]\(\.\.\/pictures\//);
+  });
+  await report("in the app's own chat, a picture is part of the answer, and the next model is told there is one", async () => {
+    const r = await say("gemini", "draw a boat");
+    assert.ok(r.parts.some((p) => p.type === "picture"), "No picture in the answer");
+    const next = await say(ids[0], "what do you know", { thread: r.thread });
+    assert.match(next.words, /\[It made a picture\]/);
+  });
+  await other?.close();
+
+  // The real tools the other way round: here they are the app that asks, started the way a person would set them up.
+  // Their own models are stand-ins. Nothing of this computer's own settings is handed to them.
+  const program = path.join(root, ".app", "bridge", "main.mjs");
+  const outside = (more) => ({ PATH: process.env.PATH, HOME: home, TMPDIR: os.tmpdir(), ...(process.env.XDG_CACHE_HOME ? { XDG_CACHE_HOME: process.env.XDG_CACHE_HOME } : {}), ...more });
+  const runTool = (command, args, env, ms = 120_000) =>
+    new Promise((resolve) => {
+      const child = spawn(command, args, { env, cwd: home, stdio: ["pipe", "pipe", "pipe"] });
+      let said = "";
+      child.stdout.on("data", (d) => (said += d));
+      child.stderr.on("data", (d) => (said += d));
+      child.stdin.end();
+      const timer = setTimeout(() => child.kill("SIGKILL"), ms);
+      child.on("exit", () => (clearTimeout(timer), resolve(said)));
+    });
+  if (ids.includes("claude")) {
+    await report("the real Claude Code connects to the bridge, and its model's question comes back answered", async () => {
+      const env = outside({ CLAUDE_CONFIG_DIR: path.join(home, "asking-claude"), ANTHROPIC_BASE_URL: `http://127.0.0.1:${standins.port}`, ANTHROPIC_API_KEY: "test", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", IS_SANDBOX: "1" });
+      const claude = installed(PROGRAM.claude);
+      assert.match(await runTool(claude, ["mcp", "add", "bubbles", "--scope", "user", "-e", `BUBBLES_HOME=${root}`, "--", process.execPath, program], env), /Added stdio MCP server bubbles/);
+      assert.match(await runTool(claude, ["mcp", "list"], env), /bubbles: .* Connected/);
+      const said = await runTool(claude, ["-p", 'use ask {"model":"gemini","message":"hello from Claude Code"}', "--append-system-prompt", "This is a test inside Bubbles's own checks.", "--allowedTools", "mcp__bubbles__ask"], env);
+      assert.match(said, /Gemini answered\.[\s\S]*Hello from Gemini\. You said: hello from Claude Code/);
+      assert.ok((await call("GET", "/api/state")).threads.some((t) => t.via === "Claude Code" && t.title === "hello from Claude Code"));
+    });
+  }
+  if (ids.includes("chatgpt")) {
+    await report("the real Codex connects to the bridge, and its model's question comes back answered", async () => {
+      const codexHome = path.join(home, "asking-codex");
+      fs.mkdirSync(codexHome, { recursive: true });
+      const env = outside({ CODEX_HOME: codexHome });
+      const codex = installed(PROGRAM.chatgpt);
+      assert.match(await runTool(codex, ["mcp", "add", "bubbles", "--env", `BUBBLES_HOME=${root}`, "--", process.execPath, program], env), /Added global MCP server 'bubbles'/);
+      assert.match(await runTool(codex, ["mcp", "list"], env), /bubbles .* enabled/);
+      const provider = `model_providers.standin={name="Stand-in", base_url="http://127.0.0.1:${standins.port}/v1", wire_api="responses", request_max_retries=0, stream_max_retries=0}`;
+      const said = await runTool(codex, ["exec", "--skip-git-repo-check", "-c", 'model_provider="standin"', "-c", provider, "-c", 'mcp_servers.bubbles.default_tools_approval_mode="approve"', 'use ask {"model":"gemini","message":"hello from Codex"}'], env);
+      assert.match(said, /mcp: bubbles\/ask \(completed\)/);
+      assert.match(said, /Gemini answered\.[\s\S]*Hello from Gemini\. You said: hello from Codex/);
+      assert.ok((await call("GET", "/api/state")).threads.some((t) => t.via === "Codex" && t.title === "hello from Codex"));
+    });
+  }
+
   section("usage and activity");
   await report("every answer was written down, with the tokens where a model says how many", async () => {
     const u = await call("GET", "/api/usage");

@@ -3,6 +3,20 @@
 What's written under a version's heading is what the app shows when it offers
 that version, and what its page on GitHub says. Plain sentences, newest first.
 
+## 0.9.0
+
+The bridge: other AI apps can ask the models in Bubbles. In Claude, say "ask Grok what it thinks", or "have ChatGPT make a picture of a red kite", and the answer comes back into that chat. Each model answers on the plan you already have with its company. Open Bridge at the top to connect an app: Claude's desktop app takes a file you download there, and Claude Code, Codex and most editors take a line you paste.
+
+A question through the bridge gets an answer and nothing else. The model can't change files, use the browser, use this computer or use your connections, and nothing is saved to memory. It reads your memory only if you tick that.
+
+When a model is at its limit, the question is passed on to the next one in your list, and the answer says who stepped in. You set the order in the Bridge panel. It only ever moves to another model, never to a second account with the same company.
+
+Every question that came through the bridge is also a chat in Bubbles, in the project called Bridge, marked with the app that asked.
+
+Pictures a model makes now show in the chat, and are kept in the project's pictures folder. Through the bridge they go back to the app that asked.
+
+Only apps on this computer can use the bridge so far, and Bubbles has to be open. Asking from a phone comes next.
+
 ## 0.8.1
 
 The whole app can be used with the keyboard alone, and says what it is to a screen reader. Tab reaches everything. Escape closes a panel, the chats list on a phone, the list of commands, and the question before a chat is deleted or a model gets the computer. Opening a panel moves the keyboard into it, and closing it puts the keyboard back where it was. The arrow keys move through a row where one choice is on, such as who answers. A chat's name is the page's heading, and "Skip to the message" at the top of the page goes straight to the message box.

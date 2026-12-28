@@ -57,7 +57,16 @@ export interface NotePart {
   type: "note";
   text: string;
 }
-export type Part = TextPart | ThinkingPart | ToolPart | NotePart;
+/** A picture the model made. The file itself is in the project's pictures folder. */
+export interface PicturePart {
+  type: "picture";
+  id: string;
+  /** Its name in that folder. */
+  file: string;
+  /** What the model was asked to draw, in its own words, when it says. */
+  about?: string;
+}
+export type Part = TextPart | ThinkingPart | ToolPart | NotePart | PicturePart;
 
 export interface Handoff {
   from: ProviderId;
@@ -181,6 +190,8 @@ export interface Message {
   parts: Part[];
   /** What the person typed, when it held a command and the models were given something else. */
   typed?: string;
+  /** The app this message came from, when it came through the bridge and wasn't typed here. */
+  via?: string;
   provider?: ProviderId;
   model?: string;
   modelName?: string;
@@ -237,6 +248,8 @@ export interface Thread {
   allowed: string[];
   /** The readable copy of this chat, relative to the project folder. */
   copy?: string;
+  /** The app that started this chat through the bridge. */
+  via?: string;
 }
 
 export interface ThreadSummary {
@@ -245,6 +258,7 @@ export interface ThreadSummary {
   title: string;
   updatedAt: string;
   providers: ProviderId[];
+  via?: string;
 }
 
 export interface Project {
@@ -623,6 +637,41 @@ export type ThreadEvent =
   | { type: "swarm"; swarm: Swarm; running: boolean }
   /** `running` is true while another model still has something to say. */
   | { type: "finished"; message: Message; running: boolean };
+
+// ── The bridge ──────────────────────────────────────────────────────────────
+
+/** One model, as the bridge sees it right now. */
+export interface BridgeModel {
+  id: ProviderId;
+  ready: boolean;
+  /** Why not, when it isn't. */
+  says?: string;
+  /** Its plan was used up when it was last asked. When that is over, if its company said. */
+  limited?: { until?: string };
+}
+
+/** An app that has asked through the bridge. */
+export interface BridgeApp {
+  name: string;
+  /** How many questions it has asked. */
+  asked: number;
+  lastAt: string;
+}
+
+/** Everything the Bridge panel shows. */
+export interface BridgeState {
+  on: boolean;
+  /** Who a question goes to when nobody is named, and who is next when one is at its limit. */
+  order: ProviderId[];
+  /** A question moves to the next model when the one asked is at its limit. */
+  passOn: boolean;
+  /** A model asked through the bridge is given the person's memory to read. */
+  memory: boolean;
+  models: BridgeModel[];
+  apps: BridgeApp[];
+  /** The small program other apps start to reach the bridge, and what runs it on this computer. */
+  run: { command: string; args: string[]; env?: Record<string, string> };
+}
 
 /** Using the app from the person's own phone. */
 export interface PhoneStatus {

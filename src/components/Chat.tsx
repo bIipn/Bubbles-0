@@ -5,7 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { Approval, Decision, FormField, FormValues, How, Message, ProviderId, ProviderStatus } from "@/shared/types";
 import { PROVIDERS, PROVIDER_NAME } from "@/shared/types";
 import { nameList } from "@/shared/words";
-import { Reply } from "./MessageView";
+import { ChatId, Reply } from "./MessageView";
 import { SwarmView } from "./SwarmView";
 import type { Helper } from "./SwarmView";
 import { call } from "./client";
@@ -221,9 +221,11 @@ export function Chat(p: Props) {
       </p>
       {/* Words arrive a few at a time. A live log would read every scrap out loud, so the status above says when an answer starts. */}
       <div className="talk" role="log" aria-live="off" aria-label="Chat" aria-busy={running}>
-        {list.map((x, i) => (
-          <Round key={x.id} {...p} exchange={x} first={i === 0} last={i === list.length - 1} next={next} />
-        ))}
+        <ChatId.Provider value={talk.id ?? ""}>
+          {list.map((x, i) => (
+            <Round key={x.id} {...p} exchange={x} first={i === 0} last={i === list.length - 1} next={next} />
+          ))}
+        </ChatId.Provider>
         {messages.length === 0 && !talk.id && opening === "start" && (
           <div className="start">
             {p.face}
@@ -272,6 +274,8 @@ function Round({ exchange, first, last, next, talk, accounts, onAskAgain, onStop
 
   const mine = question && (
     <div className={`turn mine ${first ? "first" : ""}`} data-model={answers[0]?.provider ?? next}>
+      {/* Not typed here: another app passed it on through the bridge. */}
+      {question.via && <p className="through">Asked through {question.via}</p>}
       <div>{question.typed ?? question.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n")}</div>
     </div>
   );

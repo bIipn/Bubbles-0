@@ -1,4 +1,4 @@
-import type { Choice, Message, Mode, NotePart, ProviderId, TextPart, ThinkingPart, Thread, ToolPart } from "../shared/types.ts";
+import type { Choice, Message, Mode, NotePart, PicturePart, ProviderId, TextPart, ThinkingPart, Thread, ToolPart } from "../shared/types.ts";
 import { PROVIDER_NAME } from "../shared/types.ts";
 import { accountKey, inUse } from "./accounts.ts";
 import { connectedTools } from "./connections.ts";
@@ -127,6 +127,13 @@ export class Answer {
 
   note(text: string): void {
     this.push({ type: "note", text } satisfies NotePart);
+  }
+
+  /** A picture the model made, already kept as a file. */
+  picture(part: PicturePart): void {
+    if (this.message.parts.some((p) => p.type === "picture" && p.id === part.id)) return;
+    this.push(part);
+    saveThreadSoon(this.thread);
   }
 
   private push(part: Message["parts"][number]): void {

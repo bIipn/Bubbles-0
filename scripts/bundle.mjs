@@ -76,7 +76,7 @@ if (fs.existsSync(path.join(out, ".next", "server", "route-cache"))) {
   console.error("\nThe build has a saved page in .next/server/route-cache, so the server has been writing into its own folder.\n");
   process.exit(1);
 }
-for (const needed of ["server.js", "helpers/computer/main.mjs", "node_modules/x11/package.json", "node_modules/jpeg-js/package.json", "node_modules/@nut-tree-fork/libnut-darwin/build/Release/libnut.node", "node_modules/@nut-tree-fork/libnut-win32/build/Release/libnut.node", "helpers/computer/vendor/robotjs-win32-x64.node", "node_modules/@playwright/mcp/cli.js", "node_modules/playwright-core/package.json", "node_modules/@anthropic-ai/claude-agent-sdk/package.json", "node_modules/cross-spawn/package.json"]) {
+for (const needed of ["server.js", "helpers/computer/main.mjs", "helpers/bridge/main.mjs", "helpers/bridge/tools.json", "helpers/bridge/manifest.json", "public/icon-512.png", "node_modules/x11/package.json", "node_modules/jpeg-js/package.json", "node_modules/@nut-tree-fork/libnut-darwin/build/Release/libnut.node", "node_modules/@nut-tree-fork/libnut-win32/build/Release/libnut.node", "helpers/computer/vendor/robotjs-win32-x64.node", "node_modules/@playwright/mcp/cli.js", "node_modules/playwright-core/package.json", "node_modules/@anthropic-ai/claude-agent-sdk/package.json", "node_modules/cross-spawn/package.json"]) {
   if (!fs.existsSync(path.join(out, needed))) {
     console.error(`\nThe build is missing ${needed}.\n`);
     process.exit(1);

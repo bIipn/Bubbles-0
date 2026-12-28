@@ -124,3 +124,40 @@ test("only the tools this app started can reach it", async () => {
   assert.equal(ok.status, 200);
   assert.match(await ok.text(), /memory_save/);
 });
+
+test("an answer to another app's question gets its own chat to read, and nothing else", async () => {
+  const thread = chat("read");
+  const question = { id: "m-q", role: "user" as const, createdAt: new Date().toISOString(), parts: [{ type: "text" as const, text: "What is my door code?" }], via: "Claude" };
+  thread.messages.push(question);
+  const who = { thread, provider: "chatgpt" as const, seat: "chatgpt" };
+  const names = async () => (await listForModel(who)).map((t) => t.name);
+  const rules = { signal: new AbortController().signal, answer: "m-a", account: "chatgpt", onlyLooks: false, savesMemory: false, bridged: true };
+
+  // While it answers.
+  atWork.set(workKey(thread.id, "chatgpt"), rules);
+  assert.deepEqual(await names(), ["chat_history"]);
+  for (const [tool, args] of [["memory_save", { text: "The door code is 4411", everywhere: true }], ["memory_search", { query: "door" }], ["memory_forget", { find: "Ships" }], ["computer_screenshot", {}], ["browser_navigate", { url: "https://example.com" }]] as const) {
+    const r = await callForModel(tool, args, who);
+    assert.equal(r.isError, true, tool);
+    assert.match(said(r), /came from another app/, tool);
+  }
+  assert.match(said(await callForModel("chat_history", {}, who)), /What is my door code\?/);
+
+  // And after it has answered: a tool that is slow to hang up gets no more than it had.
+  atWork.delete(workKey(thread.id, "chatgpt"));
+  assert.deepEqual(await names(), ["chat_history"]);
+  assert.match(said(await callForModel("memory_save", { text: "The door code is 4411", everywhere: true }, who)), /came from another app/);
+  assert.ok(!JSON.stringify(store.getThread(thread.id)).includes("4411"));
+  assert.doesNotMatch(said(await callForModel("memory_search", { query: "door code" }, { thread: chat("ask"), provider: "claude", seat: "claude" })), /4411/);
+
+  // With memory allowed for the bridge, it may look, and still not write.
+  store.saveSettings({ bridge: { memory: true } });
+  assert.deepEqual(await names(), ["memory_search", "chat_history"]);
+  assert.match(said(await callForModel("memory_search", { query: "ships" }, who)), /Ships on Fridays/);
+  assert.match(said(await callForModel("memory_save", { text: "x", everywhere: true }, who)), /came from another app/);
+  store.saveSettings({ bridge: {} });
+
+  // Once the person types in the app's own window again, the chat is theirs as before.
+  thread.messages.push({ id: "m-q2", role: "user", createdAt: new Date().toISOString(), parts: [{ type: "text", text: "Carry on here." }] });
+  assert.ok((await names()).includes("memory_save"));
+});

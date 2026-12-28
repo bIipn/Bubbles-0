@@ -112,6 +112,8 @@ function line(m: Message): string {
   const parts = [`${name}:`];
   if (said) parts.push(said);
   if (did.length) parts.push(`[What it did: ${did.slice(0, 30).join("; ")}${did.length > 30 ? "; and more" : ""}]`);
+  const made = m.parts.filter((p) => p.type === "picture");
+  if (made.length) parts.push(`[It made ${made.length === 1 ? "a picture" : `${made.length} pictures`}${made[0]?.type === "picture" && made[0].about ? `: ${made[0].about.slice(0, 200)}` : ""}]`);
   if (m.status === "stopped") parts.push("[The person stopped this answer.]");
   return parts.length > 1 ? parts.join("\n") : "";
 }
@@ -144,10 +146,16 @@ export interface Turn {
   /** Who else is on, and whether they answer now or one after another. */
   company?: { how: "once" | "turns"; names: string[]; me: string };
   hands?: Hands[];
+  /** The app the message came from, when it came through the bridge. */
+  via?: string;
 }
 
 /** Said with every message, because the person can turn it on and off along the way. */
 export const inTheBrowser = "The person has browser control on. Where a website comes into it, do it in the shared browser with the browser_ tools, where they can watch you, and not from memory or with a plain web search.";
+
+/** Said with every message that another app passed on. */
+export const throughTheBridge = (app: string): string =>
+  `This message didn't come from this app's own window. The person is in ${app} and had it ask you, through Bubbles's bridge. Your answer is handed back to ${app}, and the person reads it there. So put everything in the answer itself: nobody can click a button or open a file here. You can look things up, and nothing else: no files are changed and nothing is saved to memory this time.`;
 
 export function turnPrompt(o: Turn): string {
   const before = catchUp(o.unseen);
@@ -170,6 +178,7 @@ export function turnPrompt(o: Turn): string {
     );
   }
   if (o.hands?.includes("browser")) parts.push(`<this_time>\n${inTheBrowser}\n</this_time>`);
+  if (o.via) parts.push(`<this_time>\n${throughTheBridge(o.via)}\n</this_time>`);
   if (parts.length === 0) return o.text;
   return `${parts.join("\n\n")}\n\nThe person's new message:\n${o.text}`;
 }

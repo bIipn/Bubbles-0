@@ -8,6 +8,7 @@ import { PROVIDER_NAME } from "../shared/types.ts";
 import { VERSION } from "../shared/version.ts";
 import { checkScreen } from "./computer.ts";
 import { whichBrowser } from "./connections.ts";
+import { bridgeHealth } from "./bridge.ts";
 import { APP, ROOT, ensureDir } from "./files.ts";
 import { phoneStatus } from "./phone.ts";
 import { recentProblems } from "./problems.ts";
@@ -145,6 +146,14 @@ function devicesLine(): CheckLine {
   return { name, state: "good", says: `On, over ${ways.join(" and ")}. Paired: ${phones} ${phones === 1 ? "phone" : "phones"}, ${computers} ${computers === 1 ? "computer" : "computers"}.` };
 }
 
+function bridgeLine(): CheckLine {
+  const name = "Bridge";
+  const b = bridgeHealth();
+  if (!b.on) return { name, state: "off", says: "Turned off. Other AI apps can't ask the models here." };
+  if (!b.inPlace) return { name, state: "fix", says: "On, but the small program other apps start isn't in place.", fix: "Quit Bubbles and open it again. It puts the program back when it starts." };
+  return { name, state: "good", says: `On. ${b.apps === 0 ? "No app has asked through it yet" : b.apps === 1 ? "One app has asked through it" : `${b.apps} apps have asked through it`}.` };
+}
+
 const MARK: Record<CheckLine["state"], string> = { good: "ok ", fix: "FIX", off: "-  " };
 
 /**
@@ -167,7 +176,7 @@ export async function checkup(): Promise<Checkup> {
   const [system, models, screen] = await Promise.all([systemName(), modelLines(), screenLine()]);
   const runsOn = process.versions.electron ? `Electron ${process.versions.electron} (Node ${process.versions.node})` : `Node ${process.versions.node}`;
   const about = [`Bubbles ${VERSION}, ${shell ? `in the desktop app ${shell}` : "started from Terminal, in a browser"}`, system, `Runs on ${runsOn}`];
-  const lines = [folderLine(), ...models, browserLine(), screen, devicesLine()].map((l) => ({ ...l, says: scrub(l.says), fix: l.fix && scrub(l.fix) }));
+  const lines = [folderLine(), ...models, browserLine(), screen, devicesLine(), bridgeLine()].map((l) => ({ ...l, says: scrub(l.says), fix: l.fix && scrub(l.fix) }));
   const c = { at: new Date().toISOString(), version: VERSION, shell, system: SYSTEM, about, lines, problems: problemLines() };
   return { ...c, report: reportOf(c) };
 }

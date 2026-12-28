@@ -29,6 +29,7 @@
     "test:local": "node tests/real-local.mjs",
     "test:copilot": "node tests/real-copilot.mjs",
     "test:keyboard": "node tests/keyboard.mjs",
+    "test:bridge": "node tests/bridge.mjs",
     "bundle": "node scripts/bundle.mjs",
     "app": "npm run bundle && electron desktop",
     "dist": "npm run bundle && node scripts/pack-app.mjs",

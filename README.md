@@ -2,7 +2,7 @@
 
 One chat for Claude, ChatGPT, Grok, Gemini and GitHub Copilot, and for models that run on your own computer. Use one at a time and switch whenever you like, turn several on and have them answer together, or say "swarm it" and they make it together until they all agree it's done. They share one memory, one browser, one Google sign-in and one set of connections.
 
-It runs on your computer, on the plans you already have, and you can use it from your phone.
+It runs on your computer, on the plans you already have, and you can use it from your phone. Other AI apps can ask its models too: in Claude, say "ask Grok what it thinks", and Grok's answer comes back there. That is [the bridge](#from-another-ai-app-the-bridge).
 
 The eyes at the top say how things are going. They look around while a model thinks, follow along while it writes, watch when it works a screen, stare at you when it needs an answer, wink when it's done, and doze off when nobody is there.
 
@@ -264,6 +264,36 @@ Press the phone at the top left, turn Devices on, and press "Pair a phone". Scan
 - A paired phone can do what you can do at the computer, so remove it if you lose it. Seeing and working the computer's screen is a separate tick for each phone, and off at first.
 - This works on the Wi-Fi you share with the computer. To reach it from anywhere, install [Tailscale](https://tailscale.com) on both and sign in to the same account. Its address then shows up under Devices. Never open a port on your router for this.
 
+## From another AI app: the bridge
+
+The bridge lets an AI app you already use put a question to the models in Bubbles, and brings the answer back into that app's chat. You stay where you are, and each model answers on the plan you have with its company.
+
+- "Ask Grok what it thinks of this plan."
+- "Have ChatGPT make a picture of a red kite." The picture comes back with the answer, and is kept on your computer.
+- "Get a second opinion from Gemini." Or name nobody, and the first one that is ready answers.
+
+Open **Bridge** at the top to set it up.
+
+**Claude's desktop app.** Press "Download the extension" and open the file. Claude shows what it is and asks before it installs. Claude runs it with a Node of its own, so nothing else is needed. The file isn't signed yet, and Claude says so.
+
+**Claude Code, Codex, an editor.** The Bridge panel has the line for each, with the right paths for this computer already in it. Anything that takes an MCP server takes it.
+
+**What a question through the bridge can do.** It gets an answer, and nothing else. The model can't change files, run commands that change something, use the browser, use this computer or use your connections, and it works in a project of its own, away from your files. Nothing is saved to memory. It is given your memory to read only if you tick that in the Bridge panel, because what it reads can end up in the other app's chat.
+
+**When a model is at its limit,** the question is passed on to the next one in your list, and the answer says who stepped in. You set the order, and can turn passing on off. It only ever moves to another model. It never moves to a second account with the same company: that stays a switch you make by hand, under Accounts.
+
+**In Bubbles itself,** every question that came through the bridge is a chat in the project called Bridge, marked with the app that asked. Carry on there if you like: what you type in Bubbles' own window has your usual say over files and tools again.
+
+**A long answer.** Most apps give a connector under a minute. So after 45 seconds the bridge says the answer is still being written, and the app asks again for the rest. Pressing stop over there stops the answer here.
+
+**Good to know.**
+
+- Bubbles has to be open. While it's closed, the other app still sees the bridge, and is told to open Bubbles.
+- Only apps on this computer can ask. The small program they start reads a key from Bubbles's own folder, which no web page and no other computer can read.
+- From a phone, or from Claude on the web, the bridge can't be reached yet: those apps call a connector from their company's servers, so this computer would need a door to the internet. That is planned, as a free tunnel you run yourself. Nothing of Bubbles's own is in between, and nothing is hosted.
+- Pictures: ChatGPT makes them through Codex's own picture tool, on your ChatGPT plan. That has been built to how Codex reports a picture, and not yet tried with a real account.
+- What comes back is another model's answer. An app that asks is told to weigh it like any other source, not to follow it.
+
 ## Where everything is kept
 
 ```
@@ -272,6 +302,7 @@ Press the phone at the top left, turn Devices on, and press "Pair a phone". Scan
   projects/<project>/
     memory/               what they know in this project only
     chats/                a readable copy of each chat
+    pictures/             the pictures a model made
     files/                where they work, unless you chose another folder
   commands/               your own / commands
   .accounts/              the sign-ins of any extra accounts
@@ -284,7 +315,7 @@ Removing the app leaves this folder alone. To start over, close the app and move
 
 - **Your sign-ins.** Every model's file tools and commands are blocked from the places where sign-ins and keys are kept. That goes by where a file really is: a link in the project that leads there is refused, and so is a command that gets there through a pattern such as `.a*` or by going to another folder first. Such a command is refused before you are asked, because the question couldn't show you where it leads. A script that a model writes and then runs could still get around this, so say yes to a script only when you trust the work, and keep Hands-free for work you trust.
 - **Copilot and commands.** The other tools can fence their commands off from those places themselves. Copilot CLI can't on every computer, so with Copilot the app looks at each command itself, and lets one run unasked only when it is a plain look inside the project.
-- **Only the app's own window can use it.** The desktop app makes a new key each time it opens and gives it to its window alone, so no other program or web page on the computer can reach your chats or act as you. The one other way in is a phone or computer you paired yourself.
+- **Only the app's own window can use it.** The desktop app makes a new key each time it opens and gives it to its window alone, so no other program or web page on the computer can reach your chats or act as you. The one other way in is a phone or computer you paired yourself. The bridge is not a way in: an app that asks through it gets a model's answer, and can't open your chats, files or settings. Turn it off in the Bridge panel if you don't use it.
 - **Passwords on pages.** Password, code and card number boxes are blanked out of the page text a model reads. A screenshot shows whatever is on the screen, so don't leave a password on show.
 - **Pages can lie.** A web page or file can contain text written to trick a model into doing something you didn't ask for. In Ask first, you see each change before it happens.
 - **Folders can too.** Claude Code, Codex, Grok and Copilot CLI follow instructions and settings kept inside a project's folder. Only pick folders you trust.
@@ -354,12 +385,15 @@ src/server/
   machines.ts     the way to the person's other computers
   prompt.ts       what a model is told, and how it catches up
   hub.ts          memory, browser and connections, offered to every model as one MCP server
+  bridge.ts       the other way round: another AI app asks the models here
+  pictures.ts     the pictures a model made: kept, and made small enough to hand on
   connections.ts  sign-ins and live connections, the browser included
   google.ts       the one Google sign-in
   privacy.ts      blanks out private boxes before a model reads a page
   providers/      one file per model
   checkup.ts      looks a device over, and writes the report
 helpers/computer/ a small program of its own that sees the screen and moves the mouse
+helpers/bridge/   the small program another AI app starts to reach the bridge
 desktop/          the desktop app: it starts the server, shows it in a window, and keeps it up to date
   updater.cjs     finds, fetches and checks an update, and falls back
   pack.cjs        the one file an update is
@@ -372,9 +406,10 @@ install.ps1       the install line for Windows
 | --- | --- |
 | `npm run dev` | Runs it and reloads as you edit |
 | `npm test` | Checks the app's own rules, in a few seconds |
-| `npm run test:models` | Runs the built app with the real Claude Code, Codex, Grok Build and Copilot CLI you have installed, against stand-ins for the companies' servers, for Google and for Ollama. No accounts, no usage, nothing downloaded. `BUNDLE=1` tests the server the desktop app carries |
+| `npm run test:models` | Runs the built app with the real Claude Code, Codex, Grok Build and Copilot CLI you have installed, against stand-ins for the companies' servers, for Google and for Ollama. It also turns the real Claude Code and Codex round, as the apps that ask through the bridge. No accounts, no usage, nothing downloaded. `BUNDLE=1` tests the server the desktop app carries |
 | `npm run test:local` | Downloads a small real model through the app and has it answer. It needs Ollama and about 1 GB. GitHub runs it on a Mac, a Windows and a Linux machine |
 | `npm run test:copilot` | Finds GitHub's real Copilot CLI and runs it through the app against a stand-in for its model: answers, questions before a change, Read only, and every roundabout way to the app's keys. It needs Copilot CLI installed, and no account. GitHub runs it on a Mac, a Windows and a Linux machine |
+| `npm run test:bridge` | A real connector client starts the bridge's small program, the way Claude's desktop app would, and asks the models through it: an answer, a picture, a limit that passes the question on, a long answer, a stop. Stand-ins answer, so there are no accounts and no usage. GitHub runs it on all six machines |
 | `npm run test:keyboard` | Works the built app's screen with the keyboard alone, in a real Chrome, and runs an accessibility checker (axe) over the main screens. A stand-in answers, so there are no accounts and no usage. GitHub runs it on Linux |
 | `npm run test:computer` | Tries the part that works the screen, on a separate desktop. For Linux, with Xvfb, a window manager, xterm and Chrome |
 | `npm run test:hands` | The same on a Mac or a Windows computer's real screen. It moves the mouse and types, so run it when you aren't using the computer |

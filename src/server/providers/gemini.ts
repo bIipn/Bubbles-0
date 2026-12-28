@@ -6,6 +6,7 @@ import { geminiKey } from "../accounts.ts";
 import type { Job } from "../answers.ts";
 import { describe } from "../describe.ts";
 import { LimitError, PersonError, once } from "../files.ts";
+import { keepPicture } from "../pictures.ts";
 import { callForModel, listForModel } from "../hub.ts";
 import { LOCAL_TOOLS, useLocalTool } from "../localtools.ts";
 import { getSettings, plainText } from "../store.ts";
@@ -60,6 +61,15 @@ export async function gemini(job: Job): Promise<void> {
         for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
           said.push(part); // Kept whole: Gemini needs its own signatures back.
           if (part.text) part.thought ? out.thinking(part.text) : out.text(part.text);
+          // A version of Gemini that can draw hands the picture over inside its answer.
+          const made = part.inlineData;
+          if (made?.data && /^image\//.test(made.mimeType ?? "")) {
+            try {
+              out.picture(keepPicture(thread, { data: Buffer.from(made.data, "base64") }));
+            } catch (e) {
+              out.note(e instanceof PersonError ? e.message : "Gemini made a picture that couldn't be kept.");
+            }
+          }
         }
       }
     } catch (e) {

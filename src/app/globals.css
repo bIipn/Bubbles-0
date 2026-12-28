@@ -319,6 +319,8 @@ textarea.field { resize: vertical; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* A message another app passed on through the bridge says so, above what it asked. */
+.mine > .through { margin-bottom: 4px; font: 500 14px/1.4 var(--label); color: var(--soft); }
 .who { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font: 600 15px/1.4 var(--label); color: var(--cord); }
 .who small { font: 500 14px/1.4 var(--label); color: var(--soft); }
 
@@ -438,6 +440,10 @@ button.helper:hover { background: var(--raised); }
 .prose + .tool, .prose + .saved, .prose + .thinking { margin-top: 12px; }
 .tool + .prose, .saved + .prose, .thinking + .prose { margin-top: 10px; }
 .note { margin-top: 10px; color: var(--soft); font-size: 15px; }
+/* A picture a model made. It never grows past the chat, or past what fits on the screen with its caption. */
+.picture { margin: 12px 0 0; display: grid; gap: 6px; justify-items: start; }
+.picture img { display: block; max-width: min(100%, 560px); max-height: 70vh; height: auto; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); }
+.picture figcaption { color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
 
 .failed { margin-top: 6px; display: grid; gap: 10px; }
 .ask { margin-top: 12px; border: 2px solid var(--cord); border-radius: 10px; padding: 14px 16px 16px; display: grid; gap: 12px; }
@@ -627,6 +633,9 @@ kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid
 .save-bar { position: sticky; bottom: -20px; margin: 0 -4px -20px -2px; padding: 12px 4px 20px 2px; background: linear-gradient(to top, var(--panel) 75%, transparent); }
 
 .items { display: grid; background: var(--paper); border-radius: 10px; }
+/* The same box as a list, for things that are one: who answers in which order, which apps have asked. */
+ol.items, ul.items { list-style: none; margin: 0; padding: 0; }
+.items .row .row { gap: 2px; }
 .item { padding: 13px 16px; display: grid; gap: 9px; }
 .item + .item { border-top: 1px solid var(--line); }
 .item > .row > b { font: 600 16px/1.3 var(--label); }

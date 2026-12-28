@@ -10,7 +10,7 @@ import { emit } from "./events.ts";
 import { PersonError, newId, once } from "./files.ts";
 import { memoryForModel } from "./memory.ts";
 import { instructions, turnPrompt } from "./prompt.ts";
-import { getProject, getThread, heard, plainText, saveThread, workFolder, writeReadableCopy } from "./store.ts";
+import { bridgeReadsMemory, getProject, getThread, heard, plainText, saveThread, workFolder, writeReadableCopy } from "./store.ts";
 import { newSwarm, runSwarm, tidyVersions } from "./swarm.ts";
 import type { Going } from "./swarm.ts";
 
@@ -54,6 +54,8 @@ export interface SendInput {
   text?: string;
   /** What the person typed, when that's something else. */
   typed?: string;
+  /** The app that asks, when the message comes through the bridge and wasn't typed here. */
+  via?: string;
   /** One of the person's own commands. `text` is what came after it. */
   own?: string;
   /** Ask the last question again, after a limit or a bad answer. */
@@ -124,7 +126,7 @@ export function send(input: SendInput): void {
 
   const now = new Date().toISOString();
   const typed = input.typed?.trim();
-  const question: Message = { id: newId("m"), role: "user", createdAt: now, parts: [{ type: "text", text }], ...(typed && typed !== text ? { typed } : {}) };
+  const question: Message = { id: newId("m"), role: "user", createdAt: now, parts: [{ type: "text", text }], ...(typed && typed !== text ? { typed } : {}), ...(input.via ? { via: input.via } : {}) };
   messages.push(question);
   Object.assign(thread, { how, choices: choices.map(bare), mode: input.mode, usual: input.usual, updatedAt: now });
   const asked = choices.map((c) => ({ ...c, effort: input.efforts?.[c.provider] ?? c.effort }));
@@ -256,6 +258,9 @@ function begin(thread: Thread, round: Round, asked: Asked, where: Where): void {
 
   const stop = new AbortController();
   const onlyLooks = where.how === "once";
+  // A message that came through the bridge is another app's words. It gets an answer, and nothing else.
+  const via = messages[where.at]?.via;
+  const bridged = Boolean(via);
   let memory = { text: "", fingerprint: "" };
 
   const done = perform({
@@ -266,15 +271,15 @@ function begin(thread: Thread, round: Round, asked: Asked, where: Where): void {
     origin: where.origin,
     signal: stop.signal,
     // Several models hearing the same fact would each write it down.
-    rules: { onlyLooks, savesMemory: !onlyLooks || where.names[0] === provider },
+    rules: { onlyLooks, savesMemory: !bridged && (!onlyLooks || where.names[0] === provider), ...(bridged ? { bridged } : {}) },
     job: (account) => {
       const project = getProject(thread.projectId);
       const text = plainText(messages[where.at]!);
-      const mode = onlyLooks ? "read" : thread.mode;
+      const mode = onlyLooks || bridged ? "read" : thread.mode;
       const { known, unseen } = read(account);
-      memory = memoryForModel(thread.projectId);
+      memory = bridged && !bridgeReadsMemory() ? { text: "", fingerprint: "" } : memoryForModel(thread.projectId);
       // Side by side there's no sharing one mouse, so then nobody has it.
-      const hands = (thread.hands ?? []).filter((h) => h !== "computer" || !onlyLooks);
+      const hands = bridged ? [] : (thread.hands ?? []).filter((h) => h !== "computer" || !onlyLooks);
       const company =
         where.how !== "one" && where.names.length > 1
           ? { how: where.how, names: where.names.map((n) => PROVIDER_NAME[n]), me: PROVIDER_NAME[provider] }
@@ -283,9 +288,11 @@ function begin(thread: Thread, round: Round, asked: Asked, where: Where): void {
         mode,
         folder,
         instructions: instructions({ provider, project, mode, folder, memory: memory.text, hands }),
-        prompt: turnPrompt({ text, unseen, answers, company, hands, memory: known && known.memory !== memory.fingerprint ? memory.text : undefined }),
-        fullPrompt: turnPrompt({ text, unseen: before, answers, company, hands }),
-        question: turnPrompt({ text, unseen: [], answers, company, hands }),
+        prompt: turnPrompt({ text, unseen, answers, company, hands, via, memory: known && known.memory !== memory.fingerprint ? memory.text : undefined }),
+        fullPrompt: turnPrompt({ text, unseen: before, answers, company, hands, via }),
+        question: turnPrompt({ text, unseen: [], answers, company, hands, via }),
+        // Like a swarm's helper, it does without what is connected to the person's own account.
+        ...(bridged ? { helper: true } : {}),
         session: known?.session,
         history: before,
         text,

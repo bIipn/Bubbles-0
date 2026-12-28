@@ -16,7 +16,7 @@ import { bringOver, pick } from "./benches.ts";
 import { askPerson, editKey, emitAll } from "./events.ts";
 import { PersonError, once } from "./files.ts";
 import { changeFact, forgetFact, saveFact, searchMemory } from "./memory.ts";
-import { getThread, heard, plainText } from "./store.ts";
+import { bridgeReadsMemory, getThread, heard, plainText } from "./store.ts";
 
 // The hub is the one place every model reaches for shared tools: memory, the
 // browser and every connection. Each command-line tool is pointed at it, so the
@@ -162,6 +162,8 @@ export interface AtWork {
   /** One of several at the same time, so it may look but change nothing out there. */
   onlyLooks: boolean;
   savesMemory: boolean;
+  /** It answers a message that another app passed on through the bridge. Then it only answers. */
+  bridged?: boolean;
   /** How far into the chat it may read. Everything, when left out. */
   upTo?: number;
   /** What a swarm's helpers made, for the one that puts it together. */
@@ -310,7 +312,17 @@ function withoutFilename(schema: Tool["inputSchema"]): Tool["inputSchema"] {
 /** Several at once can't share one mouse, so then nobody gets it. */
 const mayUseComputer = (who: Who): boolean => who.thread.hands?.includes("computer") === true && !isOver(who) && !workOf(who)?.onlyLooks;
 
+/** All that an answer to another app's question may use here: it can read back its own chat, and look in memory when the person allows that. */
+const forBridge = (name: string): boolean => name === "chat_history" || (name === "memory_search" && bridgeReadsMemory());
+/**
+ * True while a chat's newest question is one that another app passed on. It holds
+ * after the answer is over too, so a tool that is slow to hang up gets no more
+ * then than it had while it was answering.
+ */
+const bridged = (who: Who): boolean => workOf(who)?.bridged ?? Boolean(who.thread.messages.findLast((m) => m.role === "user")?.via);
+
 export async function listForModel(who: Who): Promise<Tool[]> {
+  if (bridged(who)) return MEMORY_TOOLS.filter((t) => forBridge(t.name));
   const shared = await connectedTools();
   return [
     ...MEMORY_TOOLS.filter((t) => savesMemory(who) || !WRITES_MEMORY.has(t.name)),
@@ -355,6 +367,8 @@ async function computerFor(name: string, args: Record<string, unknown>, who: Cal
 
 export async function callForModel(name: string, args: Record<string, unknown>, who: Caller): Promise<CallToolResult> {
   try {
+    // Asked for by name without being offered: the answer is still no.
+    if (bridged(who) && !forBridge(name)) return say("This question came from another app, so all that goes back is your answer. Say what you would have done.", true);
     if (MEMORY_TOOLS.some((t) => t.name === name)) return memoryTool(name, args, who);
     if (name === TAKE_FILES.name) return await takeFiles(args, who);
     if (isComputerTool(name)) return await computerFor(name, args, who);

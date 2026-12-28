@@ -7,6 +7,7 @@ import { asRequest } from "../../shared/words.ts";
 import type { Described } from "../describe.ts";
 import { askForm, askPerson, editKey } from "../events.ts";
 import { LimitError, PersonError, once } from "../files.ts";
+import { keepPicture } from "../pictures.ts";
 import { getSettings } from "../store.ts";
 import { WINDOWS } from "../system.ts";
 import { COMMANDS, KEPT_PRIVATE, RpcError, RpcProcess, TERMINAL, findProgram, forAccount, limits, olderThan, payPerUse, paysPerUse, privatePlaces, reachOfCommand, resetText, step, toolEnv, track, windowName } from "./common.ts";
@@ -298,6 +299,7 @@ function notice(live: Live, method: string, p: any): void {
     case "item/started":
     case "item/completed": {
       turn.items.set(p.item.id, p.item);
+      if (p.item.type === "imageGeneration") return picture(turn, p.item, method === "item/completed");
       const line = asTool(p.item, turn.job.folder, method === "item/completed");
       if (line) out.tool(line);
       // Some answers arrive whole, without having been streamed.
@@ -314,6 +316,30 @@ function notice(live: Live, method: string, p: any): void {
       if (p.turn?.error) turn.error = p.turn.error;
       turn.finish(p.turn?.status ?? "completed");
       return;
+  }
+}
+
+/**
+ * ChatGPT made a picture. Codex keeps it in its own folder and says where, or
+ * hands it over as it is. Either way a copy goes in the project's pictures,
+ * and the answer shows it.
+ */
+export function picture(turn: { job: Pick<Job, "out" | "thread"> }, item: any, finished: boolean): void {
+  const { out } = turn.job;
+  const step = { id: item.id, source: "other" as const, detail: typeof item.revisedPrompt === "string" ? item.revisedPrompt : undefined };
+  if (!finished) return out.tool({ ...step, title: "Making a picture", status: "running" });
+  if (item.failure?.type === "usageLimitExceeded") {
+    const resets = Number.isFinite(item.failure.resetsAt) ? new Date(item.failure.resetsAt * 1000).toISOString() : undefined;
+    return out.tool({ ...step, title: "Making a picture", status: "failed", output: `Your ChatGPT plan's pictures are used up for now.${resetText(resets)}` });
+  }
+  try {
+    const from = typeof item.savedPath === "string" && item.savedPath ? { file: item.savedPath } : typeof item.result === "string" && item.result ? { data: Buffer.from(item.result, "base64") } : undefined;
+    if (!from) return out.tool({ ...step, title: "Making a picture", status: "failed", output: "ChatGPT made a picture, and Codex didn't say where it put it." });
+    out.picture(keepPicture(turn.job.thread, from, step.detail));
+    out.tool({ ...step, title: "Made a picture", status: "done" });
+  } catch (e) {
+    out.tool({ ...step, title: "Making a picture", status: "failed", output: e instanceof PersonError ? e.message : "The picture couldn't be kept." });
+    if (!(e instanceof PersonError)) console.error("[chatgpt] picture:", e);
   }
 }
 

@@ -283,7 +283,7 @@ try {
       await page.waitForTimeout(200);
       await checked(page, "the command list");
       await page.locator(".box textarea").fill("");
-      for (const panel of ["Memory", "Screen", "Connections", "Files", "Activity", "Usage"]) {
+      for (const panel of ["Memory", "Screen", "Connections", "Files", "Activity", "Usage", "Bridge"]) {
         await page.locator(`button.tab:has-text("${panel}")`).click();
         await page.waitForTimeout(900);
         await checked(page, `the ${panel} panel`);

@@ -55,6 +55,10 @@ jobs:
       - run: node scripts/ci.mjs "Build" npm run bundle
       - name: Check-up, as this machine sees it
         run: node scripts/ci.mjs "Check-up" npm run check
+      # A real connector client starts the bridge's small program, the way Claude's desktop app or a command-line tool
+      # would, and asks the models through it: an answer, a picture, a limit that passes the question on, a stop.
+      - name: Another AI app asks the models, through the bridge
+        run: node scripts/ci.mjs "Bridge" node tests/bridge.mjs
       # The app's own screen in a real Chrome, with no mouse: where the keyboard lands when a panel or a question opens,
       # that a list is walked in the order it is shown, and what an automatic accessibility checker finds.
       - name: The app's screen, with the keyboard alone

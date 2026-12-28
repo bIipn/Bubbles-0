@@ -1,0 +1,67 @@
+[
+  {
+    "name": "ask",
+    "title": "Ask another model",
+    "description": "Ask one of the person's other AI models a question through Bubbles, the app on their own computer, and get its answer back. Use it when the person says to ask, check with or hand something to ChatGPT, Grok, Gemini, Copilot, Claude or a model on their own computer, wants a second opinion, or wants something made by a model that is better at it, such as a picture by ChatGPT. Each model answers on the person's own plan, so ask when they want it, not on your own. The other model has not seen this conversation: put everything it needs in the message. It only answers. It can't change files, use a browser or use the computer from here. A long answer may still be on its way when this returns. Then call answer with the chat id to get the rest.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "description": "What to ask, in full. For a picture, say what should be in it."
+        },
+        "model": {
+          "type": "string",
+          "enum": ["auto", "chatgpt", "grok", "gemini", "copilot", "local", "claude"],
+          "description": "Who to ask. Leave out, or say auto, for the first one that is ready and not at its limit, in the order the person set in Bubbles. local is a model that runs on the person's own computer."
+        },
+        "chat": {
+          "type": "string",
+          "description": "The chat id an earlier answer came with, to carry on that same conversation. Leave out to start a new one."
+        }
+      },
+      "required": ["message"]
+    },
+    "annotations": {
+      "title": "Ask another model",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "answer",
+    "title": "Get the rest of an answer",
+    "description": "Wait for an answer that was still being written when ask returned, and get it. Call it with the chat id ask gave. It can be called again if the answer still isn't done.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "chat": {
+          "type": "string",
+          "description": "The chat id ask returned."
+        }
+      },
+      "required": ["chat"]
+    },
+    "annotations": {
+      "title": "Get the rest of an answer",
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "models",
+    "title": "See which models are connected",
+    "description": "List the AI models the person has connected in Bubbles: which are ready to answer, which need signing in, how much of each plan is used where that is known, and the order a question is passed on in when one is at its limit.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "title": "See which models are connected",
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  }
+]

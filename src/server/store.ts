@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Choice, Message, Project, ProviderId, Thread, ThreadSummary } from "../shared/types.ts";
+import type { Choice, Message, PicturePart, Project, ProviderId, Thread, ThreadSummary } from "../shared/types.ts";
 import { PROVIDER_NAME } from "../shared/types.ts";
 import { nameList } from "../shared/words.ts";
 import {
@@ -57,6 +57,8 @@ export interface Settings {
   computer?: { place?: "screen" | "own"; machine?: string };
   /** Other addresses for Google's sign-in and servers, for testing. */
   google?: { approve?: string; token?: string; revoke?: string; servers?: string };
+  /** The bridge other AI apps ask through. Off only when the person turned it off. */
+  bridge?: { off?: boolean; order?: ProviderId[]; stay?: boolean; memory?: boolean };
 }
 
 const SETTINGS = path.join(APP, "settings.json");
@@ -69,6 +71,9 @@ export function saveSettings(patch: Partial<Settings>): void {
   // Holds the Gemini key, so only this user may read it.
   writeJson(SETTINGS, { ...getSettings(), ...patch }, { secret: true });
 }
+
+/** Whether a model that answers another app through the bridge is given the person's memory. Off until they turn it on. */
+export const bridgeReadsMemory = (): boolean => getSettings().bridge?.memory === true;
 
 // ── Projects ────────────────────────────────────────────────────────────────
 
@@ -147,7 +152,7 @@ const index = once("thread-index", () => ({ ready: false, byId: new Map<string, 
 function summarise(t: Thread): ThreadSummary {
   const providers: ProviderId[] = [];
   for (const m of t.messages) if (m.provider && !providers.includes(m.provider)) providers.push(m.provider);
-  return { id: t.id, projectId: t.projectId, title: t.title, updatedAt: t.updatedAt, providers };
+  return { id: t.id, projectId: t.projectId, title: t.title, updatedAt: t.updatedAt, providers, ...(t.via ? { via: t.via } : {}) };
 }
 
 export function listThreads(): ThreadSummary[] {
@@ -188,7 +193,7 @@ function upToDate(t: Thread & { choice?: Choice }): void {
   delete t.choice;
 }
 
-export function createThread(projectId: string, from: Pick<Thread, "how" | "choices" | "mode" | "hands">): Thread {
+export function createThread(projectId: string, from: Pick<Thread, "how" | "choices" | "mode" | "hands" | "via">): Thread {
   getProject(projectId);
   const now = new Date().toISOString();
   const thread: Thread = {
@@ -201,6 +206,7 @@ export function createThread(projectId: string, from: Pick<Thread, "how" | "choi
     choices: from.choices,
     mode: from.mode,
     ...(from.hands?.length ? { hands: from.hands } : {}),
+    ...(from.via ? { via: from.via } : {}),
     messages: [],
     seen: {},
     allowed: [],
@@ -253,9 +259,12 @@ export function writeReadableCopy(thread: Thread): void {
   const lines = [`# ${thread.title}`, ""];
   for (const m of heard(thread.messages)) {
     const text = plainText(m);
-    if (!text) continue;
-    const who = m.role === "user" ? "You" : `${PROVIDER_NAME[m.provider!]}${m.modelName ? ` (${m.modelName})` : ""}`;
-    lines.push(`## ${who}`, "", text, "");
+    const pictures = picturesOf(m);
+    if (!text && pictures.length === 0) continue;
+    const who = m.role === "user" ? (m.via ? `You, through ${m.via}` : "You") : `${PROVIDER_NAME[m.provider!]}${m.modelName ? ` (${m.modelName})` : ""}`;
+    lines.push(`## ${who}`, "");
+    if (text) lines.push(text, "");
+    for (const p of pictures) lines.push(`![${p.about?.replace(/[\[\]\n]/g, " ").slice(0, 120) || "A picture"}](../pictures/${encodeURIComponent(p.file)})`, "");
     const swarm = m.work && thread.swarms?.find((w) => w.id === m.work!.swarm);
     if (swarm) lines.push(`*Made by a swarm of ${nameList(swarm.crew.map((id) => PROVIDER_NAME[id]))}, in ${swarm.round === 1 ? "one round" : `${swarm.round} rounds`}.*`, "");
   }
@@ -271,6 +280,12 @@ export function heard(messages: Message[]): Message[] {
   for (const m of messages) if (m.work?.stage === "combine" && m.status === "done") results.set(m.work.swarm, m);
   return messages.filter((m) => !m.work || results.get(m.work.swarm) === m);
 }
+
+/** The pictures a model made in one answer. */
+export const picturesOf = (message: Message): PicturePart[] => message.parts.filter((p): p is PicturePart => p.type === "picture");
+
+/** Where a project's pictures are kept, beside its chats. */
+export const picturesFolder = (projectId: string): string => path.join(PROJECTS, projectId, "pictures");
 
 /** What a message said, without its thinking or its tool use. */
 export function plainText(message: Message): string {

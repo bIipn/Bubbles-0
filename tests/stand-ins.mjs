@@ -16,6 +16,7 @@
 //   what do you know     repeats what it was given to read
 //   limit [model]        answers as if that model's limit were used up
 //   slow                 writes for a long time, to test Stop
+//   draw [big] <what>    Gemini makes a picture of it. The others say they can't
 //
 // In a swarm they each do the job they're given, for messages like
 //   build <file> [in parts [to nobody | all to <model>]] [slowly] [never happy] [limit <model>]
@@ -23,6 +24,7 @@
 // check asks for a title, and the next is happy once it hears there is one.
 import http from "node:http";
 import fs from "node:fs";
+import zlib from "node:zlib";
 
 export const log = [];
 /** The Gemini keys that were used, in order. Kept apart from what the models are sent. */
@@ -52,7 +54,7 @@ function order(text) {
     return { do: "swarm", kind: JOBS.find(([, says]) => says.test(job))?.[0], job, last, rest: last };
   }
   const last = text.split("The person's new message:\n").at(-1).trim();
-  const m = last.match(/^(remember|open|click|write|run|peek|read|use|limit|slow|what do you know)\b\s*([\s\S]*)$/i);
+  const m = last.match(/^(remember|open|click|write|run|peek|read|use|limit|slow|draw|what do you know)\b\s*([\s\S]*)$/i);
   return m ? { do: m[1].toLowerCase(), rest: m[2].trim(), last } : { do: "talk", rest: last, last };
 }
 
@@ -113,6 +115,7 @@ function think(name, o, { given, done, result, files }) {
   if (o.do === "swarm") return work(name, o, { done, files });
   if (o.do === "limit" && (!o.rest || o.rest.toLowerCase() === name.toLowerCase())) return { limit: true };
   if (o.do === "slow") return { say: Array.from({ length: 400 }, (_, i) => `word${i} `), slow: true };
+  if (o.do === "draw") return name === "Gemini" ? { draw: o.rest.replace(/^big\s+/i, "") || "something", big: /^big\b/i.test(o.rest) } : { say: [`${name} can't make pictures here.`] };
   if (o.do === "what do you know") {
     const memory = given.match(/<memory>\n([\s\S]*?)\n<\/memory>/)?.[1] ?? "";
     const before = given.match(/<chat_so_far>\n([\s\S]*?)\n<\/chat_so_far>/)?.[1] ?? "";
@@ -252,7 +255,41 @@ async function responses(req, res, body) {
   send("response.completed", { type: "response.completed", response: { id, usage: { input_tokens: 10, input_tokens_details: { cached_tokens: 0 }, output_tokens: 5, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 15 } } });
   res.end();
 }
-const isOrder = (t) => /The person's new message:|<your_job>|^(remember|open|click|write|run|peek|read|use|limit|slow|what do you know|hello|hi)\b/i.test(t.trim());
+const isOrder = (t) => /The person's new message:|<your_job>|^(remember|open|click|write|run|peek|read|use|limit|slow|draw|what do you know|hello|hi)\b/i.test(t.trim());
+
+/**
+ * A real PNG, made here: a small one with a few flat colours, or a big one full of
+ * noise, which no amount of packing makes small.
+ */
+export function png(big = false) {
+  const side = big ? 1100 : 96;
+  const lines = Buffer.alloc((side * 3 + 1) * side);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const at = y * (side * 3 + 1) + 1 + x * 3;
+      const noise = (c) => {
+        const h = Math.imul((x * 374761393 + y * 668265263 + c * 2246822519) | 0, 1274126177);
+        return ((h ^ (h >>> 15)) >>> 8) & 255;
+      };
+      lines[at] = big ? noise(1) : x < side / 2 ? 220 : 30;
+      lines[at + 1] = big ? noise(2) : y < side / 2 ? 60 : 160;
+      lines[at + 2] = big ? noise(3) : 90;
+    }
+  }
+  const part = (name, body) => {
+    const out = Buffer.alloc(12 + body.length);
+    out.writeUInt32BE(body.length, 0);
+    out.write(name, 4, "latin1");
+    body.copy(out, 8);
+    out.writeUInt32BE(zlib.crc32(out.subarray(4, 8 + body.length)), 8 + body.length);
+    return out;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(side, 0);
+  head.writeUInt32BE(side, 4);
+  head.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), part("IHDR", head), part("IDAT", zlib.deflateSync(lines)), part("IEND", Buffer.alloc(0))]);
+}
 
 /** Codex has its models write a little script that calls the tools. */
 function codexCall(body, plan) {
@@ -397,7 +434,11 @@ async function google(req, res, body, url) {
   const chunk = (parts, finishReason) => ({ candidates: [{ index: 0, content: { role: "model", parts }, ...(finishReason ? { finishReason } : {}) }] });
   // What Google says a request used, with its last piece.
   const counted = { promptTokenCount: 11, candidatesTokenCount: 4, totalTokenCount: 15 };
-  if (plan.say) {
+  if (plan.draw) {
+    // A version of Gemini that draws hands the picture over inside its answer.
+    send(null, chunk([{ inlineData: { mimeType: "image/png", data: png(plan.big).toString("base64") } }]));
+    send(null, { ...chunk([{ text: `Here is ${plan.draw}.` }], "STOP"), usageMetadata: counted });
+  } else if (plan.say) {
     for (const piece of plan.say) {
       if (res.destroyed) return;
       send(null, chunk([{ text: piece }]));
