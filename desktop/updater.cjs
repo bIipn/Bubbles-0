@@ -72,6 +72,18 @@ function sane(feed, feedUrl) {
   }
 }
 
+/**
+ * Takes a folder away, and never minds if it can't: Windows keeps a folder while a program still has it
+ * open, and a virus scanner may hold a file for a moment. What stays is cleared up another time.
+ */
+function remove(dir) {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 150 });
+  } catch {
+    // It stays for now.
+  }
+}
+
 const readJson = (file, fallback) => {
   try {
     return JSON.parse(fs.readFileSync(file, "utf8"));
@@ -217,12 +229,12 @@ function createUpdater(o) {
         // Written last: a folder without this was never finished.
         fs.writeFileSync(path.join(part, MARKER), JSON.stringify({ version: want.version, shell: want.shell, sha256: want.server.sha256, at: new Date().toISOString() }));
         const dest = path.join(o.dir, want.version);
-        fs.rmSync(dest, { recursive: true, force: true });
+        remove(dest);
         fs.renameSync(part, dest);
         phase = "idle";
         settle();
       } catch (e) {
-        if (part) fs.rmSync(part, { recursive: true, force: true });
+        if (part) remove(part);
         phase = "idle";
         settle();
         set(phase, { problem: `The update didn't arrive. ${offline(e) ? "This computer doesn't seem to be online." : e.message}` });
@@ -236,7 +248,7 @@ function createUpdater(o) {
     kept.bad[version] = String(why).slice(0, 300);
     kept.wentBack = { version, why: kept.bad[version] };
     save();
-    fs.rmSync(path.join(o.dir, version), { recursive: true, force: true });
+    remove(path.join(o.dir, version));
     settle();
   }
 
@@ -258,8 +270,9 @@ function createUpdater(o) {
     }
     for (const name of names) {
       const full = path.join(o.dir, name);
-      if (/\.part-[a-z0-9]+$/.test(name)) fs.rmSync(full, { recursive: true, force: true });
-      else if (parse(name) && name !== running.version && !newer(name, running.version)) fs.rmSync(full, { recursive: true, force: true });
+      if (/\.part-[a-z0-9]+$/.test(name)) remove(full);
+      // Older ones, and one that was set aside but couldn't be taken away at the time.
+      else if (parse(name) && name !== running.version && (!newer(name, running.version) || kept.bad[name])) remove(full);
     }
   }
 

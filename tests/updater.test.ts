@@ -282,6 +282,24 @@ test("an update that doesn't start is taken back, and not fetched again", async 
   assert.deepEqual([s.phase, s.wentBack], ["available", undefined]);
 });
 
+test("an update set aside while its folder couldn't be removed is never started, and goes later", async () => {
+  const a = app();
+  a.web.release("0.4.1", "0.4.0");
+  await a.updater.check();
+  await a.updater.download();
+  a.updater.markBad("0.4.1", "It started, but its screen never came up.");
+  // As on Windows, where a folder stays while a program still runs from it: here it is, back again.
+  const left = path.join(a.dir, "0.4.1");
+  fs.mkdirSync(left, { recursive: true });
+  fs.writeFileSync(path.join(left, "server.js"), "// still here");
+  fs.writeFileSync(path.join(left, "bubbles-update.json"), JSON.stringify({ version: "0.4.1", shell: "0.4.0" }));
+  const choice = a.updater.choose();
+  assert.equal(choice.source, "built-in", "set aside is set aside, whether or not its folder is gone");
+  a.updater.started(choice);
+  a.updater.confirm("0.4.0");
+  assert.ok(!fs.existsSync(left), "and it's cleared away once something else is running");
+});
+
 test("what isn't finished, or isn't an update, is never started", () => {
   const a = app();
   const half = path.join(a.dir, "0.4.1");

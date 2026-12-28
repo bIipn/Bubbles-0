@@ -214,11 +214,15 @@ async function stop(child) {
 // ── Updates ─────────────────────────────────────────────────────────────────
 
 let swapping;
-/** Closes the server that is running and starts the newest one that fits, in the same window. */
-function swap() {
+/**
+ * Closes the server that is running and starts the newest one that fits, in the same window.
+ * `between` runs once the old one is gone: Windows won't let go of a folder a program is still running from.
+ */
+function swap(between) {
   swapping ??= (async () => {
     try {
       if (server) await stop(server);
+      between?.();
       await startServer();
       if (bar && !bar.isDestroyed()) bar.destroy();
       if (win && !win.isDestroyed()) {
@@ -245,8 +249,7 @@ function expectHello() {
   if (source !== "update" || saidHello === version) return;
   helloTimer = setTimeout(() => {
     if (!win || win.isDestroyed() || swapping) return;
-    updater.markBad(version, "It started, but its screen never came up.");
-    void swap();
+    void swap(() => updater.markBad(version, "It started, but its screen never came up."));
   }, Number(process.env.BUBBLES_HELLO_MS) || 30_000);
 }
 function hello() {
@@ -273,6 +276,12 @@ function watchForUpdates() {
 }
 
 // ── When the checks run the app ─────────────────────────────────────────────
+
+// Something nobody planned for. A person gets Electron's own box about it. The checks have nobody
+// to press OK, so there it's written down and the app closes.
+if (SMOKE) {
+  for (const kind of ["uncaughtException", "unhandledRejection"]) process.on(kind, (e) => smokeDone(false, { problem: `Something went wrong inside the app: ${e?.stack ?? e}` }));
+}
 
 const smoke = { stage: "first", steps: [], before: undefined, waiting: false };
 
