@@ -95,6 +95,22 @@ export function findProgram(provider: Tool): string | undefined {
   return lookIn(provider, dirs) ?? lookIn(provider, pathNow());
 }
 
+/** Any other program by its name: in a few places of its own first, then where the tools are looked for. */
+export function findNamed(name: string, also: string[] = []): string | undefined {
+  const names = WINDOWS ? [`${name}.exe`, `${name}.cmd`] : [name];
+  const look = (dirs: string[]): string | undefined => {
+    for (const n of names) {
+      for (const dir of dirs) {
+        const full = path.join(/*turbopackIgnore: true*/ dir, n);
+        if (fs.existsSync(/*turbopackIgnore: true*/ full)) return full;
+      }
+    }
+    return undefined;
+  };
+  for (const full of also) if (fs.existsSync(/*turbopackIgnore: true*/ full)) return full;
+  return look([...(process.env.PATH ?? "").split(path.delimiter), ...LOOK_IN].filter(Boolean)) ?? look(pathNow());
+}
+
 /** Starts a tool. On Windows this also copes with the ones that are scripts. */
 export function startTool(command: string, args: string[], options: SpawnOptions): ChildProcess {
   return crossSpawn(command, args, { windowsHide: true, ...options });

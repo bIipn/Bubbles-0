@@ -26,7 +26,8 @@ flowchart TB
   release -- "install line, once" --> app
   release -- "update, about 13 MB" --> app
   phone["A phone, or another computer of yours"] -- "paired, over your own network" --> server
-  other["Another AI app on this computer<br/>Claude, Codex, an editor"] -- "starts helpers/bridge,<br/>which carries a key" --> server
+  other["Another AI app on this computer<br/>Claude, Codex, Gemini CLI, Grok Build, Copilot, an editor"] -- "starts helpers/bridge,<br/>which carries a key" --> server
+  web["A chat app on the web or a phone<br/>ChatGPT, Claude, Gemini, Grok"] -- "a tunnel the owner runs,<br/>to the bridge's web door only" --> server
 ```
 
 ## Two halves
@@ -182,12 +183,15 @@ A helper that is waiting in line for its turn (`inLine` in `swarm.ts`) has no me
 
 ## The bridge
 
-The hub (`hub.ts`) gives the models here their tools. The bridge is the other way round: another AI app asks the models here. A person in Claude says "ask Grok", Grok answers on the person's own plan, and the answer goes back into Claude. `bridge.ts` is all of it on the server's side.
+The hub (`hub.ts`) gives the models here their tools. The bridge is the other way round: another AI app asks the models here. A person in ChatGPT, Claude, Gemini, Grok or any other app that takes connectors says "ask Grok", Grok answers on the person's own plan, and the answer goes back into that app. No app is the bridge's own: `shared/bridge.ts` holds the list of apps and what each one takes (`LOCAL_WAYS`, `lineFor()`, `WEB_APPS`), and the panel is drawn from it, so another app is one more entry. `bridge.ts` is the bridge on the server's side, and `webdoor.ts` its door to the web.
 
 ```mermaid
 flowchart LR
-  app["Claude's desktop app,<br/>Claude Code, Codex, an editor"] -- "one line of JSON in,<br/>one out" --> program["helpers/bridge/main.mjs<br/>started by that app"]
+  app["An app on this computer:<br/>Claude, Codex, Gemini CLI, Grok Build,<br/>Copilot, an editor"] -- "one line of JSON in,<br/>one out" --> program["helpers/bridge/main.mjs<br/>started by that app"]
   program -- "POST /api/bridge<br/>with the key from .app/bridge.json" --> bridge["bridge.ts<br/>ask, answer, models"]
+  webapp["An app on the web or a phone:<br/>ChatGPT, Claude, Gemini, Grok"] -- "its company's servers call<br/>a web address" --> tunnel["a tunnel the owner runs:<br/>Tailscale, ngrok, Cloudflare"]
+  tunnel -- "to one port of this computer" --> door["webdoor.ts<br/>its own listener: sign-in,<br/>and the three tools"]
+  door -- "answerBridge(), in the same process" --> bridge
   bridge -- "send(), as for any message" --> runs["runs.ts, answers.ts"]
   runs --> models["the model that was asked,<br/>or the next one at a limit"]
 ```
@@ -209,6 +213,29 @@ What a question through the bridge may do is decided in one place, by one mark. 
 | `bridge.ts` | The chat is made in a project of its own, "Bridge", away from the person's files. A chat without `via` on it can't be reached from outside at all |
 
 What an app says about itself is only ever shown: `appName()` cuts it down to plain letters, and nothing is decided by it except that a question for "anyone" isn't handed back to the model that is asking.
+
+### The web door
+
+ChatGPT, Claude, Gemini and Grok on the web and on a phone can't start a program on the person's computer: their companies' servers call a connector at a public web address. `webdoor.ts` is how the bridge gets one without anything of ours in between.
+
+- **A listener of its own.** When the person turns it on, `open()` starts a plain `http` server on `127.0.0.1` (port 4145, or the next free one). It is not the app's server and hands nothing on to it. It knows the paths in `serve()` and no others: the three tools at `/mcp` (and at `/`, for apps that are given the bare address), the sign-in, and nothing else. So what the web can reach is decided by what is written in that one file, not by a check that could be forgotten on a new route. The test asks the door for the app's own routes and gets 404 for each.
+- **The tunnel** is a program the person installs and runs under their own name: `TUNNELS` in `shared/webdoor.ts` has Tailscale Funnel, ngrok and Cloudflare's `cloudflared`, with what each is started with and what its address looks like in what it prints. `startTunnel()` points it at the door's port, reads the address, and ends it when the door shuts. When it stops, its own last words are shown. "My own" takes an address the person types, for a tunnel or a server of their own.
+- **Whose address it is.** The door answers only under the address the tunnel gave, or under this computer's own name (which is how the test reaches it). Anything else gets 421. Every address the door hands out (where to sign in, where to collect) is built from that one, never from what a request claims.
+- **Signing in** is OAuth 2.1, the way the Model Context Protocol asks and the way all four chat apps look for it: a 401 that names `/.well-known/oauth-protected-resource`, the server's own description at `/.well-known/oauth-authorization-server`, `/register` for an app to introduce itself, `/authorize`, `/token`. Only the code flow with a S256 proof (PKCE) is taken, and the door names itself in its answer (`iss`), which ChatGPT asks for.
+- **The yes is given in Bubbles, not on the web.** `/authorize` shows a page of its own (`allowpage.ts`) with a six-digit code, and waits. The same request shows in the Bridge panel with that code, and `allowWaiting()` runs only from the app's own window on the computer itself: `/api/bridge/web` goes through `route()` like every other route, and the phone door refuses everything under `/api/bridge`. Knowing the address gets nobody in.
+- **What an app is called** is decided by where it sends the person back to (`askerOf()`): `chatgpt.com` is ChatGPT, `claude.ai` is Claude, and so on. The yes is only ever sent to that address, so it is the one thing an app can't make up. An unknown site is called by its site. A name the app gives itself is used only for a program on the person's own computer.
+- **What it holds afterwards.** A pass that is good for an hour, and one to renew it with. Only fingerprints of both are kept (`webdoor.json`, readable by this user only). Each renewal hands out a new one, and an older one stops working two minutes after a newer one was first used: long enough for a renewal that got lost, or for an app's own servers renewing at the same moment, and short enough that one that leaked is soon worth nothing. `removeGrant()` ends all of it at once.
+- **What it may do** is what any app through the bridge may do, less a little: `own` is set on the asking, so `bridgeChat()` gives it only chats marked with its own name, and `webAnswering()` keeps it to four answers being written at once.
+- **Not built:** letting an app identify itself by a web page of its own instead of introducing itself (the newer way some apps prefer; all four still take the one that is built), and a key for tools that can't sign in at all.
+
+| Route, through the door | What it is |
+| --- | --- |
+| `POST /mcp`, `POST /` | The bridge's three tools, for an app that holds a pass. Anyone else gets a 401 that says where to sign in |
+| `GET /.well-known/oauth-protected-resource[/mcp]` | Which server signs people in for this address |
+| `GET /.well-known/oauth-authorization-server` | Where an app introduces itself, sends the person, and collects |
+| `POST /register` | An app introduces itself: a name, and where it sends people back to (an encrypted address, or a port of the person's own computer) |
+| `GET /authorize`, `GET /authorize/wait` | The page with the code, and that page asking whether the person has answered |
+| `POST /token` | The yes exchanged for a pass, once; and a pass renewed |
 
 **Who answers** is `lineUp()` in `shared/bridge.ts`: the model that was named, or the person's order, with whoever isn't ready left out. `carry()` asks the first. When that answer fails on a used-up plan (`limitReached`), it asks the next with `send({ again: true })`, the same call the "Ask … instead" button makes, until someone answers or the line ends. A model whose plan ran out is passed over until its company says the plan resets, or for half an hour when it didn't say. The line holds each model once, and only models: it never reaches for another account.
 
@@ -252,7 +279,7 @@ On the screen, `client.ts` turns every failure into an `AppError` with a sentenc
 
 | Job | Where | What it proves |
 | --- | --- | --- |
-| Check | Linux and Linux ARM, Mac Apple and Intel, Windows and Windows ARM | The types, the tests and a full build pass there. The check-up runs there, and its report is kept as a note. A real connector client starts the bridge's small program and asks the models through it. On Linux, the screen helper works a real browser window on a desktop of its own, and the built app's own screen is worked with the keyboard alone in a real Chrome, with an accessibility checker run over it |
+| Check | Linux and Linux ARM, Mac Apple and Intel, Windows and Windows ARM | The types, the tests and a full build pass there. The check-up runs there, and its report is kept as a note. A real connector client starts the bridge's small program and asks the models through it. Another, as a chat app on the web would be, finds the bridge's web door by its address, signs in, and gets in only once the yes is given in the app. On Linux, the screen helper works a real browser window on a desktop of its own, and the built app's own screen is worked with the keyboard alone in a real Chrome, with an accessibility checker run over it |
 | Working the screen | Mac Apple and Intel, Windows | On the machine's own screen, a real browser window is seen, clicked, typed in, scrolled and dragged, and a program is opened by name. A window with this app's name refuses a model's clicks and keys, and takes the person's |
 | A real local model | Mac, Windows, Linux | Installs the real Ollama with its own install line, the one the app's button runs. The app then downloads a small real model through it, gets answers with and without thinking first, offers it a file tool, and removes it. Whether so small a model uses the tool is noted, not failed |
 | The real Copilot CLI | Mac, Windows, Linux | Installs GitHub's real Copilot CLI with its own install line, the one the app's button runs. With no account, the app has to find it and say it isn't signed in. Then, pointed at a stand-in for the model, it has to answer, save to memory, ask before it writes, change nothing in Read only, keep out of the app's keys by every roundabout path, and stop when told to |
@@ -280,6 +307,8 @@ gh api "repos/bIipn/Bubbles-0/check-runs/<id>/annotations" --jq '.[] | "\(.title
 - **A local model of a useful size.** GitHub's machines download the smallest one, to prove the app and Ollama understand each other. How well a 4 or 8 GB model answers, and how fast, only shows on a real computer.
 - **A real person at a Mac.** GitHub's Macs have already allowed their own programs to see and work the screen. Yours asks you. The first press of "This Mac" in the Screen panel is yours to try.
 - **Claude's desktop app, with the extension in it.** The file passes the official packer's check, and the program in it is tried on every push by a real connector client. `npm run test:models` also has the real Claude Code and the real Codex ask through it. Nobody has installed it in Claude's desktop app yet.
+- **The chat apps' own servers, and a real tunnel.** The web door is tried on every push with the connector client those apps are built on (the Model Context Protocol's own), through the whole sign-in, and with a stand-in for the program that gives the address. ChatGPT's, Claude's, Gemini's and Grok's servers calling it over a real Tailscale, ngrok or Cloudflare address has not been tried from anywhere yet. Each of the four may also ask before it uses a connector it doesn't know, or keep custom connectors to certain plans.
+- **Gemini CLI and the editors.** The real Claude Code, Codex, Grok Build and Copilot CLI are given the very line the panel shows for them by `npm run test:models`. Gemini CLI's line and the lists for VS Code and Cursor are written from each one's own help pages, and tested only for their shape.
 - **ChatGPT making a picture.** Codex only offers its picture tool to a signed-in ChatGPT account, so no stand-in can make it draw. What Codex reports when it has made one is tested from Codex's own description of that step.
 - **A phone.** Pairing and the page a phone gets are covered by tests, with a stand-in for the phone. A real one on your Wi-Fi isn't.
 - **A file downloaded by hand.** The install lines don't run into the first-open warning. A download in a browser does, until the apps are signed.
@@ -319,6 +348,9 @@ tests/              the app's rules, tested without any model
 - Models run on the person's own subscriptions, through each company's own tool, or on the person's own computer. Nothing bills an API key unless the person pressed the button that says so.
 - Accounts are switched by the person, by hand. Nothing switches to another account by itself when a limit is reached. The bridge passes a question on to another model, never to another account.
 - What comes through the bridge is another app's words, not the person typing. It gets an answer and nothing else, whatever the chat it lands in is set to.
+- The bridge is for every app that takes connectors, and for none in particular. An app is an entry in `shared/bridge.ts`; nothing in the bridge's rules names one.
+- The web reaches the bridge's web door and nothing behind it. The door is a listener of its own that knows its own few paths; it never hands a request on to the app's server. Nothing is hosted: the address comes from a program the person runs themselves.
+- An app on the web gets in only after a yes in the Bubbles window on the computer itself, and is called by the site it sends the person back to, never by the name it gives itself.
 - No model opens the places where sign-ins and keys are kept: not with a file tool, and not with a command that the app can follow there.
 - What a model's tool calls a step is never proof of what the step is. Some of those words are the model's own.
 - In anything under `src/`, ask which system it is with `src/server/system.ts`, never with `process.platform`. The same build runs everywhere.

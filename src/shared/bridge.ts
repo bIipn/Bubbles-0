@@ -1,9 +1,10 @@
 import type { ProviderId } from "./types.ts";
 import { PROVIDERS } from "./types.ts";
 
-// The bridge lets another AI app ask the models in this one. These are the
+// The bridge lets another AI app ask the models in this one: Claude, ChatGPT,
+// Gemini, Grok, Copilot or any other app that takes connectors. These are the
 // rules for it that need no server: what an app is called, which model it is,
-// and who a question goes to.
+// who a question goes to, and how each app is told about the bridge.
 
 /** Who is tried first when the person hasn't said. The models on this computer come last: they are small and slow next to the others. */
 export const USUAL_ORDER: readonly ProviderId[] = ["chatgpt", "grok", "gemini", "copilot", "claude", "local"];
@@ -86,3 +87,105 @@ export function lineUp(o: LineUp): ProviderId[] {
   const line = fresh.length ? fresh : able;
   return o.passOn ? line : line.slice(0, 1);
 }
+
+// ── Connecting an app ───────────────────────────────────────────────────────
+
+/** What runs the bridge's small program on this computer. */
+export interface BridgeRun {
+  command: string;
+  args: string[];
+  env?: Record<string, string>;
+}
+
+/** A path or a word as a terminal takes it. */
+export function quoted(text: string, windows: boolean): string {
+  if (/^[\w./:=@%+-]+$/.test(text)) return text;
+  return windows ? `"${text.replaceAll('"', '\\"')}"` : `'${text.replaceAll("'", `'\\''`)}'`;
+}
+
+/**
+ * The ways an app on this computer is told about the bridge. A "file" is opened
+ * like an installer, a "line" is pasted where commands are typed, and a "list"
+ * is pasted into the app's own list of connectors.
+ */
+export const LOCAL_WAYS = [
+  { id: "claude", name: "Claude", kind: "file", about: "Claude's desktop app" },
+  { id: "claude-code", name: "Claude Code", kind: "line", about: "Claude Code, in Terminal or an editor" },
+  { id: "codex", name: "ChatGPT's Codex", kind: "line", about: "Codex: ChatGPT's coding app, its command line and its editor add-on" },
+  { id: "gemini-cli", name: "Gemini CLI", kind: "line", about: "Gemini CLI, Google's command line" },
+  { id: "grok-build", name: "Grok Build", kind: "line", about: "Grok Build, xAI's command line" },
+  { id: "copilot-cli", name: "Copilot CLI", kind: "line", about: "Copilot CLI, GitHub's command line" },
+  { id: "vscode", name: "VS Code", kind: "list", about: "Copilot in VS Code" },
+  { id: "cursor", name: "Cursor", kind: "list", about: "Cursor" },
+  { id: "other", name: "Another app", kind: "list", about: "Any other app that takes connectors" },
+] as const;
+export type LocalWay = (typeof LOCAL_WAYS)[number]["id"];
+
+/** Where a "list" goes, in the app's own words. */
+export const LIST_GOES: Partial<Record<LocalWay, string>> = {
+  vscode: "In VS Code, press Ctrl+Shift+P (Cmd+Shift+P on a Mac), run “MCP: Open User Configuration”, and paste this. If the file has servers already, add the bubbles part to them.",
+  cursor: "In Cursor, open Settings, then MCP, then “Add new global MCP server”, and paste this. If the file has servers already, add the bubbles part to them.",
+  other: "Most editors and chat apps on a computer take a connector this way: LM Studio, Windsurf, Zed, Cline, Goose and others. Theirs may be called an MCP server.",
+};
+
+/** What a tool is given to start the bridge's small program. Each has its own way of being told. */
+export function lineFor(way: LocalWay, run: BridgeRun, windows: boolean): string {
+  const program = [run.command, ...run.args].map((w) => quoted(w, windows)).join(" ");
+  const env = Object.entries(run.env ?? {});
+  const each = (flag: string) => env.map(([k, v]) => ` ${flag} ${quoted(`${k}=${v}`, windows)}`).join("");
+  if (way === "claude-code") return `claude mcp add bubbles --scope user${each("-e")} -- ${program}`;
+  if (way === "codex") return `codex mcp add bubbles${each("--env")} -- ${program}`;
+  // Gemini's takes what it is told before the name, and the program after it.
+  if (way === "gemini-cli") return `gemini mcp add -s user${each("-e")} bubbles ${program}`;
+  if (way === "grok-build") return `grok mcp add bubbles${each("-e")} -- ${program}`;
+  if (way === "copilot-cli") return `copilot mcp add bubbles${each("--env")} -- ${program}`;
+  const entry = { command: run.command, args: run.args, ...(env.length ? { env: run.env } : {}) };
+  // VS Code calls its list "servers" and wants to be told how each one is reached.
+  if (way === "vscode") return JSON.stringify({ servers: { bubbles: { type: "stdio", ...entry } } }, null, 2);
+  return JSON.stringify({ mcpServers: { bubbles: entry } }, null, 2);
+}
+
+/**
+ * The chat apps that take a connector by its web address, on the web and on a
+ * phone, and where each one asks for it. Their own words for the menus, from
+ * each company's help pages in December 2026.
+ */
+export const WEB_APPS = [
+  {
+    id: "chatgpt",
+    name: "ChatGPT",
+    steps: ["On chatgpt.com, open Settings, then Apps, then Advanced settings, and turn on Developer mode.", "Back in Apps, press Create app. Paste the address, and pick OAuth where it asks how to sign in.", "In a chat, type @ and pick Bubbles, or just say “use Bubbles to ask Grok”."],
+    note: "ChatGPT asks before it uses a connector it doesn't know. That is its own check.",
+  },
+  {
+    id: "claude",
+    name: "Claude",
+    steps: ["In Claude, open Customize, then Connectors.", "Press +, then Add custom connector. Paste the address and press Add, then Connect.", "It then works in Claude on the web, on your phone and in its desktop app."],
+    note: "Claude's free plan takes one custom connector.",
+  },
+  {
+    id: "gemini",
+    name: "Gemini",
+    steps: ["On gemini.google.com, open Settings, then Connected Apps. If it isn't there, open Personal Intelligence first.", "Under Custom apps, press Add a custom app. Paste the address and press Next.", "It then works in Gemini on the web and on your phone."],
+    note: "Google has this for personal accounts in the US, for people of 18 and over, with History turned on.",
+  },
+  {
+    id: "grok",
+    name: "Grok",
+    steps: ["Open grok.com/connectors.", "Press New Connector, then Custom. Paste the address and sign in when it asks.", "In a chat, say what you want from whom."],
+    note: "",
+  },
+  {
+    id: "lechat",
+    name: "Le Chat",
+    steps: ["In Le Chat, open Connectors.", "Press Add connector, then the one for your own server. Paste the address, and pick OAuth where it asks how to sign in.", "In a chat, say what you want from whom."],
+    note: "",
+  },
+  {
+    id: "other",
+    name: "Another app",
+    steps: ["Look in its settings for connectors, connected apps or MCP servers.", "Add one of your own, and paste the address. Where it asks how to sign in, pick OAuth.", "In a chat, say what you want from whom."],
+    note: "Any app that takes a connector by its web address works this way.",
+  },
+] as const;
+export type WebApp = (typeof WEB_APPS)[number]["id"];

@@ -250,10 +250,14 @@ try {
           return { wider: document.scrollingElement.scrollWidth - innerWidth, moved };
         });
       assert.deepEqual(await wider(), { wider: 0, moved: 0 });
-      // The Bridge panel holds the longest line in the app: the one to paste into Terminal.
+      // The Bridge panel holds the widest things in the app: a row of every app to pick from, and the line to paste into Terminal.
       await page.locator('button.tab:has-text("Bridge")').click();
+      await page.locator('#panel [role="radio"]:has-text("Claude Code")').click();
       await page.locator("#panel pre").first().waitFor();
       assert.deepEqual(await wider(), { wider: 0, moved: 0 }, "with the Bridge panel open");
+      // Every app in the row can be reached: the row wraps instead of running off the screen.
+      const row = await page.evaluate(() => [...document.querySelectorAll('#panel [aria-label="Which app"] [role="radio"]')].map((b) => Math.round(b.getBoundingClientRect().right)));
+      assert.ok(row.length >= 9 && row.every((right) => right <= 390), `the apps end at ${row.join(", ")}`);
       const line = await page.evaluate(() => {
         const pre = document.querySelector("#panel pre");
         return { right: Math.round(pre.getBoundingClientRect().right), screen: innerWidth, scrolls: pre.scrollWidth > pre.clientWidth };
@@ -311,6 +315,17 @@ try {
         await page.waitForTimeout(900);
         await checked(page, `the ${panel} panel`);
       }
+      // The Bridge panel's other halves: a line to paste, a list for an editor, and the door to the web.
+      for (const app of ["Gemini CLI", "VS Code"]) {
+        await page.locator(`#panel [role="radio"]:has-text("${app}")`).click();
+        await checked(page, `the Bridge panel, for ${app}`);
+      }
+      await page.locator('#panel [role="radio"]:has-text("On the web or a phone")').click();
+      await page.waitForTimeout(300);
+      await checked(page, "the Bridge panel, on the web");
+      await page.locator('#panel [role="radio"]:has-text("My own")').click();
+      await page.locator('#panel input[aria-label="Your own web address"]').waitFor();
+      await checked(page, "the Bridge panel, with an address of the person's own");
       await press(page, "Escape");
       await page.locator('button.hand[aria-label="Computer"]').click();
       await page.waitForTimeout(300);

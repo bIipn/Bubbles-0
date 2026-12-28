@@ -7,4 +7,6 @@ export async function register(): Promise<void> {
   await startPhone();
   const { startBridge } = await import("./server/bridge.ts");
   startBridge();
+  const { startWeb } = await import("./server/webdoor.ts");
+  await startWeb();
 }

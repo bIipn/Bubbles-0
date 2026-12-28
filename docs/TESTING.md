@@ -64,7 +64,7 @@ If the app doesn't open at all, say which device, and what the screen showed.
 
 ## The bridge: asking from another AI app
 
-This is the part nobody but you can try: it needs Claude's desktop app, and your own accounts. GitHub's machines try it with a real connector client and stand-ins for the models. Before 0.9.0 is released, do the first three on one computer.
+This is the part nobody but you can try: it needs the apps themselves, and your own accounts. GitHub's machines try it with real connector clients and stand-ins for the models. The list is written with Claude's desktop app as the app that asks, because that one takes a file and nothing else to install. Every line of it holds for any other app on the computer too: pick it in the Bridge panel, under "On this computer". The part after it is for the apps on the web.
 
 - [ ] **Connect Claude's desktop app.** In Bubbles, open Bridge and press "Download the extension". Open the file. Claude shows a page about it and asks before it installs. It warns that the file isn't signed: that is expected. Say what the page looked like, and whether "Bubbles" then shows among Claude's extensions.
 - [ ] **Ask.** In a new chat in Claude: "Ask Grok through Bubbles what it thinks of pineapple on pizza." Claude asks whether it may use Bubbles the first time. Grok's answer comes back, and Claude says it was Grok's. In Bubbles, the project called Bridge has that chat, marked "Asked through Claude".
@@ -77,8 +77,25 @@ This is the part nobody but you can try: it needs Claude's desktop app, and your
 - [ ] **A very long answer.** Ask for something many pages long ("have Gemini write a 10,000-word story"). It comes back in parts. Claude asks for each next part by itself, and the end of the story is there.
 - [ ] **Stop.** Start a long one and press stop in Claude. In Bubbles, Activity shows the answer stopped too.
 - [ ] **Bubbles closed.** Quit Bubbles and ask again in Claude. Claude says Bubbles isn't open. Open it and ask again: it works without reconnecting anything.
-- [ ] **A command-line tool,** if you use one: paste the line from the Bridge panel for Claude Code or Codex, and ask there. (Both were tried here with stand-in models. Yours runs on your plan.)
+- [ ] **A command-line tool,** if you use one: in the Bridge panel pick Claude Code, ChatGPT's Codex, Gemini CLI, Grok Build or Copilot CLI, paste its line, and ask there. (Claude Code, Codex, Grok Build and Copilot CLI were each given their line here, with stand-in models. Gemini CLI's is written from Google's help page and not tried: say whether it took it.)
+- [ ] **An editor,** if you use one: pick VS Code or Cursor, paste the few lines where the panel says, and ask from the editor's chat. Say whether it took them as they are.
 - [ ] **Off.** Turn the switch at the top of Bridge off and ask in Claude. Claude is told the bridge is turned off.
+
+### From ChatGPT, Claude, Gemini or Grok on the web or your phone
+
+None of this could be tried from here: it needs a real tunnel, and the companies' own servers calling it. The sign-in itself is tried on every push with the connector client those apps are built on. So for each step, say what you saw, word for word where something went wrong.
+
+- [ ] **Get an address.** Install one of the three programs the panel names. Cloudflare's needs no account: `brew install cloudflared` on a Mac, `winget install --id Cloudflare.cloudflared` on Windows. In Bridge, pick "On the web or a phone", pick the program, and turn on "Give the bridge a web address". In a few seconds it says "It is open" and shows an address ending in `/mcp`. If it says the program stopped, say what it said.
+- [ ] **Nothing but the bridge.** Open the address in a browser without the `/mcp`. It shows one small page that says "This is a Bubbles bridge". Add `/api/state` to it: "Nothing here."
+- [ ] **ChatGPT.** Follow the panel's steps for ChatGPT. Say whether your plan has Developer mode, and whether it took the address. It should send you to a page with a six-digit code. The same code is in Bubbles, under "Waiting for your yes", with "ChatGPT" and "chatgpt.com". Press Allow. The page takes you back, and ChatGPT lists three tools: ask, answer, models.
+- [ ] **Ask from ChatGPT.** "Use Bubbles to ask Grok what it thinks of pineapple on pizza." ChatGPT may ask before it uses the tool. Grok's answer comes back. In Bubbles, the Bridge project has the chat, marked "Asked through ChatGPT".
+- [ ] **Never itself.** From ChatGPT, name nobody: "ask Bubbles for a second opinion". Whoever answers, it isn't ChatGPT.
+- [ ] **Claude on the web or your phone.** The same, with the panel's steps for Claude. It should then also work from Claude on your phone, with nothing more to set up there.
+- [ ] **Gemini and Grok,** if you have them: the same. For Gemini, say whether "Custom apps" was there at all for your account.
+- [ ] **A no.** Add it to another app, and press "Don't allow". The page takes you back, and that app says it couldn't connect.
+- [ ] **Take off.** Under "Allowed to ask from the web", press "Take off" next to ChatGPT, and ask from ChatGPT again. It can't, and offers to connect again.
+- [ ] **Shut.** Turn "Give the bridge a web address" off. Asking from ChatGPT fails. With Cloudflare the address is a new one when you turn it on again, so the app has to be given the new one. With Tailscale or ngrok it is the same one, and the apps you allowed carry on.
+- [ ] **Bubbles closed and opened.** With the door open, quit Bubbles and open it again. The door is open again by itself.
 
 ## A swarm that hands out the parts
 

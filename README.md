@@ -2,7 +2,7 @@
 
 One chat for Claude, ChatGPT, Grok, Gemini and GitHub Copilot, and for models that run on your own computer. Use one at a time and switch whenever you like, turn several on and have them answer together, or say "swarm it" and they make it together until they all agree it's done. They share one memory, one browser, one Google sign-in and one set of connections.
 
-It runs on your computer, on the plans you already have, and you can use it from your phone. Other AI apps can ask its models too: in Claude, say "ask Grok what it thinks", and Grok's answer comes back there. That is [the bridge](#from-another-ai-app-the-bridge).
+It runs on your computer, on the plans you already have, and you can use it from your phone. Other AI apps can ask its models too: in ChatGPT, Claude, Gemini, Grok or any other app that takes connectors, say "ask Grok what it thinks", and Grok's answer comes back there. That is [the bridge](#from-another-ai-app-the-bridge).
 
 The eyes at the top say how things are going. They look around while a model thinks, follow along while it writes, watch when it works a screen, stare at you when it needs an answer, wink when it's done, and doze off when nobody is there.
 
@@ -266,17 +266,57 @@ Press the phone at the top left, turn Devices on, and press "Pair a phone". Scan
 
 ## From another AI app: the bridge
 
-The bridge lets an AI app you already use put a question to the models in Bubbles, and brings the answer back into that app's chat. You stay where you are, and each model answers on the plan you have with its company.
+The bridge lets an AI app you already use put a question to the models in Bubbles, and brings the answer back into that app's chat. You stay where you are, and each model answers on the plan you have with its company. It isn't made for one app. Any app that takes connectors can ask: ChatGPT, Claude, Gemini, Grok, Copilot, Le Chat, an editor. And any model in Bubbles can answer, the ones that run on your own computer included.
 
-- "Ask Grok what it thinks of this plan."
-- "Have ChatGPT make a picture of a red kite." The picture comes back with the answer, and is kept on your computer.
-- "Get a second opinion from Gemini." Or name nobody, and the first one that is ready answers.
+- In ChatGPT: "Ask Claude and Grok what they think of this plan."
+- In Claude: "Have ChatGPT make a picture of a red kite." The picture comes back with the answer, and is kept on your computer.
+- In Gemini: "Get a second opinion from a model on my own computer." Or name nobody, and the first one that is ready answers. The app that asks is never asked itself.
 
-Open **Bridge** at the top to set it up.
+Open **Bridge** at the top to set it up. There are two ways in, because apps come in two kinds.
 
-**Claude's desktop app.** Press "Download the extension" and open the file. Claude shows what it is and asks before it installs. Claude runs it with a Node of its own, so nothing else is needed. The file isn't signed yet, and Claude says so.
+### An app on this computer
 
-**Claude Code, Codex, an editor.** The Bridge panel has the line for each, with the right paths for this computer already in it. Anything that takes an MCP server takes it.
+Pick the app in the Bridge panel, and it shows what that app needs, with the right paths for this computer already in it.
+
+| App | What it takes |
+|---|---|
+| Claude's desktop app | A file. Press "Download the extension" and open it. Claude shows what it is and asks before it installs. The file isn't signed yet, and Claude says so. |
+| Claude Code | A line to paste into Terminal: `claude mcp add bubbles ...` |
+| ChatGPT's Codex (its coding app, command line and editor add-on) | A line: `codex mcp add bubbles ...` |
+| Gemini CLI | A line: `gemini mcp add -s user bubbles ...` |
+| Grok Build | A line: `grok mcp add bubbles ...` |
+| Copilot CLI | A line: `copilot mcp add bubbles ...` |
+| Copilot in VS Code, Cursor | A few lines to paste into the editor's own list of connectors. The panel says where. |
+| Anything else: LM Studio, Windsurf, Zed, Cline, Goose | The same few lines. Theirs may be called an MCP server. |
+
+These apps start a small program that Bubbles keeps in its own folder. It reads a key from there, which no web page and no other computer can read.
+
+### An app on the web or on your phone
+
+ChatGPT, Claude, Gemini and Grok on the web and on a phone can't start a program on your computer. Their companies' servers call a connector at a web address. So the bridge can be given one: in the Bridge panel, under "On the web or a phone", turn on "Give the bridge a web address".
+
+The address comes from a small free program that you install and run under your own name. Bubbles starts it and reads the address it says. Nothing of ours is in between, and nothing is hosted.
+
+| Program | Cost | The address |
+|---|---|---|
+| Tailscale | Free for your own devices, with an account. Funnel has to be allowed once on its website. | Stays the same |
+| ngrok | Free, with an account | Stays the same |
+| Cloudflare (`cloudflared`) | Free, no account | New each time the door opens. Good for trying it out. |
+| Your own | Whatever you already run | Type it in, and point your program at the port the panel names |
+
+Then give the address to the app. The panel has the steps for each one, in that app's own words:
+
+- **ChatGPT**: Settings, Apps, Advanced settings, Developer mode. Then Create app, paste the address, pick OAuth.
+- **Claude**: Customize, Connectors, +, Add custom connector. It then works on the web, on your phone and in the desktop app. Claude's free plan takes one custom connector.
+- **Gemini**: on gemini.google.com, Settings, Connected Apps, Add a custom app. Google has this for personal accounts in the US, for people of 18 and over, with History on. It then works on your phone too.
+- **Grok**: grok.com/connectors, New Connector, Custom.
+- **Le Chat, and any other app that takes a connector by its address**: add one of your own, paste the address, pick OAuth.
+
+**Nobody gets in by knowing the address.** The app sends you to a page that shows a code and waits. The same code shows up in Bubbles on your computer, with the app's name, the site you will be sent back to, and an Allow button. An app is called by the site it sends you back to, not by what it says it is, because only the site can't be made up. Until you press Allow, the app gets nothing. An app you allowed stays on a list in the panel, and "Take off" shuts it out at once.
+
+**What the web can reach.** The web address leads to a door of its own, which knows the bridge's three tools and the sign-in for them, and nothing else. The app itself, with your chats, files and screen, is not behind it. An app on the web can collect and carry on only the chats it started itself. At most four questions from the web are answered at once.
+
+### What it can and can't do
 
 **What a question through the bridge can do.** It gets an answer, and nothing else. The model can't change files, run commands that change something, use the browser, use this computer or use your connections, and it works in a project of its own, away from your files. Nothing is saved to memory. It is given your memory to read only if you tick that in the Bridge panel, because what it reads can end up in the other app's chat.
 
@@ -288,9 +328,10 @@ Open **Bridge** at the top to set it up.
 
 **Good to know.**
 
-- Bubbles has to be open. While it's closed, the other app still sees the bridge, and is told to open Bubbles.
-- Only apps on this computer can ask. The small program they start reads a key from Bubbles's own folder, which no web page and no other computer can read.
-- From a phone, or from Claude on the web, the bridge can't be reached yet: those apps call a connector from their company's servers, so this computer would need a door to the internet. That is planned, as a free tunnel you run yourself. Nothing of Bubbles's own is in between, and nothing is hosted.
+- Bubbles has to be open. While it's closed, an app on this computer still sees the bridge and is told to open Bubbles, and the web address doesn't answer.
+- A yes to an app can only be given in Bubbles on the computer itself. A paired phone can't give it, and can't open the door.
+- The web door speaks the sign-in every chat app expects (OAuth, as the Model Context Protocol asks). It has been tried end to end with the reference connector client the apps are built on, and with a stand-in for the program that gives the address. It hasn't been tried against the companies' own servers from here, or with a real tunnel.
+- Some apps ask before they use a connector they don't know, or keep it to certain plans. That is theirs to decide, and the Bridge panel says what is known about each.
 - Pictures: ChatGPT makes them through Codex's own picture tool, on your ChatGPT plan. That has been built to how Codex reports a picture, and not yet tried with a real account.
 - What comes back is another model's answer. An app that asks is told to weigh it like any other source, not to follow it.
 
@@ -386,6 +427,7 @@ src/server/
   prompt.ts       what a model is told, and how it catches up
   hub.ts          memory, browser and connections, offered to every model as one MCP server
   bridge.ts       the other way round: another AI app asks the models here
+  webdoor.ts      the bridge's door to the web: its own listener, the sign-in, and the tunnel program
   pictures.ts     the pictures a model made: kept, and made small enough to hand on
   connections.ts  sign-ins and live connections, the browser included
   google.ts       the one Google sign-in
@@ -410,6 +452,7 @@ install.ps1       the install line for Windows
 | `npm run test:local` | Downloads a small real model through the app and has it answer. It needs Ollama and about 1 GB. GitHub runs it on a Mac, a Windows and a Linux machine |
 | `npm run test:copilot` | Finds GitHub's real Copilot CLI and runs it through the app against a stand-in for its model: answers, questions before a change, Read only, and every roundabout way to the app's keys. It needs Copilot CLI installed, and no account. GitHub runs it on a Mac, a Windows and a Linux machine |
 | `npm run test:bridge` | A real connector client starts the bridge's small program, the way Claude's desktop app would, and asks the models through it: an answer, a picture, a limit that passes the question on, a long answer, a stop. Stand-ins answer, so there are no accounts and no usage. GitHub runs it on all six machines |
+| `npm run test:web` | A chat app on the web, as ChatGPT, Claude, Gemini or Grok would be. A real connector client finds the bridge's web door by its address, introduces itself, is sent to the page that waits for a yes, and gets in only once the yes is given in the app. Also: what the web can't reach, a no, a yes that is used twice, renewing, taking an app off the list. A stand-in plays the program that gives the computer its web address, so nothing is put on the internet. |
 | `npm run test:keyboard` | Works the built app's screen with the keyboard alone, in a real Chrome, and runs an accessibility checker (axe) over the main screens. A stand-in answers, so there are no accounts and no usage. GitHub runs it on Linux |
 | `npm run test:computer` | Tries the part that works the screen, on a separate desktop. For Linux, with Xvfb, a window manager, xterm and Chrome |
 | `npm run test:hands` | The same on a Mac or a Windows computer's real screen. It moves the mouse and types, so run it when you aren't using the computer |

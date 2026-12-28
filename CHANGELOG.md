@@ -5,11 +5,15 @@ that version, and what its page on GitHub says. Plain sentences, newest first.
 
 ## 0.9.0
 
-The bridge: other AI apps can ask the models in Bubbles. In Claude, say "ask Grok what it thinks", or "have ChatGPT make a picture of a red kite", and the answer comes back into that chat. Each model answers on the plan you already have with its company. Open Bridge at the top to connect an app: Claude's desktop app takes a file you download there, and Claude Code, Codex and most editors take a line you paste.
+The bridge: other AI apps can ask the models in Bubbles. In ChatGPT, Claude, Gemini, Grok or any other app that takes connectors, say "ask Grok what it thinks", or "have ChatGPT make a picture of a red kite", and the answer comes back into that chat. Each model answers on the plan you already have with its company. The bridge isn't made for one app: open Bridge at the top and pick yours.
+
+On this computer, every app has its own way in, ready to copy: a file for Claude's desktop app, a line for Claude Code, ChatGPT's Codex, Gemini CLI, Grok Build and Copilot CLI, and a few lines for VS Code, Cursor and other editors.
+
+On the web and on your phone, ChatGPT, Claude, Gemini and Grok reach a connector at a web address. The bridge can be given one, through a small free program you run yourself (Tailscale, ngrok or Cloudflare). Nothing is hosted by anyone else. The address leads to the bridge and to nothing else on your computer, and an app gets in only after you press Allow in Bubbles, next to a code you can compare. An app you allowed can be taken off the list again.
 
 A question through the bridge gets an answer and nothing else. The model can't change files, use the browser, use this computer or use your connections, and nothing is saved to memory. It reads your memory only if you tick that.
 
-When a model is at its limit, the question is passed on to the next one in your list, and the answer says who stepped in. You set the order in the Bridge panel. It only ever moves to another model, never to a second account with the same company.
+When a model is at its limit, the question is passed on to the next one in your list, and the answer says who stepped in. You set the order in the Bridge panel. It only ever moves to another model, never to a second account with the same company. The app that asks is never asked itself.
 
 Every question that came through the bridge is also a chat in Bubbles, in the project called Bridge, marked with the app that asked.
 
@@ -19,7 +23,7 @@ A very long answer comes back in parts, so the app that asked gets all of it and
 
 On a phone, the page could slide a little to the side, past the edge of the screen. It stays put now.
 
-Only apps on this computer can use the bridge so far, and Bubbles has to be open. Asking from a phone comes next.
+Bubbles has to be open for an app to get an answer.
 
 ## 0.8.1
 

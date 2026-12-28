@@ -664,6 +664,11 @@ ol.items, ul.items { list-style: none; margin: 0; padding: 0; }
 .choices button[aria-checked="true"] { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
 
 /* The browser, this computer and the others, as many as there are. */
+/* More choices than fit on one line: three to a row, in rows of the same width. */
+.choices.many { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.choices.many button { padding: 8px 4px; overflow-wrap: anywhere; }
+.group h4 { font: 600 15px/1.3 var(--label); margin: 4px 0 0; }
+.group form.row .field { flex: 1; min-width: 0; }
 .choices.screens { display: flex; overflow-x: auto; scrollbar-width: none; }
 .choices.screens button { flex: 1 0 auto; padding: 8px 13px; white-space: nowrap; }
 .choices.screens button:disabled { opacity: 0.5; }

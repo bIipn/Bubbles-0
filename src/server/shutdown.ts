@@ -4,6 +4,7 @@ import { closePhone } from "./phone.ts";
 import { closePrograms } from "./providers/common.ts";
 import { stopOllama } from "./providers/local.ts";
 import { stopEverything } from "./runs.ts";
+import { closeWeb } from "./webdoor.ts";
 
 /**
  * Left to itself, Next waits for every open page and tool to hang up before it
@@ -17,6 +18,7 @@ export function closeProperly(): void {
     stopOllama();
     closeComputer();
     closePhone();
+    closeWeb();
     await Promise.race([closeConnections(), late]);
     process.exit(0);
   };

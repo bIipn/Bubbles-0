@@ -671,6 +671,30 @@ export interface BridgeState {
   apps: BridgeApp[];
   /** The small program other apps start to reach the bridge, and what runs it on this computer. */
   run: { command: string; args: string[]; env?: Record<string, string> };
+  /** The door for apps on the web and on a phone. */
+  web: WebDoorState;
+}
+
+/** The bridge's web door: a web address through which chat apps on the web and on a phone reach the bridge. */
+export interface WebDoorState {
+  on: boolean;
+  /** Shut, waiting for a program to give this computer an address, open, or stuck on something the person can fix. */
+  state: "closed" | "opening" | "open" | "problem";
+  problem?: string;
+  /** How this computer gets its web address: one of the programs below, or "own" for one the person runs themselves. */
+  way: "tailscale" | "ngrok" | "cloudflared" | "own";
+  /** The free programs that can give the address, and whether each is on this computer. */
+  ways: { id: "tailscale" | "ngrok" | "cloudflared"; name: string; found: boolean; stays: boolean; about: string; install: string }[];
+  /** What an app is given, once there is an address. */
+  address?: string;
+  /** The address the person typed for a program of their own. */
+  own?: string;
+  /** The port of this computer the door is behind, for a program of the person's own to be pointed at. */
+  port: number;
+  /** Apps waiting for a yes, each with the code its page shows. */
+  waiting: { id: string; label: string; host: string; known: boolean; code: string }[];
+  /** Apps the person said yes to. */
+  allowed: { id: string; label: string; host: string; known: boolean; at: string; lastAt?: string; asked: number }[];
 }
 
 /** Using the app from the person's own phone. */

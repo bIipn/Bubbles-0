@@ -59,6 +59,11 @@ jobs:
       # would, and asks the models through it: an answer, a picture, a limit that passes the question on, a stop.
       - name: Another AI app asks the models, through the bridge
         run: node scripts/ci.mjs "Bridge" node tests/bridge.mjs
+      # A chat app on the web, as ChatGPT, Claude, Gemini or Grok would be: a real connector client finds the bridge's web
+      # door by its address, signs in, and gets in only once the yes is given in the app. A stand-in plays the program that
+      # gives the computer its web address, so nothing is put on the internet.
+      - name: A chat app on the web asks the models, through the bridge's web door
+        run: node scripts/ci.mjs "Web door" node tests/webdoor.mjs
       # The app's own screen in a real Chrome, with no mouse: where the keyboard lands when a panel or a question opens,
       # that a list is walked in the order it is shown, and what an automatic accessibility checker finds.
       - name: The app's screen, with the keyboard alone

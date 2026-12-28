@@ -8,6 +8,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { lineFor } from "../src/shared/bridge.ts";
 import { setUp } from "./setup.mjs";
 import { startGoogle } from "./fake-google.mjs";
 import { googleKeys, log, ollama, start } from "./stand-ins.mjs";
@@ -743,11 +744,15 @@ try {
       const timer = setTimeout(() => child.kill("SIGKILL"), ms);
       child.on("exit", () => (clearTimeout(timer), resolve(said)));
     });
+  // Each tool is given the very line the Bridge panel shows for it, pasted where commands are typed, as a person would.
+  const run = (await call("GET", "/api/bridge/state")).run;
+  assert.equal(run.args[0], program);
+  const paste = (tool, way, env) => runTool("sh", ["-c", lineFor(way, run, false)], { ...env, PATH: `${path.dirname(installed(PROGRAM[tool]))}${path.delimiter}${env.PATH}` });
   if (ids.includes("claude")) {
     await report("the real Claude Code connects to the bridge, and its model's question comes back answered", async () => {
       const env = outside({ CLAUDE_CONFIG_DIR: path.join(home, "asking-claude"), ANTHROPIC_BASE_URL: `http://127.0.0.1:${standins.port}`, ANTHROPIC_API_KEY: "test", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", IS_SANDBOX: "1" });
       const claude = installed(PROGRAM.claude);
-      assert.match(await runTool(claude, ["mcp", "add", "bubbles", "--scope", "user", "-e", `BUBBLES_HOME=${root}`, "--", process.execPath, program], env), /Added stdio MCP server bubbles/);
+      assert.match(await paste("claude", "claude-code", env), /Added stdio MCP server bubbles/);
       assert.match(await runTool(claude, ["mcp", "list"], env), /bubbles: .* Connected/);
       const said = await runTool(claude, ["-p", 'use ask {"model":"gemini","message":"hello from Claude Code"}', "--append-system-prompt", "This is a test inside Bubbles's own checks.", "--allowedTools", "mcp__bubbles__ask"], env);
       assert.match(said, /Gemini answered\.[\s\S]*Hello from Gemini\. You said: hello from Claude Code/);
@@ -760,13 +765,37 @@ try {
       fs.mkdirSync(codexHome, { recursive: true });
       const env = outside({ CODEX_HOME: codexHome });
       const codex = installed(PROGRAM.chatgpt);
-      assert.match(await runTool(codex, ["mcp", "add", "bubbles", "--env", `BUBBLES_HOME=${root}`, "--", process.execPath, program], env), /Added global MCP server 'bubbles'/);
+      assert.match(await paste("chatgpt", "codex", env), /Added global MCP server 'bubbles'/);
       assert.match(await runTool(codex, ["mcp", "list"], env), /bubbles .* enabled/);
       const provider = `model_providers.standin={name="Stand-in", base_url="http://127.0.0.1:${standins.port}/v1", wire_api="responses", request_max_retries=0, stream_max_retries=0}`;
       const said = await runTool(codex, ["exec", "--skip-git-repo-check", "-c", 'model_provider="standin"', "-c", provider, "-c", 'mcp_servers.bubbles.default_tools_approval_mode="approve"', 'use ask {"model":"gemini","message":"hello from Codex"}'], env);
       assert.match(said, /mcp: bubbles\/ask \(completed\)/);
       assert.match(said, /Gemini answered\.[\s\S]*Hello from Gemini\. You said: hello from Codex/);
       assert.ok((await call("GET", "/api/state")).threads.some((t) => t.via === "Codex" && t.title === "hello from Codex"));
+    });
+  }
+  if (ids.includes("grok")) {
+    await report("the real Grok Build takes its line, starts the bridge's program and finds its three tools", async () => {
+      const grokHome = path.join(home, "asking-grok");
+      fs.mkdirSync(grokHome, { recursive: true });
+      const env = outside({ GROK_HOME: grokHome });
+      const grok = installed(PROGRAM.grok);
+      assert.match(await paste("grok", "grok-build", env), /Added stdio MCP server 'bubbles'/);
+      assert.match(await runTool(grok, ["mcp", "list"], env), /bubbles: /);
+      const tools = await runTool(grok, ["mcp", "list-tools", "bubbles"], env);
+      for (const tool of ["ask", "answer", "models"]) assert.match(tools, new RegExp(`\\b${tool}\\b`), `${tool} in: ${tools.slice(0, 300)}`);
+    });
+  }
+  if (ids.includes("copilot")) {
+    await report("the real Copilot CLI takes its line, and keeps the bridge among its connectors", async () => {
+      const copilotHome = path.join(home, "asking-copilot");
+      fs.mkdirSync(copilotHome, { recursive: true });
+      const env = outside({ COPILOT_HOME: copilotHome, COPILOT_OFFLINE: "true" });
+      const copilot = installed(PROGRAM.copilot);
+      await paste("copilot", "copilot-cli", env);
+      assert.match(await runTool(copilot, ["mcp", "list"], env), /bubbles \(local\)/);
+      const kept = await runTool(copilot, ["mcp", "get", "bubbles"], env);
+      assert.ok(kept.includes(program), `its program in: ${kept.slice(0, 300)}`);
     });
   }
 

@@ -82,7 +82,9 @@ Asked for on 28 December: a connector, so that a person in one AI app can have i
 What is built (see "The bridge" in [ARCHITECTURE.md](ARCHITECTURE.md)):
 
 - Bubbles is a connector of its own: three tools, `ask`, `answer` and `models`, spoken in the Model Context Protocol, which every large chat app takes.
-- On the same computer it needs no internet at all. Another app starts a small program (`helpers/bridge`), which passes its questions on to Bubbles. Claude's desktop app installs it from one file. Claude Code, Codex and editors take a line.
+- On the same computer it needs no internet at all. Another app starts a small program (`helpers/bridge`), which passes its questions on to Bubbles. Claude's desktop app installs it from one file. Claude Code, Codex, Gemini CLI, Grok Build and Copilot CLI take a line, and editors a few lines.
+- It is for every app, not for one. Asked for on 28 December, after the first version leaned on Claude: "universal for all the mainstream LLMs that people would use, or all LLMs for that matter". Every app has its own entry in the Bridge panel, and no rule of the bridge names one.
+- From the web and from a phone: ChatGPT, Claude, Gemini and Grok there call a connector at a web address, so the bridge has a web door (`webdoor.ts`). The address comes from a free tunnel the person runs themselves (Tailscale, ngrok or Cloudflare), the door reaches the bridge and nothing else, and an app gets in only after a yes in the Bubbles window.
 - A question through the bridge gets an answer and nothing else, in a project of its own.
 - At a limit, the question goes to the next model in the person's order. Never to another account with the same company.
 - Pictures a model makes are kept, shown in the chat, and handed back to the app that asked.
@@ -98,10 +100,22 @@ What other companies say about a tool like this, read on 28 December 2026. It is
 | GitHub | Documents starting Copilot CLI over ACP from another app, and calls it a preview |
 | Anthropic | Doesn't allow another app to offer a Claude sign-in or to run on people's Claude plans for them. Through the bridge, Claude is used in Claude's own app |
 
+How each chat app takes a connector of the person's own, read on 28 December 2026 on each company's help pages. All four take a web address and sign in the same way, which is why one door serves them all:
+
+| App | Where a connector is added | What its pages say about who has it |
+| --- | --- | --- |
+| ChatGPT | Settings, Apps, Advanced settings, Developer mode, then "Create app" for a remote MCP server | Developer mode. It takes sign-in by OAuth, or none. Tools not marked read-only ask for a yes first |
+| Claude | Customize, Connectors, "Add custom connector" | Every plan. The free plan takes one. The call comes from Anthropic's servers, also for the desktop app |
+| Gemini | gemini.google.com, Settings, Connected Apps, "Add a custom app" | Personal accounts in the US, 18 and over, with History on. Then on the phone too |
+| Grok | grok.com/connectors, New Connector, Custom | Its page sends people with a server on their own computer to a tunnel: ngrok or Cloudflare |
+| Le Chat | Connectors, a custom one by its address | Free, Pro and Student accounts |
+
+What was left out on purpose: a door that makes the models look like one company's programming interface, which many tools could use without knowing about connectors. That would turn people's plans into something to be called by any program at any rate, which is the use the companies' terms rule out and act against. A connector is the way in that each of them offers and documents.
+
 Next, in this order:
 
 1. **The owner tries it with real accounts** (TESTING.md, "The bridge"). ChatGPT's pictures above all: that path follows how Codex describes a picture it made, and couldn't be tried without a ChatGPT account.
-2. **From a phone, and from Claude on the web.** Those apps call a connector from their company's servers, so the computer needs a door to the internet. The plan: Bubbles starts a free tunnel the person runs themselves (Cloudflare's quick tunnel needs no account, and gives a new address each time. Tailscale's Funnel is free for one person and keeps its address), and the other app signs in to Bubbles itself, with a yes in the Bubbles window. The same `/api/bridge` answers. It already answers in one piece, not as a stream, because Cloudflare's free tunnel doesn't carry streams. Nothing is hosted by anyone but the person.
+2. **The owner tries the web door** (TESTING.md, "From ChatGPT, Claude, Gemini or Grok on the web or your phone"). It is built and tried with the connector client the apps are built on, and with a stand-in tunnel. A real tunnel, and each company's own servers calling it, has not been tried by anyone yet. What follows from that try: an app that prefers to identify itself by a page of its own instead of introducing itself, if one of the four turns out to need it; and a dot on the Bridge tab when an app is waiting for a yes. What was first written here, before it was built: Those apps call a connector from their company's servers, so the computer needs a door to the internet. The plan: Bubbles starts a free tunnel the person runs themselves (Cloudflare's quick tunnel needs no account, and gives a new address each time. Tailscale's Funnel is free for one person and keeps its address), and the other app signs in to Bubbles itself, with a yes in the Bubbles window. The same `/api/bridge` answers. It already answers in one piece, not as a stream, because Cloudflare's free tunnel doesn't carry streams. Nothing is hosted by anyone but the person.
 3. **A card in the other app's chat** that shows the picture or the answer itself (MCP Apps), where the app can draw one. Today the picture is handed to the model there, and a person opens it from the tool's result.
 4. **The same passing on inside Bubbles' own chats.** Today a used-up plan there offers the question to the others with a button.
 5. **Which version of a model answers,** and how hard it thinks, as a choice for the app that asks.
