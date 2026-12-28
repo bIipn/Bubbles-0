@@ -109,14 +109,32 @@ await report("it clicks where it was told", async () => {
   assert.equal(await page.evaluate(() => document.activeElement.tagName), "TEXTAREA");
   assert.ok((await seen()).includes("click 0"));
 });
-for (const [what, text] of [["plain letters and signs", "Hello, World! 123 @#$%^&*()_+-=[]{}|;:'\",.<>/?`~\\"], ["letters with accents", "wörld € ñ ß ø Ł ş İ"], ["other scripts", "你好，世界 こんにちは Привет שלום"], ["emoji", "Done 👍🎉 ok"], ["two lines", "one\ntwo"]]) {
+/** What the box holds once nothing more arrives, and how long that took. */
+const typed = async (wanted) => {
+  const start = Date.now();
+  let value = "";
+  for (let same = 0, last; same < 4 && Date.now() - start < 8000; await wait(250)) {
+    value = await page.evaluate(() => document.querySelector("textarea").value);
+    if (value === wanted) break;
+    same = value === last ? same + 1 : 0;
+    last = value;
+  }
+  return { value, ms: Date.now() - start };
+};
+const fresh = async () => {
+  await wait(300);
+  await page.evaluate(() => (document.querySelector("textarea").value = ""));
+  await act({ do: "click", ...on(300, 140) });
+};
+const slow = [];
+for (const [what, text] of [["plain letters and signs", "Hello, World! 123 @#$%^&*()_+-=[]{}|;:'\",.<>/?`~\\"], ["the same letter twice", "Hello, bookkeeper!! 1100 aabbcc"], ["letters with accents", "wörld € ñ ß ø Ł ş İ"], ["other scripts", "你好，世界 こんにちは Привет שלום"], ["emoji", "Done 👍🎉 ok"], ["two lines", "one\ntwo"]]) {
   await report(`it types ${what}`, async () => {
-    await page.evaluate(() => (document.querySelector("textarea").value = ""));
-    await act({ do: "click", ...on(300, 140) });
+    await fresh();
     const r = await act({ do: "type", text });
     assert.equal(r.error, undefined, r.error);
-    await wait(500);
-    assert.equal(await page.evaluate(() => document.querySelector("textarea").value), text);
+    const got = await typed(text);
+    if (got.ms > 400) slow.push(`${what}: all of it had arrived ${got.ms} ms after the helper said it was done`);
+    assert.equal(got.value, text);
   });
 }
 await report("it presses keys and combinations", async () => {
@@ -165,13 +183,22 @@ await report("it holds back when the person has the mouse", async () => {
   assert.deepEqual(await seen(), [], "nothing was clicked");
   assert.deepEqual(await act({ do: "click", ...on(300, 140) }), {}, "once it's still again it can go on");
 });
-await report("an AI can't work this app's own window", async () => {
+await report("an AI can't work this app's own window, but the person can", async () => {
+  await act({ do: "click", ...on(300, 140) });
   await page.evaluate(() => (document.title = "👀 Bubbles"));
-  await wait(600);
+  await wait(800);
   await seen();
-  const r = await act({ do: "click", ...on(300, 140) });
-  assert.match(r.ours ?? "", /Bubbles/, `it answered ${JSON.stringify(r)}`);
-  assert.deepEqual(await seen(), []);
+  for (const action of [{ do: "click", ...on(300, 140) }, { do: "type", text: "yes" }, { do: "key", keys: "Enter" }, { do: "scroll", ...on(700, 400), dy: 200 }]) {
+    const r = await act(action);
+    assert.match(r.ours ?? "", /Bubbles/, `asked to ${action.do}, it answered ${JSON.stringify(r)}`);
+  }
+  assert.deepEqual(await seen(), [], "nothing reached the window");
+  assert.deepEqual(await act({ do: "click", ...on(300, 140) }, false), {}, "the person's own click goes through");
+  assert.ok((await seen()).includes("click 0"));
+  // A page that only has the name in it is not this app.
+  await page.evaluate(() => (document.title = "Bubbles and how to blow them"));
+  await wait(800);
+  assert.deepEqual(await act({ do: "click", ...on(300, 140) }), {});
   await page.evaluate(() => (document.title = "Trial page"));
   await wait(400);
 });
@@ -190,9 +217,37 @@ await report("it opens a program by name", async () => {
   await (MAC ? run("/usr/bin/osascript", ["-e", 'tell application "TextEdit" to quit']) : run("taskkill", ["/IM", "notepad.exe", "/F"])).catch(() => {});
 });
 
+// Windows only: which way of typing gets every letter there. The one in use sends a key going down and never
+// coming up, and the same letter twice in a row was seen to arrive once.
+const ways = [];
+if (!MAC) {
+  const lib = require("@nut-tree-fork/libnut-win32/build/Release/libnut.node");
+  const robot = require("../helpers/computer/vendor/robotjs-win32-x64.node");
+  const sample = "Hello, bookkeeper!! 1100 aabbcc wörld ñ 你好 👍";
+  const each = async (fn) => {
+    for (let i = 0; i < sample.length; i++) await fn(sample.charCodeAt(i), sample.charCodeAt(i - 1));
+  };
+  for (const [name, type] of [
+    ["the mouse library's own typing", async () => lib.typeString(sample)],
+    ["key by key, as it is now", () => each((c) => robot.unicodeTap(c))],
+    ["key by key, with a pause before a letter that repeats", () => each(async (c, before) => (c === before && (await wait(60)), robot.unicodeTap(c)))],
+    ["key by key, with a pause after every letter", () => each(async (c) => (robot.unicodeTap(c), await wait(15)))],
+  ]) {
+    try {
+      await fresh();
+      await type();
+      const got = await typed(sample);
+      ways.push(`${got.value === sample ? "ok  " : "no  "} ${name}: ${got.value === sample ? "all of it" : JSON.stringify(got.value)}`);
+    } catch (e) {
+      ways.push(`no   ${name}: ${e.message}`);
+    }
+  }
+  console.log(`\n  Ways of typing ${JSON.stringify(sample)}\n  ${ways.join("\n  ")}\n`);
+}
+
 await browser.close().catch(() => {});
 close();
-const summary = `${where}, a screen of ${W} by ${H}${hello.missing.length ? `. Still to be allowed in System Settings: ${hello.missing.join(", ")}` : ""}\n\n${lines.join("\n")}`;
+const summary = `${where}, a screen of ${W} by ${H}${hello.missing.length ? `. Still to be allowed in System Settings: ${hello.missing.join(", ")}` : ""}\n\n${lines.join("\n")}${slow.length ? `\n\n${slow.join("\n")}` : ""}${ways.length ? `\n\nWays of typing on Windows:\n${ways.join("\n")}` : ""}`;
 await note(failures ? "error" : "notice", failures ? `Working the screen on ${where}: ${failures} of ${lines.length} didn't work` : `Working the screen works on ${where}`, summary);
 console.log(failures ? `\n${failures} failed.\n` : "\nAll good.\n");
 process.exit(failures ? 1 : 0);

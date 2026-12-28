@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { OURS } from "./ours.mjs";
 
 const run = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -65,55 +66,108 @@ export async function open() {
       lib.keyTap(KEY[key] ?? key, held);
     },
     async type(text) {
-      // Return is a key, not a character, so each line is typed on its own.
-      for (const part of text.replace(/\r\n/g, "\n").split(/([\n\t]|\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}\p{Emoji_Modifier}]*)/u)) {
-        if (part === "\n") lib.keyTap("return", []);
-        else if (part === "\t") lib.keyTap("tab", []);
-        else if (writer) {
-          for (let i = 0; i < part.length; i++) writer.unicodeTap(part.charCodeAt(i));
-        } else if (/[\u{10000}-\u{10FFFF}]/u.test(part)) await paste(part);
-        else if (part) lib.typeString(part);
-      }
+      await typeIt(text);
+      // The keys are handed to the system at once, and a busy program takes them in at its own speed.
+      // A picture taken right away would show half of it, so it waits about as long as that takes.
+      await wait(Math.min(2500, 60 + text.length * 25));
     },
-    async front() {
-      try {
-        return lib.getWindowTitle(lib.getActiveWindow()) ?? "";
-      } catch {
-        return "";
-      }
-    },
-    async active() {
-      const id = lib.getActiveWindow();
-      return { id, title: lib.getWindowTitle(id) ?? "" };
-    },
+    front,
+    active,
     activate: async (id) => lib.focusWindow(id),
-    /** The window that is the furthest in front, leaving out the ones with such a title. */
-    async next(not) {
-      try {
-        return lib.getWindows().find((w) => {
-          const title = lib.getWindowTitle(w);
-          const r = lib.getWindowRect(w);
-          return title && !not.test(title) && r.width > 120 && r.height > 80;
-        });
-      } catch {
-        return undefined;
-      }
-    },
-    async titleAt(x, y) {
-      try {
-        // Both systems list their windows from front to back.
-        for (const w of lib.getWindows()) {
-          const r = lib.getWindowRect(w);
-          const title = lib.getWindowTitle(w);
-          if (title && r.width > 1 && r.height > 1 && x >= r.x && y >= r.y && x < r.x + r.width && y < r.y + r.height) return title;
-        }
-      } catch {
-        // A window can close while they're being looked at.
-      }
-      return "";
-    },
+    next,
+    titleAt,
     close: () => (dir ? fs.rm(dir, { recursive: true, force: true }) : undefined),
   };
+
+  async function typeIt(text) {
+    // Return is a key, not a character, so each line is typed on its own.
+    for (const part of text.replace(/\r\n/g, "\n").split(/([\n\t]|\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}\p{Emoji_Modifier}]*)/u)) {
+      if (part === "\n") lib.keyTap("return", []);
+      else if (part === "\t") lib.keyTap("tab", []);
+      else if (writer) {
+        for (let i = 0; i < part.length; i++) writer.unicodeTap(part.charCodeAt(i));
+      } else if (/[\u{10000}-\u{10FFFF}]/u.test(part)) await paste(part);
+      else if (part) lib.typeString(part);
+    }
+  }
+
+  async function front() {
+    try {
+      return lib.getWindowTitle(lib.getActiveWindow()) ?? "";
+    } catch {
+      return "";
+    }
+  }
+  async function active() {
+    const id = lib.getActiveWindow();
+    return { id, title: lib.getWindowTitle(id) ?? "" };
+  }
+
+  /** The window that is the furthest in front, leaving out the ones with such a title. */
+  async function next(not) {
+    if (MAC) {
+      try {
+        return (await macWindows()).find((w) => w.layer === 0 && w.owner !== "Bubbles" && w.title && !not.test(w.title) && w.width > 120 && w.height > 80)?.id;
+      } catch {
+        // The library's own list will do.
+      }
+    }
+    try {
+      return lib.getWindows().find((w) => {
+        const title = lib.getWindowTitle(w);
+        const r = lib.getWindowRect(w);
+        return title && !not.test(title) && r.width > 120 && r.height > 80;
+      });
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The title of the window a click at this spot would land in. */
+  async function titleAt(x, y) {
+    if (MAC) {
+      try {
+        for (const w of await macWindows(x, y)) {
+          // This app's own windows, the bar included, whatever they are called and however far up they float.
+          if (w.owner === "Bubbles" || OURS.test(w.title)) return OURS.test(w.title) ? w.title : "👀 Bubbles";
+          // Another app's ordinary window lies over what is behind it. The Dock, the menu bar and
+          // Notification Center each lie over the whole screen, see-through, so they are looked past.
+          if (w.layer === 0) return w.title || w.owner;
+        }
+        return "";
+      } catch {
+        // The library's own list will do.
+      }
+    }
+    try {
+      // Both systems list their windows from front to back.
+      for (const w of lib.getWindows()) {
+        const r = lib.getWindowRect(w);
+        const title = lib.getWindowTitle(w);
+        if (title && r.width > 1 && r.height > 1 && x >= r.x && y >= r.y && x < r.x + r.width && y < r.y + r.height) return title;
+      }
+    } catch {
+      // A window can close while they're being looked at.
+    }
+    return "";
+  }
+}
+
+/**
+ * Every window on a Mac's screen, from the front to the back, with which app it belongs to and which
+ * layer it is on (0 for an ordinary window). With a spot, only the windows under it. The library that
+ * moves the mouse can't tell an app's window from the Dock's, which covers the whole screen.
+ */
+async function macWindows(x, y) {
+  const script = `ObjC.import("CoreGraphics");
+function run(argv) {
+  const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0)));
+  const at = argv.length ? argv.map(Number) : null;
+  const under = (b) => !at || (at[0] >= b.X && at[1] >= b.Y && at[0] < b.X + b.Width && at[1] < b.Y + b.Height);
+  return JSON.stringify(all.filter((w) => w.kCGWindowBounds && under(w.kCGWindowBounds)).map((w) => ({ id: w.kCGWindowNumber, layer: w.kCGWindowLayer, owner: w.kCGWindowOwnerName || "", title: w.kCGWindowName || "", width: w.kCGWindowBounds.Width, height: w.kCGWindowBounds.Height })));
+}`;
+  const { stdout } = await run("/usr/bin/osascript", ["-l", "JavaScript", "-e", script, ...(x === undefined ? [] : [String(Math.round(x)), String(Math.round(y))])], { timeout: 6000 });
+  return JSON.parse(stdout);
 }
 
 /** Emoji can't be typed key by key on a Mac, so they go by way of the clipboard, which gets its text back after. */

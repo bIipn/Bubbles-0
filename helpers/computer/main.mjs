@@ -4,6 +4,7 @@
 import readline from "node:readline";
 import { startDesktop } from "./desktop.mjs";
 import { openIt } from "./open.mjs";
+import { OURS } from "./ours.mjs";
 import { toJpeg } from "./picture.mjs";
 
 // The desktop app runs this with a setting that programs opened from here mustn't get.
@@ -56,11 +57,6 @@ function readKeys(text) {
   return { held, key };
 }
 
-/**
- * This app's own window, in its own app or in a browser, known by the eyes in its title. An AI may not
- * click in it: it could say yes to itself. Where Windows can't write the eyes, they come through as question marks.
- */
-const OURS = /(👀|😉|\?\?) ?Bubbles/u;
 
 async function remember() {
   const w = await screen.active().catch(() => undefined);
