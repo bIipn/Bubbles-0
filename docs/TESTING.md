@@ -24,6 +24,17 @@ Open **Check-up** at the bottom of the sidebar, press **Copy the report**, and p
 
 If the app doesn't open at all, say which device, and what the screen showed.
 
+## With the keyboard
+
+On a computer, with the mouse left alone.
+
+- [ ] Load the page, then press Tab until "Skip to the message" shows. Enter goes to the message box.
+- [ ] Tab reaches the chats, the model names, the message box, and Send or Stop.
+- [ ] Open Memory. The keyboard is on Close. Escape closes it and puts the keyboard back on Memory.
+- [ ] On a narrow window, open Chats. The keyboard is in the list. Escape closes it.
+- [ ] Type `/`. The down arrow moves the highlight. Escape closes the list.
+- [ ] Press Computer. Escape closes the question and leaves Computer off.
+
 ## On every device
 
 - [ ] The install line finishes and the app opens.

@@ -120,6 +120,8 @@ In the last three, clicking a name turns that model on or off. Where the row has
 
 **When a plan runs out,** the chat says so and offers the question to the others.
 
+**With the keyboard.** Tab moves through the chat, and Shift with Tab goes back. At the top of the page, "Skip to the message" shows when the keyboard reaches it, and goes straight to the message box. Escape closes an open panel, the chats list on a phone, and the list of commands. Opening a panel puts the keyboard on Close, and closing it puts the keyboard back where it was. In a row where one choice is on, such as who answers, the arrow keys move the choice. A screen reader hears the chat's name as the page heading, and hears when something goes wrong.
+
 **Projects.** Each one has its own chats, files and memory. To work in a folder you already have, open Files and choose "Use another folder".
 
 ### Swarm, the super chat
@@ -306,6 +308,8 @@ Open **Check-up**, at the bottom of the sidebar. It looks this device over and s
 
 | What you see | What to do |
 | --- | --- |
+| "The app ran into a problem" | Try again, or open Check-up. The screen leaves out the inside reason on purpose |
+| "Lost touch with the app" | The app tries a look again by itself. If it stays, quit Bubbles and open it again, or start it again in Terminal |
 | "0.4.1 didn't work here" in the sidebar | The update was taken back and you're on the version before, with nothing lost. Check-up says why, and has "Try it again" |
 | An update "needs a fresh install" | The app around the screen changed too. Paste the install line from Check-up. Your chats and sign-ins stay |
 | After a fresh install, a model can't see or work your Mac's screen any more | macOS ties its permission to the app as it was installed. Open System Settings, Privacy & Security, and turn Bubbles on again under Screen & System Audio Recording and under Accessibility. Updates from inside the app don't do this |
@@ -368,7 +372,7 @@ install.ps1       the install line for Windows
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Runs it and reloads as you edit |
-| `npm test` | Checks the app's own rules, in a few seconds |
+| `npm test` | Checks the app's own rules, in a few seconds, including how a failed request is worded and tried again |
 | `npm run test:models` | Runs the built app with the real Claude Code, Codex, Grok Build and Copilot CLI you have installed, against stand-ins for the companies' servers, for Google and for Ollama. No accounts, no usage, nothing downloaded. `BUNDLE=1` tests the server the desktop app carries |
 | `npm run test:local` | Downloads a small real model through the app and has it answer. It needs Ollama and about 1 GB. GitHub runs it on a Mac, a Windows and a Linux machine |
 | `npm run test:copilot` | Finds GitHub's real Copilot CLI and runs it through the app against a stand-in for its model: answers, questions before a change, Read only, and every roundabout way to the app's keys. It needs Copilot CLI installed, and no account. GitHub runs it on a Mac, a Windows and a Linux machine |

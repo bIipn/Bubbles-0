@@ -244,6 +244,12 @@ install.ps1         the install line for Windows
 tests/              the app's rules, tested without any model
 ```
 
+## The screen, and what it says when something fails
+
+The page is in `src/components/`. The keyboard order, the names a screen reader hears, and the way a panel takes focus and gives it back are part of that screen. `src/components/a11y.ts` moves the arrow keys through a row of choices and keeps Tab inside an open panel.
+
+A request from the page goes through `src/components/client.ts`. A look that cannot reach the app is tried again. A change is sent once. The person sees a sentence. An error written for them, `PersonError`, is passed through. Anything else is logged with the request and answered with "The app ran into a problem", so a path or an inside message stays in the log.
+
 ## Rules that hold everywhere
 
 - Models run on the person's own subscriptions, through each company's own tool, or on the person's own computer. Nothing bills an API key unless the person pressed the button that says so.
