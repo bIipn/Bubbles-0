@@ -94,6 +94,7 @@ None of this could be tried from here: it needs a real tunnel, and the companies
 - [ ] **Gemini and Grok,** if you have them: the same. For Gemini, say whether "Custom apps" was there at all for your account.
 - [ ] **A no.** Add it to another app, and press "Don't allow". The page takes you back, and that app says it couldn't connect.
 - [ ] **Take off.** Under "Allowed to ask from the web", press "Take off" next to ChatGPT, and ask from ChatGPT again. It can't, and offers to connect again.
+- [ ] **Closing Bubbles closes the address.** With the address open, quit Bubbles. In Activity Monitor on a Mac, or Task Manager on Windows, the program that gave the address (tailscale, ngrok or cloudflared) is gone too, and the address no longer answers. Open Bubbles again: the door opens again by itself, with the same address for Tailscale and ngrok and a new one for Cloudflare.
 - [ ] **Shut.** Turn "Give the bridge a web address" off. Asking from ChatGPT fails. With Cloudflare the address is a new one when you turn it on again, so the app has to be given the new one. With Tailscale or ngrok it is the same one, and the apps you allowed carry on.
 - [ ] **Bubbles closed and opened.** With the door open, quit Bubbles and open it again. The door is open again by itself.
 
