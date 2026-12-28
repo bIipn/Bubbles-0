@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { spawn as crossSpawn } from "cross-spawn";
 import fs from "node:fs";
@@ -40,12 +41,34 @@ const BEHIND_SCRIPT: Record<Tool, string[]> = {
   copilot: ["x64", "arm64"].flatMap((cpu) => [`@github/copilot/node_modules/@github/copilot-win32-${cpu}/copilot.exe`, `@github/copilot-win32-${cpu}/copilot.exe`]),
 };
 
-export function findProgram(provider: Tool): string | undefined {
-  const custom = getSettings().tools?.[provider]?.path;
-  if (custom) return fs.existsSync(custom) ? custom : undefined;
+/**
+ * On Windows, the folders programs are looked for in as the system has them
+ * now. An installer adds its folder there, but a program that is already
+ * running, this app included, keeps the list it started with. So a tool
+ * installed a minute ago with the app's own Install button is found here.
+ */
+const addedSince = once("path-now", () => ({ at: 0, dirs: [] as string[] }));
+function pathNow(): string[] {
+  if (!WINDOWS) return [];
+  if (Date.now() - addedSince.at < 15_000) return addedSince.dirs;
+  const dirs: string[] = [];
+  for (const key of ["HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment", "HKCU\\Environment"]) {
+    try {
+      const said = execFileSync("reg", ["query", key, "/v", "Path"], { encoding: "utf8", windowsHide: true, timeout: 5000, stdio: ["ignore", "pipe", "ignore"] });
+      const list = said.match(/^\s*Path\s+REG_(?:EXPAND_)?SZ\s+(.*)$/im)?.[1] ?? "";
+      // %USERPROFILE% and the like stand for folders of this computer.
+      for (const dir of list.split(";")) if (dir.trim()) dirs.push(dir.trim().replace(/%([^%]+)%/g, (whole, name: string) => process.env[name] ?? process.env[name.toUpperCase()] ?? whole));
+    } catch {
+      // No such list, or the system wouldn't say. The usual places are still looked in.
+    }
+  }
+  Object.assign(addedSince, { at: Date.now(), dirs });
+  return dirs;
+}
+
+function lookIn(provider: Tool, dirs: string[]): string | undefined {
   const name = PROGRAM[provider];
   const names = WINDOWS ? [`${name}.exe`, `${name}.cmd`] : [name];
-  const dirs = [...(process.env.PATH ?? "").split(path.delimiter), ...LOOK_IN].filter(Boolean);
   for (const n of names) {
     for (const dir of dirs) {
       const full = path.join(/*turbopackIgnore: true*/ dir, n);
@@ -56,6 +79,14 @@ export function findProgram(provider: Tool): string | undefined {
     }
   }
   return undefined;
+}
+
+export function findProgram(provider: Tool): string | undefined {
+  const custom = getSettings().tools?.[provider]?.path;
+  if (custom) return fs.existsSync(custom) ? custom : undefined;
+  const dirs = [...(process.env.PATH ?? "").split(path.delimiter), ...LOOK_IN].filter(Boolean);
+  // Only when it isn't in any of the usual places is the system asked, which takes a moment.
+  return lookIn(provider, dirs) ?? lookIn(provider, pathNow());
 }
 
 /** Starts a tool. On Windows this also copes with the ones that are scripts. */

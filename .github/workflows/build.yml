@@ -147,10 +147,18 @@ jobs:
           cache: npm
       - run: node scripts/ci.mjs "Install" npm ci
       - run: node scripts/ci.mjs "Build" npm run bundle
+      # GitHub's servers sometimes answer "try later", and then the line installs nothing and still ends well. So it
+      # gets three goes, half a minute apart. If none works, GitHub's npm package is installed instead, and the run says so.
       - name: Install Copilot CLI with its own install line (Mac, Linux)
         if: runner.os != 'Windows'
         shell: bash
-        run: node scripts/ci.mjs "Installing Copilot CLI" bash -c "curl -fsSL https://gh.io/copilot-install | bash"
+        run: |
+          for go in 1 2 3; do
+            if bash -c "set -o pipefail; curl -fsSL https://gh.io/copilot-install | bash"; then exit 0; fi
+            sleep 30
+          done
+          node scripts/note.mjs warning "Copilot CLI was installed with npm here, not with GitHub's install line" "The install line failed three times on this machine, so this run didn't try what that line leaves behind. The app's Install button runs it."
+          npm install -g @github/copilot
       # The app's Install button runs the winget line. Where a machine has no winget, or winget can't finish without
       # someone at the keyboard, GitHub's npm package is installed instead, and the run says so.
       - name: Install Copilot CLI with its own install line (Windows)
@@ -167,6 +175,10 @@ jobs:
             npm install -g @github/copilot
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
+          # Where it ended up, for the note: an installer adds its folder to the list programs are looked for in,
+          # and this job, like an app that was already open, still has the list from before.
+          $now = ([Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')).Split(';') | Where-Object { $_ -and (Test-Path (Join-Path $_ 'copilot.exe')) }
+          if ($now) { node scripts/note.mjs notice "Where Copilot CLI was installed on Windows" ($now -join ', ') } else { node scripts/note.mjs warning "Copilot CLI isn't in any folder the system lists" "After the install, no folder on the system's list of places for programs has a copilot.exe." }
       # A download from someone else's servers can hiccup, so one failed go gets a second. Two in a row is a real fault.
       - name: Find it, and have it answer through the app
         shell: bash

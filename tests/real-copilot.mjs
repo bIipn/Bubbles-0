@@ -11,7 +11,7 @@
 // This one finds out whether the real one still speaks the way this app expects,
 // on each system.
 import assert from "node:assert/strict";
-import { execFile, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -231,7 +231,16 @@ try {
   const program = (await call("GET", "/api/checkup").catch(() => ({ lines: [] }))).lines.find((l) => l.name === "Copilot")?.says ?? "";
   // Where its installer put it, for the note: on the PATH, or in one of the places the app also looks.
   const names = process.platform === "win32" ? ["copilot.exe", "copilot.cmd"] : ["copilot"];
-  const places = [...(process.env.PATH ?? "").split(path.delimiter), path.join(os.homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Microsoft", "WinGet", "Links"), process.env.APPDATA && path.join(process.env.APPDATA, "npm")].filter(Boolean);
+  // On Windows an installer adds its folder to the system's list, which this run still has from before the install.
+  const sinceInstall = (key) => {
+    try {
+      return (execFileSync("reg", ["query", key, "/v", "Path"], { encoding: "utf8", windowsHide: true }).match(/^\s*Path\s+REG_(?:EXPAND_)?SZ\s+(.*)$/im)?.[1] ?? "").split(";");
+    } catch {
+      return [];
+    }
+  };
+  const added = process.platform === "win32" ? ["HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment", "HKCU\\Environment"].flatMap(sinceInstall) : [];
+  const places = [...(process.env.PATH ?? "").split(path.delimiter), path.join(os.homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Microsoft", "WinGet", "Links"), process.env.APPDATA && path.join(process.env.APPDATA, "npm"), ...added].filter(Boolean);
   const onDisk = places.flatMap((d) => names.map((n) => path.join(d, n))).find((f) => fs.existsSync(f));
   await note("notice", `The real Copilot CLI on ${where}`, `${onDisk ? `${await version(onDisk)}, in ${path.dirname(onDisk)}` : "Copilot CLI"}. Through the app, with a stand-in for the model: it answered in ${hello.ms} ms, saved to memory, asked before writing, ran "ls" ${unasked ? "without asking, as a command that only looks" : "after asking, because Copilot doesn't take it for a command that only looks here"}, wrote nothing in Read only, moved one chat between its two copies, couldn't get to the app's keys in any mode, by a pattern, from another folder${linked ? " or through a link" : " (links can't be made on this machine, so that way wasn't tried)"}, couldn't pass a command off as one of the app's tools, and stopped when told to. ${program}`);
 } catch (e) {
