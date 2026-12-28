@@ -19,6 +19,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import packs from "../desktop/pack.cjs";
+import updates from "../desktop/updater.cjs";
 import { about, writeFeed } from "./feed.mjs";
 import { here, note } from "./notes.mjs";
 
@@ -130,12 +131,20 @@ console.log(first.checkup);
 expect(/👀 Bubbles/u.test(first.title ?? ""), `its window came up: "${first.title}"`);
 expect(typeof first.checkup === "string" && first.checkup.startsWith("Bubbles check-up"), "the check-up ran inside it");
 
+let fromGitHub = "";
 if (has("--from-github")) {
   const want = value("--expect");
-  expect(first.steps?.join() === "available,ready", `it found the release on GitHub and fetched it (${first.steps?.join(", ") || "nothing"}${first.problem ? `: ${first.problem}` : ""})`);
-  if (want) expect(first.server === want && first.source === "update", `it switched from ${first.before} to ${want} (it's on ${first.server})`);
-  const again = await open({ BUBBLES_FEED: "http://127.0.0.1:9/latest.json" });
-  expect(again.ok && again.server === first.server && again.source === "update", `opened again, it's still on ${first.server}`);
+  // A release can say that older apps need a fresh install to get it. Then that is what has to happen here.
+  if (updates.newer(about(root).shell, first.app)) {
+    expect(first.steps?.[0] === "reinstall" && first.server === first.before, `the app ${first.app} is too old for this release, and said it needs a fresh install (${first.steps?.join(", ") || "nothing"})`);
+    fromGitHub = `Asked for a fresh install, as the release says older apps must: it needs the app ${about(root).shell}, and this was ${first.app}.`;
+  } else {
+    expect(first.steps?.join() === "available,ready", `it found the release on GitHub and fetched it (${first.steps?.join(", ") || "nothing"}${first.problem ? `: ${first.problem}` : ""})`);
+    if (want) expect(first.server === want && first.source === "update", `it switched from ${first.before} to ${want} (it's on ${first.server})`);
+    const again = await open({ BUBBLES_FEED: "http://127.0.0.1:9/latest.json" });
+    expect(again.ok && again.server === first.server && again.source === "update", `opened again, it's still on ${first.server}`);
+    fromGitHub = `Updated itself from GitHub: ${first.before} to ${first.server}.`;
+  }
 }
 
 // ── 2. It updates itself ────────────────────────────────────────────────────
@@ -184,5 +193,5 @@ if (failures.length) {
   note("error", `Bubbles opens on ${here}, but not all of it works`, failures.join("\n"));
   process.exit(1);
 }
-note("notice", `Bubbles opens on ${here}`, `${summary(first)}${has("--update") ? "\nFound an update, fetched it, switched to it, and stayed on it." : ""}${has("--bad") ? "\nTook back an update that didn't start, and one that showed nothing." : ""}${has("--from-github") ? `\nUpdated itself from GitHub: ${first.before} to ${first.server}.` : ""}\n\n${first.checkup}`);
+note("notice", `Bubbles opens on ${here}`, `${summary(first)}${has("--update") ? "\nFound an update, fetched it, switched to it, and stayed on it." : ""}${has("--bad") ? "\nTook back an update that didn't start, and one that showed nothing." : ""}${fromGitHub ? `\n${fromGitHub}` : ""}\n\n${first.checkup}`);
 console.log("\nAll good.\n");

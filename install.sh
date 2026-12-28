@@ -107,11 +107,11 @@ install_linux() {
   pkill -TERM -x bubbles 2>/dev/null && { say "Bubbles is open, so it's closed first."; sleep 2; } || true
   case "$file" in
     *.deb)
-      say "Installing the package. Linux asks for your password for that."
+      say "Installing the package.${as_root:+ Linux asks for your password for that.}"
       $as_root apt-get install -y "$file"
       ;;
     *.rpm)
-      say "Installing the package. Linux asks for your password for that."
+      say "Installing the package.${as_root:+ Linux asks for your password for that.}"
       if command -v dnf >/dev/null; then $as_root dnf install -y "$file"
       elif command -v zypper >/dev/null; then $as_root zypper --non-interactive install --allow-unsigned-rpm "$file"
       else $as_root yum install -y "$file"; fi
