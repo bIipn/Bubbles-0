@@ -1,0 +1,330 @@
+// npm run test:keyboard: the screen, worked with the keyboard alone, in a real browser.
+// Stand-ins answer for the models, so it needs no accounts and uses nothing.
+// Needs "npm run build" first, and Chrome.
+//
+// It is here because a change to the screen can look right and still leave the
+// keyboard where it shouldn't be: on the button that deletes, behind a panel, or
+// walking a list in another order than the one on screen. It also runs an
+// automatic accessibility checker (axe) over the main screens.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { setUp } from "./setup.mjs";
+import { start } from "./stand-ins.mjs";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright-core");
+const axe = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+
+const PORT = 4197;
+const APP = `http://127.0.0.1:${PORT}`;
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// Chrome's own sandbox can't start for the root user, nor on GitHub's Linux machines. The only page it opens here is this app's.
+const noSandbox = process.getuid?.() === 0 || (process.platform === "linux" && Boolean(process.env.GITHUB_ACTIONS));
+
+// ── The app, in a folder of its own, with a stand-in for Gemini to answer ────
+const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "bubbles-keyboard-")));
+const standins = await start();
+const clis = path.join(home, "clis");
+fs.mkdirSync(clis);
+const root = setUp({ home, clis, standins: standins.port, browserArgs: ["--headless", ...(noSandbox ? ["--no-sandbox"] : [])] });
+const bundle = path.resolve(".next/standalone/server.js");
+const how = fs.existsSync(bundle) ? [bundle] : ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(PORT)];
+const app = spawn(process.execPath, how, { env: { ...process.env, BUBBLES_HOME: root, PORT: String(PORT), HOSTNAME: "127.0.0.1" }, stdio: ["ignore", "ignore", "inherit"] });
+
+const call = async (method, url, body) => {
+  const res = await fetch(APP + url, { method, headers: { "x-bubbles": "1", "content-type": "application/json" }, body: body && JSON.stringify(body) });
+  const json = await res.json();
+  if (!res.ok) throw new Error(`${url}: ${json.error}`);
+  return json;
+};
+const until = async (fn, what, ms = 60_000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(100)) {
+    const value = await fn();
+    if (value) return value;
+  }
+  throw new Error(`Waited too long for ${what}`);
+};
+const one = [{ provider: "gemini", model: "" }];
+/** Sends a message and waits for the answer. Without a chat, it starts one. */
+const say = async (text, thread) => {
+  thread ??= (await call("POST", "/api/threads", { projectId: "general", how: "one", choices: one, mode: "ask" })).id;
+  await call("POST", `/api/threads/${thread}/send`, { text, how: "one", choices: one, mode: "ask" });
+  await until(async () => !(await call("GET", "/api/state")).running.includes(thread), "the stand-in to answer");
+  return thread;
+};
+
+let failures = 0;
+const only = process.env.ONLY && new RegExp(process.env.ONLY, "i");
+const report = async (name, fn) => {
+  if (only && !only.test(name)) return;
+  try {
+    await fn();
+    console.log(`  ok    ${name}`);
+  } catch (e) {
+    failures++;
+    console.log(`  FAIL  ${name}\n        ${e.message.split("\n").slice(0, process.env.MORE ? 40 : 6).join("\n        ")}`);
+  }
+};
+
+let browser;
+try {
+  await until(() => fetch(`${APP}/api/state`).then((r) => r.ok, () => false), "the app to start");
+  await call("GET", "/api/accounts");
+  // A chat with links in it, one with a long name, and enough others that the list has to scroll.
+  const chat = await say("Here are the links: [the docs](https://example.com/docs), [a script](javascript:alert(1)) and [mail us](mailto:hi@example.com).");
+  const long = await say("Plan the whole family trip to the coast in July with all the stops along the way and where everyone sleeps");
+  for (let i = 1; i <= 40; i++) await say(`Chat number ${i} about the garden`);
+
+  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome", args: noSandbox ? ["--no-sandbox"] : [] });
+  const WIDE = { width: 1440, height: 950 };
+  const PHONE = { width: 390, height: 844 };
+  const open = async (viewport, where = `/#${chat}`, look = "light") => {
+    const page = await browser.newPage({ viewport, colorScheme: look });
+    await page.goto(APP + where);
+    await page.waitForSelector(".box textarea");
+    // Until every model has been looked at, a line still says so, and the screen is still settling.
+    await page.waitForFunction(() => ![...document.querySelectorAll(".line-link, .jacks button")].some((el) => /Checking/.test(el.textContent ?? "")), null, { timeout: 30_000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    return page;
+  };
+  /** Opens a page, runs the check on it, and closes it whatever happened. */
+  const on = async (viewport, where, fn) => {
+    const page = await open(viewport, where);
+    try {
+      await fn(page);
+    } finally {
+      await page.close();
+    }
+  };
+  /** What has the keyboard: its label or words, and which part of the screen it is in. */
+  const keyboardIsOn = (page) =>
+    page.evaluate(() => {
+      const a = document.activeElement;
+      if (!a || a === document.body) return "nothing";
+      const part = a.closest(".drawer") ? "panel" : a.closest(".side") ? "chats list" : a.closest('[role="alertdialog"]') ? "question" : a.closest(".box") ? "message box" : "page";
+      return `${a.getAttribute("aria-label") ?? (a.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)} (${part})`;
+    });
+  const press = async (page, key, pause = 300) => {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(pause);
+  };
+
+  console.log("\nthe keyboard");
+  await report("the command list is on screen in the order the arrow keys walk it", () =>
+    on(WIDE, undefined, async (page) => {
+      for (const typed of ["/", "/s", "/a", "/m"]) {
+        await page.locator(".box textarea").fill(typed);
+        await page.waitForTimeout(200);
+        const rows = () => page.evaluate(() => [...document.querySelectorAll('#commands [role="option"]')].map((el) => ({ n: Number(el.id.replace("command-", "")), picked: el.getAttribute("aria-selected") === "true" })));
+        const before = await rows();
+        assert.ok(before.length > 3, `"${typed}" brings up a list`);
+        assert.deepEqual(before.map((r) => r.n), before.map((_, i) => i), `after "${typed}", the rows are numbered straight down the screen`);
+        assert.equal(before.findIndex((r) => r.picked), 0, `after "${typed}", the first row is the one Enter would take`);
+        await press(page, "ArrowDown", 100);
+        await press(page, "ArrowDown", 100);
+        assert.equal((await rows()).findIndex((r) => r.picked), 2, `after "${typed}", two presses of the down arrow are on the third row`);
+      }
+    }),
+  );
+
+  await report("the question before a model gets the computer starts on the answer that changes nothing", () =>
+    on(WIDE, undefined, async (page) => {
+      await page.locator('button.hand[aria-label="Computer"]').focus();
+      await press(page, "Enter");
+      assert.equal(await keyboardIsOn(page), "Not now (question)");
+      // The Enter that opened the question, pressed once more, must not be what hands the computer over.
+      await press(page, "Enter");
+      assert.equal(await page.locator('[role="alertdialog"]').count(), 0, "the question is gone");
+      assert.equal(await page.locator('button.hand[aria-label="Computer"]').getAttribute("aria-pressed"), "false", "and the computer wasn't handed over");
+      assert.equal(await keyboardIsOn(page), "Computer (message box)", "the keyboard is back on the switch");
+      await press(page, "Enter");
+      await press(page, "Escape");
+      assert.equal(await page.locator('[role="alertdialog"]').count(), 0, "Escape closes the question too");
+    }),
+  );
+
+  await report("deleting a chat asks first, and starts on the answer that keeps it", () =>
+    on(WIDE, `/#${long}`, async (page) => {
+      await page.locator('button[aria-label="Delete this chat"]').focus();
+      await press(page, "Enter");
+      assert.equal(await keyboardIsOn(page), "Keep it (page)");
+      await press(page, "Enter", 500);
+      assert.ok(JSON.stringify(await call("GET", "/api/state")).includes(long), "pressing Enter twice deleted nothing");
+      assert.equal(await keyboardIsOn(page), "Delete this chat (page)", "and the keyboard is back where it was");
+      await press(page, "Enter");
+      await press(page, "Escape");
+      assert.equal(await page.locator('[aria-label="Delete this chat?"]').count(), 0, "Escape is a no as well");
+      assert.equal(await keyboardIsOn(page), "Delete this chat (page)");
+      assert.ok(JSON.stringify(await call("GET", "/api/state")).includes(long));
+    }),
+  );
+
+  await report("the skip link moves the keyboard and leaves the address alone", () =>
+    on(WIDE, undefined, async (page) => {
+      await page.locator("a.skip").focus();
+      await press(page, "Enter");
+      assert.equal(await page.evaluate(() => location.hash), `#${chat}`, "the address still says which chat is open");
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "message");
+      await page.reload();
+      await page.waitForSelector(".turn");
+    }),
+  );
+
+  await report("a panel takes the keyboard, Escape closes it, and the keyboard goes back", () =>
+    on(WIDE, undefined, async (page) => {
+      await page.locator('button.tab:has-text("Usage")').focus();
+      await press(page, "Enter", 500);
+      assert.equal(await keyboardIsOn(page), "Close (panel)");
+      await press(page, "Escape");
+      assert.equal(await page.locator(".drawer").count(), 0, "Escape closed it");
+      assert.equal(await keyboardIsOn(page), "Usage (page)");
+    }),
+  );
+
+  await report("Escape while typing doesn't throw away what was typed", () =>
+    on(WIDE, undefined, async (page) => {
+      // In the message box, with a panel open beside it.
+      await page.locator('button.tab:has-text("Screen")').click();
+      await page.waitForTimeout(600);
+      await page.locator(".box textarea").click();
+      await page.keyboard.type("half a message");
+      await press(page, "Escape");
+      assert.equal(await page.locator(".drawer").count(), 1, "the panel beside the message is left alone");
+      assert.equal(await page.locator(".box textarea").inputValue(), "half a message");
+      // In a box of the panel itself.
+      const address = page.locator('.drawer input[placeholder="Address or search"]');
+      await address.click();
+      await page.keyboard.type("example.com/half");
+      await press(page, "Escape");
+      assert.equal(await page.locator(".drawer").count(), 1, "the first Escape only leaves the box");
+      assert.equal(await address.inputValue(), "example.com/half");
+      assert.equal(await keyboardIsOn(page), "Close (panel)");
+      await press(page, "Escape");
+      assert.equal(await page.locator(".drawer").count(), 0, "the second one closes the panel");
+    }),
+  );
+
+  await report("on a phone, a panel opened from the chats list gets the keyboard, and gives it back", () =>
+    on(PHONE, undefined, async (page) => {
+      await page.locator('button[aria-label="Chats"]').click();
+      await page.waitForTimeout(400);
+      assert.equal(await keyboardIsOn(page), "Close chats (chats list)");
+      await page.locator(".side .version").click();
+      await page.waitForTimeout(600);
+      assert.equal(await keyboardIsOn(page), "Close (panel)");
+      for (let i = 0; i < 12; i++) {
+        await press(page, "Tab", 30);
+        assert.match(await keyboardIsOn(page), /\(panel\)$/, "Tab stays inside the panel while it covers the page");
+      }
+      await press(page, "Escape");
+      assert.equal(await keyboardIsOn(page), "Chats (page)", "the list is tucked away again, so its button is the nearest thing");
+    }),
+  );
+
+  console.log("\nthe screen");
+  await report("a long list of chats doesn't make the page taller than the window", () =>
+    on(WIDE, undefined, async (page) => {
+      const found = await page.evaluate(() => {
+        const list = document.querySelector(".chats");
+        window.scrollTo(0, 1e6);
+        const moved = window.scrollY;
+        window.scrollTo(0, 0);
+        return { listScrolls: list.scrollHeight > list.clientHeight, taller: document.scrollingElement.scrollHeight - innerHeight, moved };
+      });
+      assert.ok(found.listScrolls, "there are enough chats here for the list to scroll");
+      assert.deepEqual({ taller: found.taller, moved: found.moved }, { taller: 0, moved: 0 });
+    }),
+  );
+
+  await report("on a phone, a long chat name ends in three dots, inside the screen", () =>
+    on(PHONE, `/#${long}`, async (page) => {
+      const name = await page.evaluate(() => {
+        const b = document.querySelector(".title-button");
+        return { right: Math.round(b.getBoundingClientRect().right), screen: innerWidth, cut: b.scrollWidth > b.clientWidth };
+      });
+      assert.ok(name.right <= name.screen, `it ends at ${name.right} on a screen ${name.screen} wide`);
+      assert.ok(name.cut, "and it is cut short");
+    }),
+  );
+
+  await report("a link a model wrote opens only when it is a web or mail address", () =>
+    on(WIDE, undefined, async (page) => {
+      const links = await page.evaluate(() => [...document.querySelectorAll(".prose a")].map((a) => a.getAttribute("href")));
+      assert.deepEqual(links, ["https://example.com/docs", "mailto:hi@example.com"]);
+      assert.match(await page.locator(".prose").last().innerText(), /a script/, "the words of the other one are still there, as plain words");
+      // A screen reader is told where a link opens, without those words being part of the answer.
+      assert.equal(await page.evaluate(() => document.getElementById(document.querySelector(".prose a").getAttribute("aria-describedby"))?.textContent?.trim()), "Opens in a new tab");
+      const selected = await page.evaluate(() => {
+        const range = document.createRange();
+        range.selectNodeContents([...document.querySelectorAll(".prose")].at(-1));
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        return getSelection().toString();
+      });
+      assert.doesNotMatch(selected, /new tab/, "selecting an answer and copying it gives the answer, and nothing else");
+      assert.match(selected, /the docs, a script and mail us\./);
+    }),
+  );
+
+  console.log("\nthe accessibility checker");
+  const checked = async (page, name) => {
+    await page.evaluate(axe);
+    const found = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map((v) => `${v.id} (${v.impact}): ${v.help}\n          ${v.nodes[0].html.slice(0, 140)}`));
+    assert.deepEqual(found, [], name);
+  };
+  await report("finds nothing on a chat, the command list, a panel and the computer question", () =>
+    on(WIDE, undefined, async (page) => {
+      await checked(page, "a chat");
+      await page.locator(".box textarea").fill("/s");
+      await page.waitForTimeout(200);
+      await checked(page, "the command list");
+      await page.locator(".box textarea").fill("");
+      for (const panel of ["Memory", "Screen", "Connections", "Files", "Activity", "Usage"]) {
+        await page.locator(`button.tab:has-text("${panel}")`).click();
+        await page.waitForTimeout(900);
+        await checked(page, `the ${panel} panel`);
+      }
+      await press(page, "Escape");
+      await page.locator('button.hand[aria-label="Computer"]').click();
+      await page.waitForTimeout(300);
+      await checked(page, "the computer question");
+    }),
+  );
+  await report("finds nothing in the dark look, or before any chat", async () => {
+    for (const [where, look, name] of [[`/#${chat}`, "dark", "a chat in the dark look"], ["/", "light", "the start"], ["/", "dark", "the start in the dark look"]]) {
+      const page = await open(WIDE, where, look);
+      try {
+        await checked(page, name);
+      } finally {
+        await page.close();
+      }
+    }
+  });
+  await report("finds nothing on a phone, with the chats list closed and open", () =>
+    on(PHONE, undefined, async (page) => {
+      await checked(page, "a chat on a phone");
+      await page.locator('button[aria-label="Chats"]').click();
+      await page.waitForTimeout(500);
+      await checked(page, "the chats list on a phone");
+      await page.locator(".side .version").click();
+      await page.waitForTimeout(1500);
+      await checked(page, "the Check-up panel on a phone");
+    }),
+  );
+} catch (e) {
+  failures++;
+  console.error(e);
+}
+
+await browser?.close();
+app.kill("SIGINT");
+await new Promise((r) => (app.exitCode === null ? app.once("exit", r) : r()));
+standins.server.closeAllConnections();
+standins.server.close();
+if (!failures) fs.rmSync(home, { recursive: true, force: true });
+console.log(failures ? `\n${failures} failed. What it left behind is in ${home}\n` : "\nAll good.\n");
+process.exit(failures ? 1 : 0);

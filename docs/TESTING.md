@@ -22,6 +22,8 @@ After that, a device updates itself. When a fix is pushed and released, the side
 
 Open **Check-up** at the bottom of the sidebar, press **Copy the report**, and paste it into the chat with what you did and what you saw. The report names no person, no computer and no address. "Write up a problem" puts the same report in a new issue on GitHub, where anyone can read it.
 
+If the screen said "The app ran into a problem", the end of that report lists what it was, where and when. It is kept until the app is closed, so copy the report before you quit.
+
 If the app doesn't open at all, say which device, and what the screen showed.
 
 ## On every device
@@ -35,6 +37,18 @@ If the app doesn't open at all, say which device, and what the screen showed.
 - [ ] Open Screen, Browser, and ask a model to open a page. The page shows in the panel.
 - [ ] Close the app and open it again. The chat is still there.
 - [ ] After the next release: the sidebar offers it, Switch works, the chat is still there.
+
+## With the keyboard alone, and with a screen reader
+
+`npm run test:keyboard` checks where the keyboard goes in a real Chrome, and runs an automatic checker over the screens. What nobody has done yet is listen to it. Two minutes with the mouse put aside:
+
+- [ ] Press Tab through the page. You can always see where the keyboard is, and it never gets stuck.
+- [ ] Tab to Usage and press Enter. The keyboard is on the panel's Close. Escape closes it, and the keyboard is back on Usage.
+- [ ] Type `/s` in the message box and press the down arrow a few times. The marked row goes straight down the list, one row at a time.
+- [ ] Tab to the trash can beside a chat's name and press Enter twice. The chat is still there: the second Enter landed on "Keep it".
+- [ ] Tab to Computer under the message box and press Enter twice. The computer was not handed over: the second Enter landed on "Not now".
+- [ ] On a phone, or in a narrow window: open the chats list, then Check-up at its bottom. The panel is in front, and what you do next happens in it.
+- [ ] With a screen reader, if you have one to hand (VoiceOver on a Mac is Command and F5): say what it calls the message box, whether it reads the commands as you arrow through them, and whether "Gemini is answering" is said when an answer starts.
 
 ## Who is at work, and what was used
 

@@ -10,6 +10,8 @@ import { checkScreen } from "./computer.ts";
 import { whichBrowser } from "./connections.ts";
 import { APP, ROOT, ensureDir } from "./files.ts";
 import { phoneStatus } from "./phone.ts";
+import { recentProblems } from "./problems.ts";
+import type { Problem } from "./problems.ts";
 import { allStatuses } from "./status.ts";
 import { LINUX, MAC, SYSTEM, WINDOWS } from "./system.ts";
 
@@ -145,11 +147,19 @@ function devicesLine(): CheckLine {
 
 const MARK: Record<CheckLine["state"], string> = { good: "ok ", fix: "FIX", off: "-  " };
 
-/** The lines as text, for a report. `more` are lines only the window knows, such as updates. */
+/**
+ * The lines as text, for a report. `more` are lines only the window knows, such as updates.
+ * What went wrong lately is not in here: the window adds it last, after its own lines (wrongPart in shared/install.ts).
+ */
 export function reportOf(c: Pick<Checkup, "at" | "about" | "lines">, more: CheckLine[] = []): string {
   const day = new Date(c.at).toISOString().slice(0, 10);
   const lines = [...c.lines, ...more].flatMap((l) => [`${MARK[l.state]} ${l.name}: ${l.says}`, ...(l.fix && l.state === "fix" ? [`    ${l.fix}`] : [])]);
   return scrub([`Bubbles check-up, ${day}`, ...c.about, "", ...lines].join("\n"));
+}
+
+/** What went wrong since the app started, one line each, the newest first. The same scrubbing as the rest of the report. */
+export function problemLines(list: Problem[] = recentProblems()): string[] {
+  return list.map((p) => scrub(`${p.at.slice(0, 16).replace("T", " ")}  ${p.where}: ${p.says}${p.times > 1 ? ` (${p.times} times)` : ""}`)).reverse();
 }
 
 export async function checkup(): Promise<Checkup> {
@@ -158,7 +168,7 @@ export async function checkup(): Promise<Checkup> {
   const runsOn = process.versions.electron ? `Electron ${process.versions.electron} (Node ${process.versions.node})` : `Node ${process.versions.node}`;
   const about = [`Bubbles ${VERSION}, ${shell ? `in the desktop app ${shell}` : "started from Terminal, in a browser"}`, system, `Runs on ${runsOn}`];
   const lines = [folderLine(), ...models, browserLine(), screen, devicesLine()].map((l) => ({ ...l, says: scrub(l.says), fix: l.fix && scrub(l.fix) }));
-  const c = { at: new Date().toISOString(), version: VERSION, shell, system: SYSTEM, about, lines };
+  const c = { at: new Date().toISOString(), version: VERSION, shell, system: SYSTEM, about, lines, problems: problemLines() };
   return { ...c, report: reportOf(c) };
 }
 

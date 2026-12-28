@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { REPO, commandLine, installLine, installPlace, reportPage } from "@/shared/install";
+import { REPO, commandLine, installLine, installPlace, reportPage, wrongPart } from "@/shared/install";
 import type { CheckLine, Checkup as Report, UpdateState } from "@/shared/types";
 import { call, copyText, desktop, messageOf, pageSoon } from "./client";
 
@@ -34,7 +34,8 @@ function Line({ text, place }: { text: string; place: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="codeblock">
-      <header>
+      {/* A row above the code, not the top of a page. */}
+      <header role="none">
         Paste into {place}
         <button
           className="plain push"
@@ -46,7 +47,8 @@ function Line({ text, place }: { text: string; place: string }) {
           {copied ? "Copied" : "Copy"}
         </button>
       </header>
-      <pre>{text}</pre>
+      {/* On a phone the line is longer than its box. A box that scrolls has to be reachable with the keyboard, or its end can't be read without a mouse. */}
+      <pre tabIndex={0}>{text}</pre>
     </div>
   );
 }
@@ -191,9 +193,12 @@ export function Checkup({ update, version, system, onDevice, onUpdate }: Props) 
   }, []);
   useEffect(() => void look(), [look]);
 
-  // The app's own line about updates goes in the report too. Only the window knows it.
-  const text = report ? `${report.report}${update && !update.off ? `\n${update.wentBack ? "FIX" : "ok "} Updates: ${update.wentBack ? `${update.wentBack.version} was taken back (${update.wentBack.why})` : updateWords(update)}` : ""}` : "";
+  // The app's own line about updates goes in the report too. Only the window knows it. What went wrong lately comes last.
+  const text = report
+    ? `${report.report}${update && !update.off ? `\n${update.wentBack ? "FIX" : "ok "} Updates: ${update.wentBack ? `${update.wentBack.version} was taken back (${update.wentBack.why})` : updateWords(update)}` : ""}${wrongPart(report.problems ?? [])}`
+    : "";
   const toFix = report?.lines.filter((l) => l.state === "fix").length ?? 0;
+  const wrong = report?.problems?.length ?? 0;
 
   return (
     <>
@@ -217,6 +222,12 @@ export function Checkup({ update, version, system, onDevice, onUpdate }: Props) 
             <p className="quiet">
               {report.about.slice(1).join(". ")}. {toFix ? `${toFix} ${toFix === 1 ? "thing needs" : "things need"} a look.` : "Nothing needs fixing."}
             </p>
+            {/* This is where "The app ran into a problem" sends people, so it says what the problem was. */}
+            {wrong > 0 && (
+              <p className="quiet">
+                Something went wrong since Bubbles started{wrong > 1 ? ", more than once" : ""}. What it was is at the end of the report below.
+              </p>
+            )}
             <div className="items">
               {report.lines.map((l) => (
                 <section key={l.name} className="item check" data-state={l.state}>
@@ -240,7 +251,9 @@ export function Checkup({ update, version, system, onDevice, onUpdate }: Props) 
             This report says what the check found. It names no person, no computer and no address, so it&apos;s safe to pass on. Problems are written up on GitHub, where anyone can read them.
           </p>
           <div className="codeblock">
-            <pre className="report">{text}</pre>
+            <pre className="report" tabIndex={0}>
+              {text}
+            </pre>
           </div>
           <div className="row wrap">
             <button

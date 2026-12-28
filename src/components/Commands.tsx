@@ -6,6 +6,7 @@ import { COMMANDS, runsFor } from "@/shared/commands";
 import type { ProviderId } from "@/shared/types";
 import { BY_HAND, PROVIDER_NAME } from "@/shared/types";
 import { nameList } from "@/shared/words";
+import { runsOf } from "./a11y";
 
 export interface Entry {
   name: string;
@@ -32,11 +33,14 @@ export function CommandMenu({ list, at, onAt, onPick }: { list: Entry[]; at: num
   }, [at]);
   return (
     <div className="menu" ref={box} role="listbox" id="commands" aria-label="Commands">
-      {[...new Set(list.map((e) => e.group))].map((group) => (
-        <div key={group} role="group" aria-label={group}>
-          <h4>{group}</h4>
-          {list.map((e, i) =>
-            e.group !== group ? null : (
+      {/* The rows are on screen in the order the arrow keys walk them, best match first. So a heading can come up twice. */}
+      {runsOf(list, (e) => e.group).map((run) => (
+        <div key={run.from} role="group" aria-label={run.heading}>
+          {/* The group already carries its name. A list may only hold rows, so the heading is for the eye. */}
+          <h4 aria-hidden="true">{run.heading}</h4>
+          {run.items.map((e, k) => {
+            const i = run.from + k;
+            return (
               <button
                 key={e.name}
                 type="button"
@@ -53,8 +57,8 @@ export function CommandMenu({ list, at, onAt, onPick }: { list: Entry[]; at: num
                 <span>{e.about}</span>
                 {e.says && <em>&ldquo;{e.says[0]}&rdquo;</em>}
               </button>
-            ),
-          )}
+            );
+          })}
         </div>
       ))}
     </div>

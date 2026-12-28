@@ -16,7 +16,8 @@ function CodeBlock({ language, text }: { language: string; text: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="codeblock">
-      <header>
+      {/* A row above the code, not the top of a page. */}
+      <header role="none">
         <span>{language}</span>
         <button
           className="plain push"
@@ -46,10 +47,11 @@ const COMPONENTS: Components = {
   a: ({ href, children }) => {
     const safe = safeHref(typeof href === "string" ? href : undefined);
     if (!safe) return <span>{children}</span>;
+    // A screen reader is told that it opens in a new tab by words that are on the page once (in App.tsx).
+    // Words put inside every link would be copied along with an answer: "the docs (opens in a new tab)".
     return (
-      <a href={safe} target="_blank" rel="noopener noreferrer">
+      <a href={safe} target="_blank" rel="noopener noreferrer" aria-describedby="opens-in-new-tab">
         {children}
-        <span className="hidden-label"> (opens in a new tab)</span>
       </a>
     );
   },

@@ -55,7 +55,14 @@ export function Bar() {
       </button>
       <div className="bar-words" role="status">
         <b>{asks ? `${name} wants to` : view?.held ? "You have it" : name ? `${name} is using ${machine}` : "Done"}</b>
-        <span>{asks ? mine.title : view?.held ? `${name} waits until you hand it back.` : last?.type === "tool" ? last.title : by ? "Having a look around." : "From another computer of yours."}</span>
+        {/* What went wrong takes the place of the second line. The bar is a small window: one more thing in the row squeezed its words into each other. */}
+        {problem ? (
+          <span className="problem" role="alert">
+            {problem}
+          </span>
+        ) : (
+          <span>{asks ? mine.title : view?.held ? `${name} waits until you hand it back.` : last?.type === "tool" ? last.title : by ? "Having a look around." : "From another computer of yours."}</span>
+        )}
       </div>
       {asks ? (
         <>
@@ -82,11 +89,6 @@ export function Bar() {
             Hand back
           </button>
         )
-      )}
-      {problem && (
-        <span className="problem" role="alert">
-          {problem}
-        </span>
       )}
       <button
         className="button small"

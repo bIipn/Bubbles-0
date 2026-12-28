@@ -120,6 +120,8 @@ In the last three, clicking a name turns that model on or off. Where the row has
 
 **When a plan runs out,** the chat says so and offers the question to the others.
 
+**With the keyboard alone.** Tab reaches everything, and Shift and Tab go back. Escape closes a panel, the chats list on a phone, the list of commands, and the question before a chat is deleted or a model gets the computer. Opening a panel moves the keyboard into it, and closing it puts the keyboard back where it was. While you are typing in a panel, the first Escape only leaves the box, so nothing you typed is lost. In a row where one choice is on, such as who answers, the arrow keys move the choice. At the very top of the page is "Skip to the message", which shows when the keyboard reaches it. When something asks before a step that can't be taken back, the keyboard starts on the answer that changes nothing: "Keep it" before a chat is deleted, "Not now" before a model gets the computer.
+
 **Projects.** Each one has its own chats, files and memory. To work in a folder you already have, open Files and choose "Use another folder".
 
 ### Swarm, the super chat
@@ -306,6 +308,7 @@ Open **Check-up**, at the bottom of the sidebar. It looks this device over and s
 
 | What you see | What to do |
 | --- | --- |
+| "The app ran into a problem" | Try again. If it stays, open Check-up. The end of its report says what went wrong, where and when, with nothing private in it. Copy the report into a message to whoever looks after the app |
 | "0.4.1 didn't work here" in the sidebar | The update was taken back and you're on the version before, with nothing lost. Check-up says why, and has "Try it again" |
 | An update "needs a fresh install" | The app around the screen changed too. Paste the install line from Check-up. Your chats and sign-ins stay |
 | After a fresh install, a model can't see or work your Mac's screen any more | macOS ties its permission to the app as it was installed. Open System Settings, Privacy & Security, and turn Bubbles on again under Screen & System Audio Recording and under Accessibility. Updates from inside the app don't do this |
@@ -372,6 +375,7 @@ install.ps1       the install line for Windows
 | `npm run test:models` | Runs the built app with the real Claude Code, Codex, Grok Build and Copilot CLI you have installed, against stand-ins for the companies' servers, for Google and for Ollama. No accounts, no usage, nothing downloaded. `BUNDLE=1` tests the server the desktop app carries |
 | `npm run test:local` | Downloads a small real model through the app and has it answer. It needs Ollama and about 1 GB. GitHub runs it on a Mac, a Windows and a Linux machine |
 | `npm run test:copilot` | Finds GitHub's real Copilot CLI and runs it through the app against a stand-in for its model: answers, questions before a change, Read only, and every roundabout way to the app's keys. It needs Copilot CLI installed, and no account. GitHub runs it on a Mac, a Windows and a Linux machine |
+| `npm run test:keyboard` | Works the built app's screen with the keyboard alone, in a real Chrome, and runs an accessibility checker (axe) over the main screens. A stand-in answers, so there are no accounts and no usage. GitHub runs it on Linux |
 | `npm run test:computer` | Tries the part that works the screen, on a separate desktop. For Linux, with Xvfb, a window manager, xterm and Chrome |
 | `npm run test:hands` | The same on a Mac or a Windows computer's real screen. It moves the mouse and types, so run it when you aren't using the computer |
 | `npm run bundle` | Builds that server into `.next/standalone` |

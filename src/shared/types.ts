@@ -657,6 +657,8 @@ export interface Checkup {
   /** Which app, which system, what it runs on. */
   about: string[];
   lines: CheckLine[];
+  /** What went wrong since the app started that the screen had no sentence of its own for. One line each, the newest first, with nothing private in it. */
+  problems: string[];
   /** All of it as text with nothing private in it, to copy or to send along with a problem. */
   report: string;
 }

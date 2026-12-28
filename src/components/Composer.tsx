@@ -204,8 +204,9 @@ export function Composer(p: Props) {
           rows={1}
           value={text}
           placeholder={placeholder(how, on, !needsSetUp)}
-          role="combobox"
-          aria-expanded={menu.length > 0}
+          // It stays a text box of several lines, which is what it is. These say that a list of
+          // commands can come up, and which row the arrow keys are on. (A text box like this
+          // one may not be given the role of a combo box.)
           aria-autocomplete="list"
           aria-haspopup="listbox"
           aria-controls={menu.length ? "commands" : undefined}
@@ -311,8 +312,9 @@ function HandSwitches({ hands, computer, how, on, noComputer, onHand }: Props) {
   const computerButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!asking) return;
-    const first = dialog.current?.querySelector<HTMLElement>("button");
-    first?.focus();
+    // The keyboard starts on the answer that changes nothing. Enter was just pressed to get here,
+    // and a second Enter must not be what hands over the computer.
+    dialog.current?.querySelector<HTMLElement>("[data-safe]")?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -369,7 +371,7 @@ function HandSwitches({ hands, computer, how, on, noComputer, onHand }: Props) {
             >
               Turn it on
             </button>
-            <button type="button" className="button small" onClick={() => setAsking(false)}>
+            <button type="button" className="button small" data-safe onClick={() => setAsking(false)}>
               Not now
             </button>
           </div>

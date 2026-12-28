@@ -3,6 +3,7 @@ import { justPressed } from "./computer.ts";
 import { setOrigin } from "./connections.ts";
 import { PersonError } from "./files.ts";
 import { deviceOf } from "./phone.ts";
+import { keepProblem } from "./problems.ts";
 
 // This app can change files and run commands, so only its own screen may talk to
 // it. Without these checks, any website open in the same browser could.
@@ -83,7 +84,9 @@ export function failed(e: unknown, req?: Request): Response {
   if (e instanceof PersonError) return Response.json({ error: e.message }, { status: e.status });
   const where = req ? `${req.method} ${new URL(req.url).pathname}` : "request";
   console.error(`[${where}]`, e);
-  // The log keeps the real reason. The person gets a sentence that doesn't leak paths or internals.
+  // The person gets a sentence that doesn't leak paths or internals. The log keeps the real reason,
+  // and so does the check-up's report, which is where that sentence sends them.
+  keepProblem(where, e);
   return Response.json({ error: "The app ran into a problem. Try again, or open Check-up." }, { status: 500 });
 }
 

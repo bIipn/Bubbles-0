@@ -3,6 +3,18 @@
 What's written under a version's heading is what the app shows when it offers
 that version, and what its page on GitHub says. Plain sentences, newest first.
 
+## 0.8.1
+
+The whole app can be used with the keyboard alone, and says what it is to a screen reader. Tab reaches everything. Escape closes a panel, the chats list on a phone, the list of commands, and the question before a chat is deleted or a model gets the computer. Opening a panel moves the keyboard into it, and closing it puts the keyboard back where it was. The arrow keys move through a row where one choice is on, such as who answers. A chat's name is the page's heading, and "Skip to the message" at the top of the page goes straight to the message box.
+
+When something asks before a step that can't be taken back, the keyboard starts on the answer that changes nothing: "Keep it" before a chat is deleted, "Not now" before a model gets the computer. Pressing Enter twice does neither.
+
+Lines and the edges of boxes and buttons are darker, so they can be seen, and the message box has an edge all the time.
+
+When something fails, the screen says so in a sentence. A lost connection is tried again by itself. What goes wrong inside the app is no longer shown as it is: the screen says "The app ran into a problem", and Check-up says what it was. The end of its report lists what went wrong since the app started, where and when, with nothing private in it.
+
+A link a model wrote opens only when it is a web or mail address. Any other is shown as plain words.
+
 ## 0.8.0
 
 A swarm now picks who makes which part. When a job is split up, the planner is told who is in the swarm and what each tends to be good at, and gives every part to the one that suits it. The swarm shows who got what under Parts, with a few words on why.

@@ -27,6 +27,8 @@ export function trapTab(e: globalThis.KeyboardEvent, root: HTMLElement): void {
   if (list.length === 0) return;
   const first = list[0]!;
   const last = list[list.length - 1]!;
+  // Only at its two ends. On a window of middle width a panel covers part of the chat, and someone who has
+  // clicked into the message box beside it is typing there: Tab is theirs, and isn't pulled into the panel.
   if (e.shiftKey && document.activeElement === first) {
     e.preventDefault();
     last.focus();
@@ -34,6 +36,29 @@ export function trapTab(e: globalThis.KeyboardEvent, root: HTMLElement): void {
     e.preventDefault();
     first.focus();
   }
+}
+
+export interface Run<T> {
+  heading: string;
+  /** Where its first row is in the whole list. The arrow keys count rows that way. */
+  from: number;
+  items: T[];
+}
+
+/**
+ * Rows next to each other that share a heading, with the list left in the order it came in.
+ * A list is walked with the arrow keys in that order, so what is on screen has to keep it too:
+ * the same heading may come up again further down, and that is fine.
+ */
+export function runsOf<T>(list: readonly T[], headingOf: (item: T) => string): Run<T>[] {
+  const runs: Run<T>[] = [];
+  list.forEach((item, i) => {
+    const heading = headingOf(item);
+    const last = runs[runs.length - 1];
+    if (last && last.heading === heading) last.items.push(item);
+    else runs.push({ heading, from: i, items: [item] });
+  });
+  return runs;
 }
 
 /** A web address a model wrote is only opened when it is http, https or mail. */

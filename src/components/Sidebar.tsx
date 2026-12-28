@@ -84,10 +84,12 @@ export function Sidebar(p: Props) {
   };
 
   return (
-    <nav
+    // Beside the chat it is the page's list of places to go. On a phone it slides over the chat,
+    // and while it is open it is a dialog. A nav may not be called a dialog, and a section may be either, so it is a section that says which.
+    <section
       className={`side ${p.open ? "open" : ""}`}
       aria-label="Chats"
-      role={p.narrow && p.open ? "dialog" : undefined}
+      role={p.narrow && p.open ? "dialog" : "navigation"}
       aria-modal={p.narrow && p.open ? true : undefined}
       inert={p.narrow && !p.open ? true : undefined}
     >
@@ -176,6 +178,6 @@ export function Sidebar(p: Props) {
         {p.state.version ? `Version ${p.update?.version ?? p.state.version}` : "Bubbles"}
         <span>Check-up</span>
       </button>
-    </nav>
+    </section>
   );
 }

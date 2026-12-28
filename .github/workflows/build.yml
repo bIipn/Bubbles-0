@@ -2,7 +2,7 @@
 # A push to main whose version has no release yet is then released, and every
 # installed app offers it as an update. docs/ARCHITECTURE.md has the picture.
 #
-#   check     types, tests and a full build, on six kinds of machine
+#   check     types, tests and a full build, on six kinds of machine. On Linux, also the app's screen with the keyboard alone
 #   hands     the mouse and keyboard on a real Mac and PC screen
 #   local     a real small model, downloaded through the app with the real Ollama, on a Mac, a PC and Linux
 #   copilot   GitHub's real Copilot CLI, installed with its own install line, through the app, on a Mac, a PC and Linux
@@ -55,6 +55,11 @@ jobs:
       - run: node scripts/ci.mjs "Build" npm run bundle
       - name: Check-up, as this machine sees it
         run: node scripts/ci.mjs "Check-up" npm run check
+      # The app's own screen in a real Chrome, with no mouse: where the keyboard lands when a panel or a question opens,
+      # that a list is walked in the order it is shown, and what an automatic accessibility checker finds.
+      - name: The app's screen, with the keyboard alone
+        if: matrix.os == 'ubuntu-latest'
+        run: node scripts/ci.mjs "Keyboard" node tests/keyboard.mjs
       - name: The screen, mouse and keyboard, on a desktop of their own
         if: matrix.os == 'ubuntu-latest'
         run: |

@@ -12,5 +12,9 @@ export const commandLine = `npm install -g ${REPO}/releases/latest/download/bubb
 /** Where the line goes, in words. */
 export const installPlace = (system: string): string => (system === "win32" ? "PowerShell" : "Terminal");
 
+/** The end of the check-up's report: what went wrong since the app started. Nothing at all when nothing did. */
+export const wrongPart = (problems: string[]): string =>
+  problems.length ? ["", "", "What went wrong since Bubbles started, newest first (times are UTC):", ...problems.map((p) => `    ${p}`)].join("\n") : "";
+
 /** A new problem report on GitHub, with the check-up already in it. */
 export const reportPage = (report: string): string => `${REPO}/issues/new?template=problem.yml&report=${encodeURIComponent(report.slice(0, 5000))}`;

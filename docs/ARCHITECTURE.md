@@ -179,13 +179,41 @@ An answer that uses tools asks its model several times, and `Answer.used()` adds
 
 A helper that is waiting in line for its turn (`inLine` in `swarm.ts`) has no message yet, so it isn't listed.
 
+## The screen, with the keyboard or a screen reader
+
+Everything on the screen has to work with the keyboard alone, and say what it is to a screen reader. `tests/keyboard.mjs` holds the app to that in a real Chrome: it goes where the keyboard goes, and runs an automatic checker (axe) over the main screens. What it can't tell is how it sounds. Nobody has listened to it with VoiceOver, NVDA or TalkBack yet.
+
+What the helpers in `src/components/a11y.ts` are for, and the rules that came out of getting it wrong once:
+
+- **A question before a step that can't be taken back starts on the answer that changes nothing.** "Keep it" before a chat is deleted, "Not now" before a model gets the computer. The Enter that opened the question is often pressed twice, and the second one must do no harm. Escape is a no.
+- **A list is on screen in the order the arrow keys walk it.** The command list numbers its rows `command-0`, `command-1` and so on, and the message box points at the row it is on. `runsOf` puts a heading over each run of rows that share one, and never moves a row to sit with its group. The best match stays on top, and the same heading may come up twice.
+- **A panel takes the keyboard when it opens and gives it back when it closes.** Back means to whatever opened it. If that is out of reach by then, as the chats list is on a phone, the button for the list gets it. While a panel covers the page, Tab stays inside it (`trapTab`).
+- **Escape never throws away what was typed.** In the message box it leaves a panel beside it alone. In a box of the panel itself, the first Escape only leaves the box, and the second closes the panel.
+- **The address says which chat is open** (`#t…`), so nothing on the page may link to another `#`. "Skip to the message" moves the keyboard and leaves the address alone.
+- **The message box is a text box.** It says a list can come up (`aria-haspopup`, `aria-autocomplete`) and which row is picked (`aria-activedescendant`). It isn't given the role of a combo box: a box of several lines may not have it, and it would be announced as one all day.
+- **A part that is sometimes a dialog is a `section` that says which it is.** The chats list is `navigation` beside the chat and `dialog` over it on a phone. A panel is `complementary` beside the chat and `dialog` over it on a narrow window. A `nav` or an `aside` may not be called a dialog.
+- **Words for a screen reader only (`.hidden-label`) need a row that is its own place.** They are taken out of the page's flow, and sit where their row would be if nothing scrolled. Inside a list that scrolls, the row gets `position: relative`. Without it, a long list of chats made the whole page taller than the window.
+- **A row of buttons above some code is `<header role="none">`.** Inside a dialog a plain `<header>` is announced as the top of the whole page.
+- **A box that scrolls can be reached with the keyboard** (`tabIndex={0}` on the report, an install line, a file), or its end can't be read without a mouse.
+
+### When something goes wrong
+
+There are two kinds of failure, and they are kept apart:
+
+- **One somebody wrote a sentence for.** `PersonError` (and `LimitError`, `SignedOut`) in `src/server`. `route()` in `http.ts` sends the sentence as it is, with its status.
+- **Anything else.** `failed()` in `http.ts` logs it, and answers "The app ran into a problem. Try again, or open Check-up." Nothing from inside the app goes to the screen: a path, a file's name, a piece of someone's text.
+
+So that Check-up can say what it was, `failed()` hands it to `keepProblem` in `problems.ts`, which keeps the last twelve in memory: when, where (`GET /api/usage`, without what came after the question mark), and the error's own words with whatever could be the person's taken out (`wordsOf`: a quoted file name or piece of text, the rest of a web address, anything long enough to be a key). The same problem from the same place is counted, not listed again, because panels ask every second or two. `checkup()` returns them as `problems`, scrubbed like the rest of the report, and the window puts them at the end of the report (`wrongPart` in `shared/install.ts`). A swarm that stops on something unexpected does the same (`whyStopped` in `swarm.ts`), and passes a `PersonError`'s sentence on as it is.
+
+On the screen, `client.ts` turns every failure into an `AppError` with a sentence worth showing (`shared/errors.ts`). A request that only looks (`GET`) is tried up to three times when the app can't be reached. One that changes something is sent once, so it can't be done twice.
+
 ## What GitHub does with a push
 
 `.github/workflows/build.yml`. Every job leaves a note that says what it found, and a failing step leaves the end of what it printed. They show on the commit's list of checks.
 
 | Job | Where | What it proves |
 | --- | --- | --- |
-| Check | Linux and Linux ARM, Mac Apple and Intel, Windows and Windows ARM | The types, the tests and a full build pass there. The check-up runs there, and its report is kept as a note. On Linux, the screen helper works a real browser window on a desktop of its own |
+| Check | Linux and Linux ARM, Mac Apple and Intel, Windows and Windows ARM | The types, the tests and a full build pass there. The check-up runs there, and its report is kept as a note. On Linux, the screen helper works a real browser window on a desktop of its own, and the built app's own screen is worked with the keyboard alone in a real Chrome, with an accessibility checker run over it |
 | Working the screen | Mac Apple and Intel, Windows | On the machine's own screen, a real browser window is seen, clicked, typed in, scrolled and dragged, and a program is opened by name. A window with this app's name refuses a model's clicks and keys, and takes the person's |
 | A real local model | Mac, Windows, Linux | Installs the real Ollama with its own install line, the one the app's button runs. The app then downloads a small real model through it, gets answers with and without thinking first, offers it a file tool, and removes it. Whether so small a model uses the tool is noted, not failed |
 | The real Copilot CLI | Mac, Windows, Linux | Installs GitHub's real Copilot CLI with its own install line, the one the app's button runs. With no account, the app has to find it and say it isn't signed in. Then, pointed at a stand-in for the model, it has to answer, save to memory, ask before it writes, change nothing in Read only, keep out of the app's keys by every roundabout path, and stop when told to |
@@ -252,3 +280,6 @@ tests/              the app's rules, tested without any model
 - What a model's tool calls a step is never proof of what the step is. Some of those words are the model's own.
 - In anything under `src/`, ask which system it is with `src/server/system.ts`, never with `process.platform`. The same build runs everywhere.
 - Tests use made-up keys only, such as "test". Never a real one.
+- A question before a step that can't be taken back starts with the keyboard on the answer that changes nothing.
+- What goes wrong without a sentence of its own is never shown as it is. The screen gets the general sentence, and Check-up's report gets the kind of problem, where and when.
+- A change to the screen isn't done until `npm run test:keyboard` passes. It is quick, and it has caught what looking at the screen didn't.

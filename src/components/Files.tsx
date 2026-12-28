@@ -108,7 +108,11 @@ export function Files({ project, changed, onProject }: { project: Project; chang
             {view.entries.length === 0 && <p className="quiet">Empty. Files a model makes, or that you add to a message, show up here.</p>}
           </div>
         )}
-        {view?.text !== undefined && !problem && <pre className="file">{view.text}</pre>}
+        {view?.text !== undefined && !problem && (
+          <pre className="file" tabIndex={0}>
+            {view.text}
+          </pre>
+        )}
       </div>
     </>
   );

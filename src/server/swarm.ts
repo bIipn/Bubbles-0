@@ -9,9 +9,10 @@ import type { Asked } from "./answers.ts";
 import { copyFiles, differences, keepOnly, listing } from "./benches.ts";
 import type { Listing } from "./benches.ts";
 import { emit, saidNo } from "./events.ts";
-import { newId, once } from "./files.ts";
+import { PersonError, newId, once } from "./files.ts";
 import type { Versions } from "./hub.ts";
 import { memoryForModel } from "./memory.ts";
+import { keepProblem } from "./problems.ts";
 import { instructions } from "./prompt.ts";
 import { getProject, heard, plainText, saveThread, versionsFolder, workFolder } from "./store.ts";
 import { checkJob, combineJob, compareJob, fixJob, helperInstructions, jobPrompt, makeJob, opinions, planJob } from "./swarmprompts.ts";
@@ -61,6 +62,16 @@ interface Run {
 /** It can't go on by itself. What it has is kept. */
 class Stuck extends Error {}
 
+/**
+ * What a swarm says when it stops on something. A sentence that was written for the person,
+ * such as a plan that is used up, is passed on as it is. Anything else gets a plain sentence
+ * that says what to do next, and the real reason goes to the check-up.
+ */
+export function whyStopped(e: unknown): string {
+  if (e instanceof Stuck || e instanceof PersonError) return e.message;
+  return "Something went wrong, so it stopped where it was. What it has so far is kept. Keep going tries again, and Check-up says what went wrong.";
+}
+
 export function newSwarm(question: Message, crew: Asked[], wish: SwarmWish): Swarm {
   const alone = crew.length === 1;
   return {
@@ -98,8 +109,11 @@ export async function runSwarm(o: Omit<Run, "strikes">): Promise<void> {
     }
   } catch (e) {
     s.state = r.stop.aborted ? "stopped" : "paused";
-    if (s.state === "paused") note(r, e instanceof Stuck ? e.message : "Something went wrong. Look at each model, under Plan, for what they said.");
-    if (!(e instanceof Stuck) && !r.stop.aborted) console.error("[swarm]", e);
+    if (s.state === "paused") note(r, whyStopped(e));
+    if (!(e instanceof Stuck) && !r.stop.aborted) {
+      console.error("[swarm]", e);
+      if (!(e instanceof PersonError)) keepProblem("a swarm", e);
+    }
     tell(r);
   }
 }

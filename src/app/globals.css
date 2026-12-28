@@ -69,7 +69,8 @@ h1, h2, h3, p, ul, ol { margin: 0; }
   translate: 0 -160%;
 }
 .skip:focus { translate: 0; }
-.title { margin: 0; font: inherit; min-width: 0; }
+/* The chat's name is the page's heading. It gives way like the button in it, so a long name ends in three dots instead of running off a phone's screen. */
+.title { display: flex; margin: 0; font: inherit; min-width: 0; }
 
 /* ── Buttons and fields ─────────────────────────────────────────────────── */
 
@@ -137,6 +138,8 @@ textarea.field { resize: vertical; }
 .project-head h2 { font: inherit; }
 .project-head .plain { padding: 4px; }
 .chat-link {
+  /* The words for a screen reader stay with their row. Without this they sit where the row would be if the list didn't scroll, and a long list made the whole page taller than the window. */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -782,6 +785,7 @@ kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid
 .bar-words { flex: 1; min-width: 0; display: grid; font: 500 14.5px/1.35 var(--label); color: var(--soft); }
 .bar-words b { font-weight: 600; font-size: 15.5px; color: var(--ink); }
 .bar-words span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.bar-words .problem { font-size: inherit; line-height: inherit; }
 
 /* ── Smaller windows ────────────────────────────────────────────────────── */
 

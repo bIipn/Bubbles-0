@@ -449,9 +449,14 @@ export function App() {
       if (e.key === "Escape") {
         if (document.querySelector('[role="alertdialog"]')) return;
         const target = e.target;
-        const typing = target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']");
-        if (panel && !(typing && !drawer.current?.contains(target))) setPanel(undefined);
-        else if (!panel && side) setSide(false);
+        const typing = target instanceof HTMLElement && target.matches("textarea, select, [contenteditable='true'], input:not([type='checkbox'], [type='radio'], [type='file'], [type='button'], [type='submit'])");
+        if (panel) {
+          // Typing a message: the panel beside it is left alone.
+          if (typing && !drawer.current?.contains(target)) return;
+          // Typing in the panel: the first Escape only leaves the box, so what was typed isn't thrown away along with the panel. The next one closes it.
+          if (typing) return void drawer.current?.querySelector<HTMLElement>('button[aria-label="Close"]')?.focus();
+          setPanel(undefined);
+        } else if (side) setSide(false);
         return;
       }
       const root = panel && overlay ? drawer.current : side && narrow ? document.querySelector<HTMLElement>(".side.open") : null;
@@ -461,12 +466,19 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [side, panel, overlay, narrow]);
 
+  // A panel takes the keyboard when it opens, and gives it back to whatever opened it when it closes.
   useEffect(() => {
     if (!panel) {
-      opener.current?.focus();
+      const back = opener.current;
+      opener.current = null;
+      // What opened it may be out of reach by now: on a phone the chats list is tucked away again. Then the button for the list is the nearest thing.
+      if (back?.isConnected && !back.closest("[inert]")) back.focus();
+      else if (back) document.querySelector<HTMLElement>(".opener")?.focus();
       return;
     }
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // One panel can open another. What opened the first one is still where the keyboard goes back to.
+    const now = document.activeElement;
+    if (now instanceof HTMLElement && now !== document.body && !drawer.current?.contains(now)) opener.current = now;
     const close = drawer.current?.querySelector<HTMLElement>('button[aria-label="Close"]');
     (close ?? focusables(drawer.current ?? document.body)[0])?.focus();
   }, [panel]);
@@ -475,7 +487,8 @@ export function App() {
   useEffect(() => {
     if (!narrow) return;
     if (!side) {
-      chatsButton.current?.focus();
+      // When the list closed because a panel opened from it, the panel has the keyboard. It isn't taken away again.
+      if (!drawer.current) chatsButton.current?.focus();
       return;
     }
     chatsButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -484,9 +497,21 @@ export function App() {
 
   return (
     <div className={`frame ${panel ? "with-drawer" : ""} ${panel === "screen" && big ? "big" : ""}`}>
-      <a className="skip" href="#message">
+      <a
+        className="skip"
+        href="#message"
+        onClick={(e) => {
+          // The address says which chat is open, so it is left alone. Only the keyboard moves.
+          e.preventDefault();
+          document.getElementById("message")?.focus();
+        }}
+      >
         Skip to the message
       </a>
+      {/* Said once, for every link in an answer to point at. */}
+      <span id="opens-in-new-tab" hidden>
+        Opens in a new tab
+      </span>
       <Sidebar
         narrow={narrow}
         eyes={eyes}
@@ -618,15 +643,18 @@ export function App() {
       </main>
 
       {panel && (
-        <aside
+        // Beside the chat it is something on the side of the page. On a narrow window it covers the chat,
+        // and then it is a dialog. An aside may not be called a dialog, and a section may be either, so it is a section that says which.
+        <section
           ref={drawer}
           className="drawer"
           id="panel"
           aria-labelledby="panel-title"
-          role={overlay ? "dialog" : undefined}
+          role={overlay ? "dialog" : "complementary"}
           aria-modal={overlay ? true : undefined}
         >
-          <header>
+          {/* Only a row with the panel's name in it. Left as it was, a screen reader takes it for the top of the whole page whenever the panel is a dialog. */}
+          <header role="none">
             <h2 id="panel-title">{PANEL_NAME[panel]}</h2>
             {panel === "screen" && (
               <button className="plain icon bigger" aria-label="Bigger" aria-pressed={big} title={big ? "Smaller" : "Bigger"} onClick={() => setBig(!big)}>
@@ -683,7 +711,7 @@ export function App() {
               <Accounts accounts={accounts} checking={checking} onCheck={() => checkAccounts(true)} onLocal={() => checkAccounts(false)} onAccounts={setAccounts} />
             )}
           </div>
-        </aside>
+        </section>
       )}
     </div>
   );
@@ -692,10 +720,18 @@ export function App() {
 function Title(p: { title: string; fixed: boolean; onRename: (name: string) => void; onDelete: () => void }) {
   const [draft, setDraft] = useState<string>();
   const [sure, setSure] = useState(false);
+  const trash = useRef<HTMLButtonElement>(null);
+  const kept = useRef(false);
   useEffect(() => {
     setDraft(undefined);
     setSure(false);
   }, [p.title, p.fixed]);
+  // After "Keep it", the keyboard goes back to the button that asked.
+  useEffect(() => {
+    if (sure || !kept.current) return;
+    kept.current = false;
+    trash.current?.focus();
+  }, [sure]);
 
   const save = () => {
     if (draft?.trim() && draft.trim() !== p.title) p.onRename(draft.trim());
@@ -729,16 +765,35 @@ function Title(p: { title: string; fixed: boolean; onRename: (name: string) => v
       </h1>
       {!p.fixed &&
         (sure ? (
-          <span className="row" role="group" aria-label="Delete this chat?">
-            <button className="button small main" autoFocus onClick={p.onDelete}>
+          <span
+            className="row"
+            role="group"
+            aria-label="Delete this chat?"
+            onKeyDown={(e) => {
+              // Escape is "no" here, as it is for every other question.
+              if (e.key !== "Escape") return;
+              e.stopPropagation();
+              kept.current = true;
+              setSure(false);
+            }}
+          >
+            <button className="button small main" onClick={p.onDelete}>
               Delete chat
             </button>
-            <button className="button small" onClick={() => setSure(false)}>
+            {/* A deleted chat can't be brought back. The keyboard starts on the answer that keeps it, so pressing Enter twice deletes nothing. */}
+            <button
+              className="button small"
+              autoFocus
+              onClick={() => {
+                kept.current = true;
+                setSure(false);
+              }}
+            >
               Keep it
             </button>
           </span>
         ) : (
-          <button className="plain icon" aria-label="Delete this chat" title="Delete this chat" onClick={() => setSure(true)}>
+          <button ref={trash} className="plain icon" aria-label="Delete this chat" title="Delete this chat" onClick={() => setSure(true)}>
             <Trash />
           </button>
         ))}
