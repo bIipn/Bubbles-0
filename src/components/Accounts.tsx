@@ -153,7 +153,7 @@ interface Props {
 }
 
 /** In a word or two, where an account stands. Models on this computer are an extra, so not having them isn't "not ready". */
-function standing(a: ProviderStatus): string {
+export function standing(a: ProviderStatus): string {
   if (a.state === "ready") return a.plan ?? "Ready";
   if (a.state === "needs_model") return "No model yet";
   return a.id === "local" && a.state === "missing" ? "Not set up" : "Not ready";

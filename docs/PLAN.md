@@ -12,7 +12,19 @@ Left for later, once it has been used on real computers:
 - Pictures the person attaches aren't passed to a local model that can see yet.
 - LM Studio and other programs that run local models speak nearly the same language as Ollama and could be a second way in.
 
-## 2. More models you sign in to, with no keys
+## 2. Usage and Activity: done in 0.6.0
+
+Two tabs. Usage: what each model has done from this app, today, in 7 days and in 30, with the plan's bars above and a split by version and account. Activity: every answer being written in any chat, what it is doing, its job in a swarm, Stop for each, and what finished lately. See "What was used, and who is at work" in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+These two came before the sign-in models below, which were second in the first plan, because they could be finished and checked here, while each sign-in model has terms to read first.
+
+Left for later:
+
+- Helpers of a swarm that are waiting for their turn aren't listed, only the ones at work.
+- The count is by this computer. A second computer of the same person counts its own.
+- Grok Build and Gemini report no plan limit, so they have no bars.
+
+## 3. More models you sign in to, with no keys
 
 Other companies' own agent tools, each with its own sign-in on its own page, run the way Grok Build is: over the Agent Client Protocol (ACP). Candidates, to be checked one by one before any is added:
 
@@ -27,23 +39,7 @@ The rule for each: it is only added if its own terms let another app run it on t
 
 Needs: the ACP part of `providers/grok.ts` made into a shared client, and a short list of agents (`providers/agents.ts`). The row of sockets already copes with any number of models.
 
-## 3. A Usage panel
-
-What each model has used, in one place:
-
-- for the plans: how much of each limit is used and when it resets, as the companies report it (already shown under Accounts)
-- for every model: answers given, time spent, tools used, and tokens where the model reports them (local models and Gemini do)
-- today, this week, this month
-
-Needs: a small record written when an answer ends (`answers.ts`), kept as one file per month under `.app/usage/`.
-
-## 4. An Activity panel
-
-Everything that is working right now, in any chat: which model, which chat, the step it is on, for how long, with Stop for each. Below that, what finished lately. Swarms show their helpers.
-
-Needs: `runs.ts` and `swarm.ts` already know who is at work (`rounds`, `going`). This is a route and a panel over that, plus one event when the list changes.
-
-## 5. Swarms that pick who does what
+## 4. Swarms that pick who does what
 
 Today every model in a swarm does the same job, or the parts are dealt out in order. Next: the plan says what each part needs (careful reasoning, a lot of reading, the browser, speed), and each part goes to the model that suits it. A small local model gets the parts it can handle, such as summing up or checking a list, and none it can't.
 

@@ -40,6 +40,7 @@ export async function gemini(job: Job): Promise<void> {
 
   for (let step = 0; step < MOST_STEPS; step++) {
     const said: Part[] = [];
+    let count: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number } | undefined;
     try {
       const stream = await ai.models.generateContentStream({
         model,
@@ -54,6 +55,8 @@ export async function gemini(job: Job): Promise<void> {
       for await (const chunk of stream) {
         const blocked = chunk.promptFeedback?.blockReason;
         if (blocked) throw new PersonError("Gemini declined to answer that.");
+        // Each piece carries the count so far. The last one has it all.
+        count = chunk.usageMetadata ?? count;
         for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
           said.push(part); // Kept whole: Gemini needs its own signatures back.
           if (part.text) part.thought ? out.thinking(part.text) : out.text(part.text);
@@ -63,6 +66,7 @@ export async function gemini(job: Job): Promise<void> {
       if (signal.aborted) return;
       throw inWords(e);
     }
+    out.used(count?.promptTokenCount, (count?.candidatesTokenCount ?? 0) + (count?.thoughtsTokenCount ?? 0));
     if (signal.aborted) return;
 
     const calls = said.filter((p) => p.functionCall);

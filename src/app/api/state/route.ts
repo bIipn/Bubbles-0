@@ -1,4 +1,5 @@
 import type { AppState } from "@/shared/types";
+import { atWork } from "@/server/activity";
 import { ROOT } from "@/server/files";
 import { route } from "@/server/http";
 import { machineInfo } from "@/server/machines";
@@ -18,6 +19,7 @@ export const GET = route((req): AppState => {
     projects: listProjects(),
     threads: listThreads(),
     running: runningIds(),
+    working: atWork().length,
     root: ROOT,
     machines: machineInfo(),
     machine: getSettings().computer?.machine ?? "",

@@ -483,6 +483,80 @@ export interface LocalState {
   downloads: LocalDownload[];
 }
 
+// ── What each model has used, and who is at work ────────────────────────────
+
+/** What a model did over some stretch of time. */
+export interface UsageRow {
+  answers: number;
+  /** Of those, how many ended with an error. */
+  failed: number;
+  /** Of the failed ones, how many were stopped by the plan's limit. */
+  limited: number;
+  /** How long it worked, in seconds. */
+  seconds: number;
+  /** How often it used a tool. */
+  tools: number;
+  /** Tokens it read and wrote, where its company says. A token is about three quarters of a word. */
+  read?: number;
+  written?: number;
+}
+
+export interface ProviderUsage {
+  id: ProviderId;
+  /** Since midnight, the last 7 days, and the last 30. */
+  today: UsageRow;
+  week: UsageRow;
+  month: UsageRow;
+  /** The same 30 days, for each version of it that answered. A version with no name is its usual one. */
+  versions: { name: string; row: UsageRow }[];
+  /** The same 30 days for each account, when there is more than one. */
+  accounts?: { name: string; inUse: boolean; row: UsageRow }[];
+  /** How much of its plan is used, as its company last reported it, for the account in use. */
+  limits?: Limit[];
+}
+
+export interface UsageReport {
+  at: string;
+  /** The day of the oldest record, so "30 days" isn't taken for more than there is. */
+  since?: string;
+  providers: ProviderUsage[];
+}
+
+/** One answer that is being written, or was written a little while ago. */
+export interface Working {
+  /** The answer's own id. */
+  id: string;
+  thread: string;
+  /** The chat's title. */
+  chat: string;
+  provider: ProviderId;
+  modelName?: string;
+  startedAt: string;
+  /** What it is doing right now, in a few words. */
+  doing: string;
+  /** It is waiting for the person to say yes or no. */
+  asking?: boolean;
+  /** Its job in a swarm, such as "making version B" or "checking". */
+  job?: string;
+}
+
+export interface Finished {
+  thread: string;
+  chat: string;
+  provider: ProviderId;
+  modelName?: string;
+  at: string;
+  seconds: number;
+  status: "done" | "stopped" | "failed";
+  /** How it ended, when there's more to say than that it's done: "stopped", "made version B". */
+  how?: string;
+}
+
+export interface Activity {
+  now: Working[];
+  lately: Finished[];
+}
+
 export interface MemoryFile {
   scope: "everywhere" | "project";
   /** File name, such as preferences.md */
@@ -603,7 +677,10 @@ export interface AppState {
   version: string;
   projects: Project[];
   threads: ThreadSummary[];
+  /** The chats with someone at work in them. */
   running: string[];
+  /** How many answers are being written right now, in all of them together. */
+  working: number;
   root: string;
   /** The person's other computers, and the one that is picked. Empty is this one. */
   machines: MachineInfo[];

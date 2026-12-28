@@ -6,6 +6,7 @@ import { deepest } from "@/shared/commands";
 import type { AppState, Choice, Hands, How, Mode, Project, ProviderId, ProviderStatus, Thread, UpdateState } from "@/shared/types";
 import { BY_HAND, PROVIDERS } from "@/shared/types";
 import { Accounts } from "./Accounts";
+import { ActivityPanel } from "./ActivityPanel";
 import { Chat } from "./Chat";
 import { Checkup } from "./Checkup";
 import { CommandList, crewFor } from "./Commands";
@@ -18,23 +19,26 @@ import { Files } from "./Files";
 import { Memory } from "./Memory";
 import { COMPUTER_NAME, Screen } from "./Screen";
 import { Sidebar } from "./Sidebar";
+import { Usage } from "./Usage";
 import { call, desktop, lostTouch, remembered, upload } from "./client";
 import { Bigger, Close, Menu, Trash } from "./icons";
 import type { Talk } from "./useThread";
 import { useThread } from "./useThread";
 
-type Panel = "memory" | "screen" | "connections" | "files" | "accounts" | "phone" | "commands" | "checkup";
+type Panel = "memory" | "screen" | "connections" | "files" | "activity" | "usage" | "accounts" | "phone" | "commands" | "checkup";
 const PANEL_NAME: Record<Panel, string> = {
   memory: "Memory",
   screen: "Screen",
   connections: "Connections",
   files: "Files",
+  activity: "Activity",
+  usage: "Usage",
   accounts: "Accounts",
   phone: "Devices",
   commands: "Commands",
   checkup: "Check-up",
 };
-const TABS: Panel[] = ["memory", "screen", "connections", "files"];
+const TABS: Panel[] = ["memory", "screen", "connections", "files", "activity", "usage"];
 
 /** Which version of each model, and how hard it should think. */
 export type Picks = Partial<Record<ProviderId, { model: string; effort?: string }>>;
@@ -49,7 +53,7 @@ function moodOf(talk: Talk, elsewhere: boolean): Mood {
   return talk.running || elsewhere ? "thinking" : "idle";
 }
 
-const NO_CHATS: AppState = { system: "", version: "", projects: [], threads: [], running: [], root: "", machines: [], machine: "" };
+const NO_CHATS: AppState = { system: "", version: "", projects: [], threads: [], running: [], working: 0, root: "", machines: [], machine: "" };
 
 export function App() {
   const [state, setState] = useState<AppState>(NO_CHATS);
@@ -483,6 +487,12 @@ export function App() {
             {TABS.map((p) => (
               <button key={p} className="tab" aria-pressed={panel === p} onClick={() => toggle(p)}>
                 {PANEL_NAME[p]}
+                {/* How many answers are being written, in every chat together. */}
+                {p === "activity" && state.working > 0 && (
+                  <i className="count" aria-label={`${state.working} at work`}>
+                    {state.working}
+                  </i>
+                )}
               </button>
             ))}
           </div>
@@ -568,6 +578,17 @@ export function App() {
               />
             )}
             {panel === "phone" && <Devices />}
+            {panel === "usage" && <Usage accounts={accounts} />}
+            {panel === "activity" && (
+              <ActivityPanel
+                threadId={threadId}
+                onOpen={(id) => {
+                  open(id);
+                  if (innerWidth <= 1180) setPanel(undefined);
+                }}
+                onProblem={complain}
+              />
+            )}
             {panel === "checkup" && <Checkup update={update} version={state.version} system={state.system} onDevice={Boolean(state.device)} onUpdate={setUpdate} />}
             {panel === "commands" && (
               <CommandList

@@ -35,9 +35,17 @@ function copyFor(account: string): Live {
   return live;
 }
 
+/** Tokens, as Codex counts them. What came from its cache is part of the input, and its thinking part of the output. */
+interface Counted {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 interface Turn {
   job: Job;
   turnId?: string;
+  /** The chat's running total of tokens when Codex last said, in this turn. */
+  counted?: Counted;
   items: Map<string, any>;
   speaking?: string;
   error?: { message: string; codexErrorInfo?: unknown; additionalDetails?: string | null };
@@ -263,6 +271,16 @@ function notice(live: Live, method: string, p: any): void {
   if (!turn) return;
   const { out } = turn.job;
   switch (method) {
+    // After each time it asks its model: what that request read and wrote. Within a turn that is how far
+    // the chat's running total moved, so the same notice coming twice adds nothing.
+    case "thread/tokenUsage/updated": {
+      const { total, last } = (p.tokenUsage ?? {}) as { total?: Counted; last?: Counted };
+      const before = turn.counted;
+      if (before && total) out.used(total.inputTokens - before.inputTokens, total.outputTokens - before.outputTokens);
+      else out.used(last?.inputTokens, last?.outputTokens);
+      if (total) turn.counted = total;
+      return;
+    }
     case "turn/started":
       turn.turnId ??= p.turn?.id;
       return;

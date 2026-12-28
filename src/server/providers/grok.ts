@@ -142,7 +142,10 @@ export async function grok(job: Job): Promise<void> {
     const cancelled = new Promise<{ stopReason: string }>((r) =>
       job.signal.addEventListener("abort", () => setTimeout(() => r({ stopReason: "cancelled" }), 4000).unref?.(), { once: true }),
     );
-    const { stopReason } = await Promise.race([asked, cancelled]).catch((e) => explain(e, live));
+    type Counted = { inputTokens?: number; outputTokens?: number };
+    const { stopReason, usage, _meta } = (await Promise.race([asked, cancelled]).catch((e) => explain(e, live))) as { stopReason: string; usage?: Counted; _meta?: { usage?: Counted } };
+    // Grok Build says what the whole turn used in a note of its own that comes with the result.
+    job.out.used((_meta?.usage ?? usage)?.inputTokens, (_meta?.usage ?? usage)?.outputTokens);
     if (job.signal.aborted) return;
     if (stopReason === "cancelled") job.out.note("Grok stopped there. Tell it what you'd like instead.");
     if (stopReason === "refusal") throw new PersonError("Grok declined to answer that.");

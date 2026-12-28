@@ -632,7 +632,10 @@ export async function local(job: Job): Promise<void> {
           const name = call.function?.name;
           if (name) (now.tool_calls ??= []).push({ function: { name, arguments: argsOf(call.function?.arguments) } });
         }
-        if (line.done) ended = String(line.done_reason ?? "");
+        if (line.done) {
+          ended = String(line.done_reason ?? "");
+          out.used(Number(line.prompt_eval_count), Number(line.eval_count));
+        }
       }
       show(split.rest());
     } catch (e) {

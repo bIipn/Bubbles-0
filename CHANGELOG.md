@@ -3,6 +3,16 @@
 What's written under a version's heading is what the app shows when it offers
 that version, and what its page on GitHub says. Plain sentences, newest first.
 
+## 0.6.0
+
+Two new tabs at the top of every chat: Activity and Usage.
+
+Activity shows every model that is writing an answer right now, in any chat: what it is doing at this moment, for how long, and its job when it's part of a swarm. Stop any of them from there, or all of them, or go to its chat. One that is waiting for your yes says so. The number on the tab is how many are at work. Below is what finished lately.
+
+Usage shows what each model has done from this app: answers, time at work, tools used, and tokens where the model says how many, for today, the last 7 days and the last 30. The bars a company reports for your plan are above the numbers. With more than one version or account, it splits the numbers by each. Counting starts with this version, and only what goes through Bubbles is counted.
+
+On a phone, all six tabs now fit side by side.
+
 ## 0.5.0
 
 Local: a fifth line, for AI models that run on your own computer. No account, no key and no bill, nothing you write leaves the computer, and they work without the internet.

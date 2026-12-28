@@ -208,10 +208,14 @@ function show(m: SDKMessage, job: Job): { text: string; kind?: string } | undefi
       return;
     }
 
-    case "result":
+    case "result": {
+      // What it read counts whether it was read fresh or from Claude's own short-term store.
+      const u = m.usage as { input_tokens?: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number } | undefined;
+      out.used((u?.input_tokens ?? 0) + (u?.cache_creation_input_tokens ?? 0) + (u?.cache_read_input_tokens ?? 0), u?.output_tokens);
       if (m.subtype !== "success") return { text: m.errors.join("\n") || "Claude stopped with an error." };
       if (m.is_error) return { text: m.result || "Claude stopped with an error." };
       return;
+    }
   }
 }
 

@@ -13,6 +13,7 @@ import { grok } from "./providers/grok.ts";
 import { local } from "./providers/local.ts";
 import { statusOf } from "./status.ts";
 import { saveThreadSoon } from "./store.ts";
+import { noteUsage } from "./usage.ts";
 
 // One answer from one model, from its first word to its last. runs.ts decides who
 // answers a message, and swarm.ts who does what in a swarm. Both get it done here.
@@ -69,6 +70,15 @@ export class Answer {
   readonly thread: Thread;
   readonly message: Message;
   session?: string;
+  /** Tokens it read and wrote so far, where its company says. */
+  read?: number;
+  written?: number;
+
+  /** Adds what one step of the answer used. An answer that uses tools asks its model several times. */
+  used(read: number | undefined, written: number | undefined): void {
+    if (Number.isFinite(read) && read! > 0) this.read = (this.read ?? 0) + read!;
+    if (Number.isFinite(written) && written! > 0) this.written = (this.written ?? 0) + written!;
+  }
 
   constructor(thread: Thread, message: Message) {
     this.thread = thread;
@@ -165,6 +175,8 @@ export async function perform(t: Task): Promise<Outcome> {
   // The account it starts with is the one it finishes with, also when the person switches meanwhile.
   const account = inUse(provider);
   let session: string | undefined;
+  /** When its model was first asked. Not set for one that wasn't ready, which used nothing. */
+  let began = 0;
   atWork.set(key, { ...t.rules, signal, answer: reply.id, account: accountKey(provider, account) });
   try {
     // Never start one that isn't signed in, or that would bill by the message.
@@ -172,6 +184,7 @@ export async function perform(t: Task): Promise<Outcome> {
     if (status.state !== "ready") throw new PersonError(status.help ?? `${PROVIDER_NAME[provider]} isn't set up yet. Open Accounts.`);
     // Have the browser and connections ready, so the first message can already use them.
     await connectedTools();
+    began = Date.now();
     await ADAPTERS[provider]({
       ...t.job(account),
       thread,
@@ -208,6 +221,22 @@ export async function perform(t: Task): Promise<Outcome> {
     }
     atWork.delete(key);
     letGo(key, reply.id);
+    if (began) {
+      noteUsage({
+        at: new Date().toISOString(),
+        provider,
+        account: accountKey(provider, account),
+        model: asked.modelName || asked.model || undefined,
+        thread: thread.id,
+        ms: Date.now() - began,
+        status: reply.status === "done" || reply.status === "stopped" ? reply.status : "failed",
+        ...(reply.limitReached ? { limit: true } : {}),
+        tools: reply.parts.filter((p) => p.type === "tool").length,
+        ...(out.read === undefined ? {} : { read: out.read }),
+        ...(out.written === undefined ? {} : { written: out.written }),
+        ...(reply.work ? { job: { stage: reply.work.stage, round: reply.work.round, ...(reply.work.version ? { version: reply.work.version } : {}), ...(reply.work.part ? { part: reply.work.part } : {}) } } : {}),
+      });
+    }
   }
   return { account, session };
 }

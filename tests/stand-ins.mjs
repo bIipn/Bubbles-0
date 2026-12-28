@@ -351,15 +351,17 @@ async function google(req, res, body, url) {
   }
   const send = sse(res);
   const chunk = (parts, finishReason) => ({ candidates: [{ index: 0, content: { role: "model", parts }, ...(finishReason ? { finishReason } : {}) }] });
+  // What Google says a request used, with its last piece.
+  const counted = { promptTokenCount: 11, candidatesTokenCount: 4, totalTokenCount: 15 };
   if (plan.say) {
     for (const piece of plan.say) {
       if (res.destroyed) return;
       send(null, chunk([{ text: piece }]));
       await wait(plan.slow ? 50 : 15);
     }
-    send(null, chunk([], "STOP"));
+    send(null, { ...chunk([], "STOP"), usageMetadata: counted });
   } else {
-    send(null, chunk([{ functionCall: { name: plan.shared ?? plan.tool, args: plan.args }, thoughtSignature: "c2lnbmF0dXJl" }], "STOP"));
+    send(null, { ...chunk([{ functionCall: { name: plan.shared ?? plan.tool, args: plan.args }, thoughtSignature: "c2lnbmF0dXJl" }], "STOP"), usageMetadata: counted });
   }
   res.end();
 }

@@ -36,6 +36,18 @@ If the app doesn't open at all, say which device, and what the screen showed.
 - [ ] Close the app and open it again. The chat is still there.
 - [ ] After the next release: the sidebar offers it, Switch works, the chat is still there.
 
+## Who is at work, and what was used
+
+- [ ] Send a model something that takes a while, such as "write a long story". Open Activity while it writes. It's listed with "Writing", and the seconds count up. The tab shows 1.
+- [ ] Ask one, in Ask first, to write a file. While its card waits, Activity says "Waiting for your answer".
+- [ ] Start a swarm, then open another chat and look at Activity. Every helper is listed with its job, and "Go there" opens the swarm's chat.
+- [ ] Press Stop on one of them. Only that one stops. With several at work, "Stop everyone" stops them all.
+- [ ] When they're done, they are under "Finished lately" with the time and how it ended.
+- [ ] Open Usage. Every model you used has today's answers and time. Say which models show tokens and which don't.
+- [ ] For Claude and ChatGPT, say whether a bar for the plan shows above the numbers after an answer, and whether its percent looks like the one in their own apps.
+- [ ] With two accounts for one model: answer once from each, switching by hand. "Split by version and account" shows both, and the one in use is marked.
+- [ ] On a phone: all six tabs fit in one row. Say so if the last one is cut off.
+
 ## A model on the computer itself
 
 On each computer, not on a phone. It needs a few GB of disk, and the first download takes a while.

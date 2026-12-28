@@ -99,6 +99,30 @@ The first three bring their own tools for files and commands. Gemini and Local a
 
 `BY_HAND` in `types.ts` lists the lines that only join At once, In turns and a swarm when the person turns them on. Local is the only one so far.
 
+### What was used, and who is at work
+
+`answers.ts` runs every answer, a plain one or a helper's in a swarm, so that is where one line is written when an answer ends (`noteUsage` in `usage.ts`). A line has the model, the account, the version by the name the screen shows, the chat's id, how long it took, how it ended, how many tools it used, its job if it was part of a swarm, and tokens read and written where the model says. Nothing of what was said. One file per month, `.app/usage/2026-12.jsonl`, a line of JSON each. An answer that never reached its model, because it wasn't signed in, writes no line.
+
+Where the tokens come from:
+
+| Model | From |
+| --- | --- |
+| Claude | `usage` on the `result` message. Read is input plus what was written to and read from its cache |
+| ChatGPT | `thread/tokenUsage/updated`, the `last` numbers |
+| Grok | `_meta.usage` on the result of `session/prompt` |
+| Gemini | `usageMetadata` on the last piece of each reply |
+| Local | `prompt_eval_count` and `eval_count` when Ollama says `done` |
+
+An answer that uses tools asks its model several times, and `Answer.used()` adds those up.
+
+`activity.ts` reads both panels from that:
+
+- `usageReport()`, behind `/api/usage`: for each model, today, the last 7 days and the last 30, the 30 days by version and by account, and the plan's bars as the model's tool last reported them (`limits` in `providers/common.ts`). It looks nothing up, because the panel asks every ten seconds: a month's lines are kept in memory until the file changes, and whether a model is ready comes from what the page already knows. Seconds are added up exactly and rounded once (`whole`).
+- `atWork()`: every answer with `status: "running"` in a chat that has a round going, with what its last part says it is doing (`asNow` in `shared/words.ts` turns "Ran npm test" into "Running npm test"), whether a card of it is waiting for the person, and its job in a swarm. `AppState.working` is its length, which is the number on the Activity tab.
+- `finishedLately()`: the last twelve lines of the last day, with how each ended. Both together are `/api/activity`.
+
+A helper that is waiting in line for its turn (`inLine` in `swarm.ts`) has no message yet, so it isn't listed.
+
 ## What GitHub does with a push
 
 `.github/workflows/build.yml`. Every job leaves a note that says what it found, and a failing step leaves the end of what it printed. They show on the commit's list of checks.

@@ -147,6 +147,16 @@ This is set under the message box:
 | Ask first | Asks before each change | Asks before clicking, typing or sending |
 | Hands-free | Works in the project's folder. Asks about anything it isn't sure of | Doesn't ask, except for anything a service marks as destructive |
 
+### Who is at work, and what they've used
+
+Two tabs at the top of every chat, next to Files.
+
+**Activity** lists every model that is writing an answer right now, in any chat: which one, what it is doing at this moment ("Running npm test", "Waiting for your answer"), for how long, and its job when it's part of a swarm ("Making version B"). Each has Stop and a button that takes you to its chat. The number on the tab is how many are at work. Below is what finished lately, and how it ended.
+
+**Usage** shows what each model has done from this app: answers, time at work, tools used, and tokens where the model says how many, for today, the last 7 days and the last 30. Above the numbers are the bars a company reports for your plan, where its tool reports them (Claude Code and Codex do). Those bars decide when a plan runs out, not the numbers below them. With more than one version or account, press "Split" to see the 30 days for each.
+
+Only what goes through Bubbles is counted. What you use in Claude's, ChatGPT's or Grok's own apps isn't, though it comes off the same plan. The count is kept on this computer, and holds who answered, when, for how long and how much. Nothing of what was said.
+
 ## Memory
 
 Every model reads and writes the same memory. It is plain Markdown, one fact per line, in a folder you can open. Edit it in the Memory panel or in any editor.
@@ -235,7 +245,7 @@ Press the phone at the top left, turn Devices on, and press "Pair a phone". Scan
     files/                where they work, unless you chose another folder
   commands/               your own / commands
   .accounts/              the sign-ins of any extra accounts
-  .app/                   settings, sign-ins and the chats themselves
+  .app/                   settings, sign-ins, the chats themselves, and the count of what was used
 ```
 
 Removing the app leaves this folder alone. To start over, close the app and move the folder away.

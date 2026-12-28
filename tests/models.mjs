@@ -79,7 +79,7 @@ const call = async (method, url, body) => {
 };
 
 /** Sends one message to one or more models and waits for every answer, saying yes or no along the way. */
-async function sayAll(providers, text, { how = "one", mode = "ask", thread, yes = true, again, goOn, wish, hands, during, values, model = "" } = {}) {
+async function sayAll(providers, text, { how = "one", mode = "ask", thread, yes = true, again, goOn, wish, hands, during, values, model = "", whileAsked } = {}) {
   // `model` picks which local model answers. The others use whatever their account does.
   const choices = providers.map((provider) => ({ provider, model: provider === "local" ? model : "" }));
   thread ??= (await call("POST", "/api/threads", { projectId: "general", how, choices, mode })).id;
@@ -101,6 +101,8 @@ async function sayAll(providers, text, { how = "one", mode = "ask", thread, yes 
       if (e.type === "message") started.push(e.message);
       if (e.type === "approval") {
         asked.push(e.approval.from ? `${e.approval.from} asks: ${e.approval.title}` : e.approval.title);
+        // Something to look at while the card is still open.
+        await whileAsked?.(e.approval);
         await call("POST", `/api/approvals/${e.approval.id}`, { decision: yes ? "allow" : "deny", values });
       }
       if (e.type === "swarm" && !e.running) {
@@ -582,6 +584,58 @@ try {
     const told = r.words.split("and this much of the chat:")[1];
     assert.match(told, /build known\.html[\s\S]*ready, with a title/);
     assert.doesNotMatch(told, /I looked at all of them|I went through it|here it is/);
+  });
+
+  section("usage and activity");
+  await report("every answer was written down, with the tokens where a model says how many", async () => {
+    const u = await call("GET", "/api/usage");
+    const counted = {};
+    for (const id of ids) {
+      const p = u.providers.find((x) => x.id === id);
+      assert.ok(p.today.answers > 0, `${id} answered`);
+      assert.deepEqual(p.today, p.month, "it all happened today");
+      assert.ok(p.today.tools > 0, `${id} used tools`);
+      // Split by version or by account, it's still the same answers.
+      const sum = (rows) => rows.reduce((n, r) => n + r.row.answers, 0);
+      assert.equal(sum(p.versions), p.month.answers, `${id}'s versions add up`);
+      if (p.accounts) assert.equal(sum(p.accounts), p.month.answers, `${id}'s accounts add up`);
+      if (p.accounts) assert.equal(p.accounts.filter((a) => a.inUse).length, 1, `one of ${id}'s accounts is in use`);
+      counted[id] = [p.today.read, p.today.written];
+    }
+    console.log(`        tokens read and written: ${JSON.stringify(counted)}`);
+    for (const id of ids) assert.ok(counted[id][0] > 0 && counted[id][1] > 0, `${id} says how many tokens it used`);
+    const lines = fs.readFileSync(path.join(root, ".app/usage", fs.readdirSync(path.join(root, ".app/usage"))[0]), "utf8");
+    assert.doesNotMatch(lines, /hello|Fact from|test-key/, "nothing of what was said is in it");
+  });
+  await report("whoever is at work shows up, with what it's doing, and can be stopped from there", async () => {
+    const id = ids[0];
+    const going = say(id, "slow");
+    const w = await until(async () => (await call("GET", "/api/activity")).now[0], "it to show up");
+    assert.deepEqual([w.provider, w.chat], [id, "slow"]);
+    assert.match(w.doing, /^(Starting|Thinking|Writing)$/);
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.equal((await call("GET", "/api/activity")).now[0].doing, "Writing");
+    assert.equal((await call("GET", "/api/state")).working, 1, "the number on the Activity tab");
+    await call("POST", `/api/threads/${w.thread}/stop`, { answer: w.id });
+    assert.equal((await going).status, "stopped");
+    const after = await call("GET", "/api/activity");
+    assert.deepEqual(after.now, []);
+    assert.equal((await call("GET", "/api/state")).working, 0);
+    assert.deepEqual([after.lately[0].provider, after.lately[0].status, after.lately[0].how, after.lately[0].chat], [id, "stopped", "stopped", "slow"]);
+  });
+  await report("one that waits for a yes says so, and a helper in a swarm says what its job is", async () => {
+    const id = ids.at(-1);
+    let seen;
+    await say(id, "write waited.txt hello", { whileAsked: async () => (seen = (await call("GET", "/api/activity")).now) });
+    assert.deepEqual(seen.map((w) => [w.provider, w.doing, w.asking]), [[id, "Waiting for your answer", true]]);
+    const jobs = new Set();
+    const watch = setInterval(() => call("GET", "/api/activity").then((a) => a.now.forEach((w) => w.job && jobs.add(w.job.replace(/version \w/, "version X"))), () => {}), 150);
+    await sayAll(ids.slice(0, 2), "build watched.html", { how: "swarm", mode: "auto" });
+    clearInterval(watch);
+    for (const job of ["planning the swarm", "making version X", "comparing the versions", "putting it together", "checking the result"]) assert.ok(jobs.has(job), `${job}, of ${[...jobs].join(", ")}`);
+    // And once they're done, what each of them did.
+    const did = new Set((await call("GET", "/api/activity")).lately.filter((f) => f.chat === "build watched.html").map((f) => f.how?.replace(/version \w/, "version X")));
+    for (const job of ["planned the swarm", "made version X", "compared the versions", "put it together", "checked the result"]) assert.ok(did.has(job), `${job}, of ${[...did].join(", ")}`);
   });
 
   if (bundle) {
