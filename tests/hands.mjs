@@ -133,7 +133,7 @@ for (const [what, text] of [["plain letters and signs", "Hello, World! 123 @#$%^
     const r = await act({ do: "type", text });
     assert.equal(r.error, undefined, r.error);
     const got = await typed(text);
-    if (got.ms > 400) slow.push(`${what}: all of it had arrived ${got.ms} ms after the helper said it was done`);
+    if (got.value === text && got.ms > 400) slow.push(`${what}: all of it had arrived ${got.ms} ms after the helper said it was done`);
     assert.equal(got.value, text);
   });
 }
@@ -217,37 +217,9 @@ await report("it opens a program by name", async () => {
   await (MAC ? run("/usr/bin/osascript", ["-e", 'tell application "TextEdit" to quit']) : run("taskkill", ["/IM", "notepad.exe", "/F"])).catch(() => {});
 });
 
-// Windows only: which way of typing gets every letter there. The one in use sends a key going down and never
-// coming up, and the same letter twice in a row was seen to arrive once.
-const ways = [];
-if (!MAC) {
-  const lib = require("@nut-tree-fork/libnut-win32/build/Release/libnut.node");
-  const robot = require("../helpers/computer/vendor/robotjs-win32-x64.node");
-  const sample = "Hello, bookkeeper!! 1100 aabbcc wörld ñ 你好 👍";
-  const each = async (fn) => {
-    for (let i = 0; i < sample.length; i++) await fn(sample.charCodeAt(i), sample.charCodeAt(i - 1));
-  };
-  for (const [name, type] of [
-    ["the mouse library's own typing", async () => lib.typeString(sample)],
-    ["key by key, as it is now", () => each((c) => robot.unicodeTap(c))],
-    ["key by key, with a pause before a letter that repeats", () => each(async (c, before) => (c === before && (await wait(60)), robot.unicodeTap(c)))],
-    ["key by key, with a pause after every letter", () => each(async (c) => (robot.unicodeTap(c), await wait(15)))],
-  ]) {
-    try {
-      await fresh();
-      await type();
-      const got = await typed(sample);
-      ways.push(`${got.value === sample ? "ok  " : "no  "} ${name}: ${got.value === sample ? "all of it" : JSON.stringify(got.value)}`);
-    } catch (e) {
-      ways.push(`no   ${name}: ${e.message}`);
-    }
-  }
-  console.log(`\n  Ways of typing ${JSON.stringify(sample)}\n  ${ways.join("\n  ")}\n`);
-}
-
 await browser.close().catch(() => {});
 close();
-const summary = `${where}, a screen of ${W} by ${H}${hello.missing.length ? `. Still to be allowed in System Settings: ${hello.missing.join(", ")}` : ""}\n\n${lines.join("\n")}${slow.length ? `\n\n${slow.join("\n")}` : ""}${ways.length ? `\n\nWays of typing on Windows:\n${ways.join("\n")}` : ""}`;
+const summary = `${where}, a screen of ${W} by ${H}${hello.missing.length ? `. Still to be allowed in System Settings: ${hello.missing.join(", ")}` : ""}\n\n${lines.join("\n")}${slow.length ? `\n\n${slow.join("\n")}` : ""}`;
 await note(failures ? "error" : "notice", failures ? `Working the screen on ${where}: ${failures} of ${lines.length} didn't work` : `Working the screen works on ${where}`, summary);
 console.log(failures ? `\n${failures} failed.\n` : "\nAll good.\n");
 process.exit(failures ? 1 : 0);

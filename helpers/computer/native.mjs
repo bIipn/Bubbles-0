@@ -80,14 +80,25 @@ export async function open() {
   };
 
   async function typeIt(text) {
+    let before;
     // Return is a key, not a character, so each line is typed on its own.
     for (const part of text.replace(/\r\n/g, "\n").split(/([\n\t]|\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}\p{Emoji_Modifier}]*)/u)) {
       if (part === "\n") lib.keyTap("return", []);
       else if (part === "\t") lib.keyTap("tab", []);
       else if (writer) {
-        for (let i = 0; i < part.length; i++) writer.unicodeTap(part.charCodeAt(i));
+        for (let i = 0; i < part.length; i++) {
+          const letter = part.charCodeAt(i);
+          // This sends each letter as a key going down that never comes up, and Windows takes the same one
+          // twice in a row for a single press: on a real PC "Hello" arrived as "Helo". A pause tells them apart.
+          if (letter === before) await wait(70);
+          writer.unicodeTap(letter);
+          before = letter;
+          await wait(4);
+        }
+        continue;
       } else if (/[\u{10000}-\u{10FFFF}]/u.test(part)) await paste(part);
       else if (part) lib.typeString(part);
+      before = undefined;
     }
   }
 

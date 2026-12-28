@@ -3,6 +3,10 @@
 What's written under a version's heading is what the app shows when it offers
 that version, and what its page on GitHub says. Plain sentences, newest first.
 
+## 0.4.1
+
+On Windows, a letter typed twice in a row now arrives twice. A model typing "Hello" into a program used to leave "Helo" behind. A real PC caught it.
+
 ## 0.4.0
 
 Bubbles now keeps itself up to date. When there's a newer version it says so in the sidebar, and one press switches to it in the open window. An update that doesn't work on your computer is taken back by itself.
