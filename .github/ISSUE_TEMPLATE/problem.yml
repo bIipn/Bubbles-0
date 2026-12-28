@@ -1,0 +1,20 @@
+name: Something isn't working
+description: Say what happened. The app's Check-up fills in the rest.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Anyone can read what you write here. The check-up report names no person, no computer and no address, but read it before you send it, and leave out anything from your chats you'd rather keep to yourself.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and what you expected to see.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Check-up report
+      description: In the app, open Check-up at the bottom of the sidebar and press "Copy the report". "Write up a problem" there fills this in for you.
+      render: text

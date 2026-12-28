@@ -64,7 +64,7 @@ for (const needed of ["https://claude.ai/install.ps1", "https://claude.ai/instal
 
 // Nothing that belongs to one kind of computer may be in it, so one build serves all of them. The parts
 // that move the mouse on a Mac and on Windows are the exception. All of them are in, and the helper picks.
-const HANDS = /^node_modules[\\/](@nut-tree-fork[\\/]libnut-(darwin|win32)|@hurdlegroup[\\/]robotjs[\\/]prebuilds[\\/]win32-x64)[\\/]/;
+const HANDS = /^(node_modules[\\/]@nut-tree-fork[\\/]libnut-(darwin|win32)[\\/]|helpers[\\/]computer[\\/]vendor[\\/]robotjs-win32-x64\.node$)/;
 const size = (dir) => fs.readdirSync(dir, { withFileTypes: true, recursive: true }).reduce((n, e) => n + (e.isFile() ? fs.statSync(path.join(e.parentPath, e.name)).size : 0), 0);
 const native = fs.readdirSync(out, { withFileTypes: true, recursive: true }).filter((e) => e.isFile() && /\.(node|so|dylib|dll|exe)$/.test(e.name)).map((e) => path.relative(out, path.join(e.parentPath, e.name))).filter((f) => !HANDS.test(f));
 if (native.length) {
@@ -76,7 +76,7 @@ if (fs.existsSync(path.join(out, ".next", "server", "route-cache"))) {
   console.error("\nThe build has a saved page in .next/server/route-cache, so the server has been writing into its own folder.\n");
   process.exit(1);
 }
-for (const needed of ["server.js", "helpers/computer/main.mjs", "node_modules/x11/package.json", "node_modules/jpeg-js/package.json", "node_modules/@nut-tree-fork/libnut-darwin/build/Release/libnut.node", "node_modules/@nut-tree-fork/libnut-win32/build/Release/libnut.node", "node_modules/@hurdlegroup/robotjs/prebuilds/win32-x64/@hurdlegroup+robotjs.node", "node_modules/@playwright/mcp/cli.js", "node_modules/playwright-core/package.json", "node_modules/@anthropic-ai/claude-agent-sdk/package.json", "node_modules/cross-spawn/package.json"]) {
+for (const needed of ["server.js", "helpers/computer/main.mjs", "node_modules/x11/package.json", "node_modules/jpeg-js/package.json", "node_modules/@nut-tree-fork/libnut-darwin/build/Release/libnut.node", "node_modules/@nut-tree-fork/libnut-win32/build/Release/libnut.node", "helpers/computer/vendor/robotjs-win32-x64.node", "node_modules/@playwright/mcp/cli.js", "node_modules/playwright-core/package.json", "node_modules/@anthropic-ai/claude-agent-sdk/package.json", "node_modules/cross-spawn/package.json"]) {
   if (!fs.existsSync(path.join(out, needed))) {
     console.error(`\nThe build is missing ${needed}.\n`);
     process.exit(1);

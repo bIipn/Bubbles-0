@@ -66,8 +66,5 @@
   "main": "desktop/main.cjs",
   "bin": {
     "bubbles": "bin/bubbles.mjs"
-  },
-  "optionalDependencies": {
-    "@hurdlegroup/robotjs": "0.12.3"
   }
 }

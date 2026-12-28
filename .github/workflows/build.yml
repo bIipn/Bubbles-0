@@ -116,7 +116,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -y -q rpm xvfb
       - name: Pack the downloads
-        run: node scripts/ci.mjs "Packing the app" npx electron-builder --config electron-builder.config.cjs ${{ matrix.flags }}
+        run: node scripts/ci.mjs "Packing the app" npx electron-builder --config electron-builder.config.cjs --publish never ${{ matrix.flags }}
         env:
           # Without these secrets the apps are built unsigned: they work, but Mac and Windows warn when one is downloaded by hand.
           CSC_LINK: ${{ runner.os == 'Windows' && secrets.WIN_CSC_LINK || secrets.CSC_LINK }}

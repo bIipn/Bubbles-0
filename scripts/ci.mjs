@@ -45,7 +45,8 @@ child.on("close", (code, signal) => {
     if (each.length > 9) note("error", `${title} failed on ${where}`, `${how}\n\nAnd ${each.length - 9} more:\n${each.slice(9).map((t) => t.split("\n")[1] ?? t).join("\n")}`);
     process.exit(code || 1);
   }
-  const lines = plain.split("\n").map((l) => l.trimEnd()).filter((l, i, all) => l || all[i - 1]);
-  note("error", `${title} failed on ${where}`, `${how}\n\n${lines.slice(-70).join("\n").slice(-6000)}`);
+  // The end is where the reason is. A note holds about 4,000 characters, so one endless line mustn't use them up.
+  const lines = plain.split("\n").map((l) => l.trimEnd()).filter((l, i, all) => l || all[i - 1]).map((l) => (l.length > 300 ? `${l.slice(0, 300)} …` : l));
+  note("error", `${title} failed on ${where}`, `${how}\n\n${lines.slice(-60).join("\n").slice(-3400)}`);
   process.exit(code || 1);
 });

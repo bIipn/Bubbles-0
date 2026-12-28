@@ -22,7 +22,10 @@ exports.default = async function afterPack(context) {
   // What moves the mouse is made for one system each. The others' stay out.
   const modules = path.join(resources, "server", "node_modules");
   if (system !== "darwin") fs.rmSync(path.join(modules, "@nut-tree-fork", "libnut-darwin"), { recursive: true, force: true });
-  if (system !== "win32") for (const other of ["@nut-tree-fork/libnut-win32", "@hurdlegroup"]) fs.rmSync(path.join(modules, other), { recursive: true, force: true });
+  if (system !== "win32") {
+    fs.rmSync(path.join(modules, "@nut-tree-fork", "libnut-win32"), { recursive: true, force: true });
+    fs.rmSync(path.join(resources, "server", "helpers", "computer", "vendor"), { recursive: true, force: true });
+  }
   if (system !== "linux") fs.rmSync(path.join(modules, "x11"), { recursive: true, force: true });
   // Electron's own sample app isn't part of this one.
   fs.rmSync(path.join(resources, "default_app.asar"), { force: true });

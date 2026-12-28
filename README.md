@@ -10,23 +10,39 @@ The eyes at the top say how things are going. They look around while a model thi
 
 ## Get it
 
+One line puts it on a computer and opens it. The same line brings an older install up to date.
+
+**Mac or Linux**, in Terminal:
+
+```
+curl -fsSL https://raw.githubusercontent.com/bIipn/Bubbles-0/main/install.sh | bash
+```
+
+**Windows**, in PowerShell:
+
+```
+irm https://raw.githubusercontent.com/bIipn/Bubbles-0/main/install.ps1 | iex
+```
+
+It picks the download for that computer from the [newest release](https://github.com/bIipn/Bubbles-0/releases/latest), checks it against the release's list of fingerprints, and installs it: in Applications on a Mac, for you alone on Windows, and as a package on Linux, which asks for your password. It needs macOS 13 or newer, Windows 10 or newer, or a 64-bit Linux desktop, with an Intel, AMD, Apple or ARM chip.
+
+The app opens to the chat. Press a model's name in the bottom left corner to set it up. One is enough to start.
+
+**Updates come by themselves.** The app looks for a newer version every few hours and fetches it. A line in the sidebar then says it's there, and one press switches to it, in the open window, without a new install. If an update doesn't work on your computer, the app goes back to the one before and says so. Check-up, at the bottom of the sidebar, has the switch to turn the looking off.
+
+**Or by hand.** Every release has the files themselves:
+
 | System | Download | Then |
 | --- | --- | --- |
-| Mac | `Bubbles-…-mac-arm64.dmg` for Apple chips, `…-mac-x64.dmg` for Intel. Built off a Mac, there is a `.zip` in its place | Move Bubbles to Applications and open it |
-| Windows | `Bubbles-Setup-…-x64.exe`. There is an `arm64` one, and a `.zip` that needs no installing | Run it |
-| Linux | `.AppImage`, `.deb`, `.rpm` or `.tar.gz`, each for x64 and arm64 | `chmod +x` and run the AppImage, or `sudo apt install ./Bubbles-….deb`, or `sudo dnf install ./Bubbles-….rpm` |
-| Anything with [Node](https://nodejs.org) 22.18 or newer | `bubbles-….tgz` | `npm install -g ./bubbles-….tgz`, then `bubbles` |
+| Mac | `Bubbles-mac-arm64.dmg` for Apple chips, `Bubbles-mac-x64.dmg` for Intel. There's a `.zip` of each | Move Bubbles to Applications and open it |
+| Windows | `Bubbles-Setup-windows-x64.exe`, or `-arm64`. There's a `.zip` of each that needs no installing | Run it |
+| Linux | `.AppImage`, `.deb`, `.rpm` or `.tar.gz`, each for Intel and for ARM chips | `sudo apt install ./Bubbles-linux-amd64.deb`, or `sudo dnf install ./Bubbles-linux-x86_64.rpm`, or `chmod +x` and run the AppImage |
+| Anything with [Node](https://nodejs.org) 22.18 or newer | `bubbles-npm.tgz` | `npm install -g https://github.com/bIipn/Bubbles-0/releases/latest/download/bubbles-npm.tgz`, then `bubbles` |
 
-It needs macOS 13 or newer, Windows 10 or newer, or a 64-bit Linux desktop.
-
-**The first time you open it.** Until the downloads are signed with a paid Apple and Windows certificate, both systems warn about them:
+A file downloaded by hand gets a warning the first time, because the apps aren't signed with a paid Apple or Windows certificate yet. The install lines above don't run into it.
 
 - **Mac:** it says Apple could not check the app. Open System Settings, then Privacy & Security, scroll down and press Open Anyway.
 - **Windows:** it says Windows protected your PC. Press More info, then Run anyway.
-
-"Building the downloads" below says how to sign them so the warnings go away.
-
-The app opens to the chat. Press a model's name in the bottom left corner to set it up. One is enough to start.
 
 ## Set up the models
 
@@ -211,7 +227,7 @@ Removing the app leaves this folder alone. To start over, close the app and move
 - **Pages can lie.** A web page or file can contain text written to trick a model into doing something you didn't ask for. In Ask first, you see each change before it happens.
 - **Folders can too.** Claude Code, Codex and Grok follow settings kept inside a project's folder. Only pick folders you trust.
 - **Gemini's free key.** Google may use what you send on it to improve its products. Keep private work off it.
-- **What it talks to.** The companies whose models you use, the services you connect, and the pages the shared browser opens. The app has no server of its own and sends nothing anywhere else.
+- **What it talks to.** The companies whose models you use, the services you connect, the pages the shared browser opens, and GitHub, where the desktop app looks for a newer version of itself. That look sends nothing about you, and Check-up has the switch for it. The app has no server of its own and sends nothing anywhere else.
 
 ## Giving it to other people
 
@@ -221,12 +237,17 @@ This is the arrangement Anthropic's rules allow for Claude: a person signing in 
 
 OpenAI, xAI and Google have their own terms for Codex, Grok Build and the Gemini API. This file isn't legal advice.
 
-Before giving the downloads to anyone, put a real website and contact address in `desktop/package.json` and `electron-builder.config.cjs`. The ones there end in `.invalid`, which is no site at all. The code has no license yet either, so the Linux packages say `UNLICENSED`. Pick one before you publish the source.
+Before telling other people about it, put a real contact address in `desktop/package.json` and `electron-builder.config.cjs`. The one there ends in `.invalid`, which is no address at all. The code has no license yet either, so the Linux packages say `UNLICENSED`, and nobody else is allowed to reuse the source. Pick one when you want that to change.
 
 ## If something isn't right
 
+Open **Check-up**, at the bottom of the sidebar. It looks this device over and says what needs fixing. Its report names no person, no computer and no address, so it can be copied into a message, or sent with "Write up a problem", which opens a new issue on GitHub with the report filled in. From Terminal, `bubbles check` prints the same.
+
 | What you see | What to do |
 | --- | --- |
+| "0.4.1 didn't work here" in the sidebar | The update was taken back and you're on the version before, with nothing lost. Check-up says why, and has "Try it again" |
+| An update "needs a fresh install" | The app around the screen changed too. Paste the install line from Check-up. Your chats and sign-ins stay |
+| After a fresh install, a model can't see or work your Mac's screen any more | macOS ties its permission to the app as it was installed. Open System Settings, Privacy & Security, and turn Bubbles on again under Screen & System Audio Recording and under Accessibility. Updates from inside the app don't do this |
 | A model says "Set up" or "Sign in" | Press it. The app notices when you come back from the terminal window |
 | ChatGPT won't start on Windows and mentions the sandbox | Run `codex` once in PowerShell and choose the sandbox it recommends |
 | "The shared browser needs Google Chrome or Microsoft Edge" | Install one, or choose "In the cloud" |
@@ -249,6 +270,8 @@ npm start            in a browser, at http://127.0.0.1:4141
 npm run app          in its own window
 ```
 
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says how the parts fit, how an update reaches a device, and what GitHub does with every push. [docs/TESTING.md](docs/TESTING.md) is the list of things to try on each device.
+
 ```
 src/shared/       types and wording used on both sides
 src/components/   the screen
@@ -268,9 +291,14 @@ src/server/
   google.ts       the one Google sign-in
   privacy.ts      blanks out private boxes before a model reads a page
   providers/      one file per model
+  checkup.ts      looks a device over, and writes the report
 helpers/computer/ a small program of its own that sees the screen and moves the mouse
-desktop/          the desktop app: it starts the server and shows it in a window
-scripts/          what builds and packs it
+desktop/          the desktop app: it starts the server, shows it in a window, and keeps it up to date
+  updater.cjs     finds, fetches and checks an update, and falls back
+  pack.cjs        the one file an update is
+scripts/          what builds, packs, tries and releases it
+install.sh        the install line for Mac and Linux
+install.ps1       the install line for Windows
 ```
 
 | Command | What it does |
@@ -282,6 +310,9 @@ scripts/          what builds and packs it
 | `npm run bundle` | Builds that server into `.next/standalone` |
 | `npm run dist` | Packs the desktop app for the system you run it on, into `dist/` |
 | `npm run pack:npm` | Makes the `.tgz` that installs the `bubbles` command |
+| `npm run pack:server` | Makes `bubbles-server.pack`, the file an installed app fetches as an update |
+| `npm run smoke` | Opens the packed app as a person would and checks it comes up. `-- --update --bad` also has it update itself, and take back two updates that don't work |
+| `npm run release -- patch` | Writes the next version number everywhere. Pushed to main, GitHub builds and releases it |
 
 To add a model, write a file in `providers/` that takes a `Job` and writes to its `Answer`, then list it in `runs.ts`, `status.ts` and `types.ts`.
 
@@ -289,13 +320,21 @@ To add a model, write a file in `providers/` that takes a `Job` and writes to it
 
 ### Building the downloads
 
-`npm run dist` makes the Mac downloads on a Mac, the Windows ones on Windows and the Linux ones on Linux. `.github/workflows/release.yml` does all three on GitHub's computers and attaches them to a release when you push a tag such as `v0.3.0`.
+GitHub does it. Every push is checked on Mac, Windows and Linux machines, packed for each system, opened, updated and installed there. A push to main whose version has no release yet is released, and every installed app offers it. To release:
 
-Signing is what removes the warnings on first open. It needs things only you can get:
+```
+npm run release -- patch     0.4.0 becomes 0.4.1, everywhere it's written
+```
 
-- **Mac:** an Apple Developer membership. Add the secrets `CSC_LINK` and `CSC_KEY_PASSWORD` (a Developer ID Application certificate), and `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` so Apple notarizes it.
-- **Windows:** a code-signing certificate. Add `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD`.
+Then say what's new under that version in `CHANGELOG.md`, commit, and push to main. The app shows those words when it offers the update.
 
-Without them the workflow still builds everything, unsigned.
+`npm run dist` packs the downloads by hand: the Mac ones on a Mac, the Windows ones on Windows, the Linux ones on Linux.
 
-The Mac and Windows apps can also be packed on Linux, which is how the first ones were made: `ELECTRON_ZIPS` names a folder of Electron's own downloads, and `RCODESIGN` the path of `rcodesign`, which gives the Mac app the plain signature Apple chips need to start it. A `.dmg` can only be made on a Mac. The Windows installer needs Wine on that computer, with its 32-bit part (`wine32` on Ubuntu), because the packer runs the new installer once to have it write its uninstaller.
+Signing is what removes the warning on a file downloaded by hand. It needs things only you can get, added as secrets on the repository:
+
+- **Mac:** an Apple Developer membership. `CSC_LINK` and `CSC_KEY_PASSWORD` (a Developer ID Application certificate), and `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` so Apple notarizes it. A signed Mac app also keeps its screen permissions through a fresh install.
+- **Windows:** a code-signing certificate. `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD`.
+
+Without them everything is still built, unsigned.
+
+The Mac and Windows apps can also be packed on Linux: `ELECTRON_ZIPS` names a folder of Electron's own downloads, and `RCODESIGN` the path of `rcodesign`, which gives the Mac app the plain signature Apple chips need to start it. A `.dmg` can only be made on a Mac. The Windows installer needs Wine on that computer, with its 32-bit part (`wine32` on Ubuntu), because the packer runs the new installer once to have it write its uninstaller.

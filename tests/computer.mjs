@@ -75,12 +75,18 @@ await new Promise((r) => setTimeout(r, 700));
 const at = await page.evaluate(() => ({ x: screenX + (outerWidth - innerWidth) / 2, y: screenY + outerHeight - innerHeight }));
 
 await report("it sees the screen, at a size a model can take", async () => {
-  const r = await ask({ do: "look", most: 1024 });
+  // A slow machine may not have drawn the page yet, so it looks until the page is there.
+  let r, red, green;
+  for (let i = 0; i < 40; i++) {
+    r = await ask({ do: "look", most: 1024 });
+    const { data } = jpeg.decode(Buffer.from(r.jpeg, "base64"));
+    const spot = (x, y) => [...data.subarray((Math.round((y * 640) / 800) * 1024 + Math.round((x * 1024) / 1280)) * 4).subarray(0, 3)];
+    [red, green] = [spot(at.x + 840, at.y + 160), spot(at.x + 300, at.y + 450)];
+    if (red[0] > 200 && red[1] < 60 && green[1] > 70 && green[0] < 60) break;
+    await new Promise((ok) => setTimeout(ok, 250));
+  }
   assert.deepEqual([r.width, r.height], [1024, 640]);
   assert.match(r.title, /Trial page/);
-  const { data } = jpeg.decode(Buffer.from(r.jpeg, "base64"));
-  const spot = (x, y) => [...data.subarray((Math.round((y * 640) / 800) * 1024 + Math.round((x * 1024) / 1280)) * 4).subarray(0, 3)];
-  const [red, green] = [spot(at.x + 840, at.y + 160), spot(at.x + 300, at.y + 450)];
   assert.ok(red[0] > 200 && red[1] < 60, `red box: ${red}`);
   assert.ok(green[1] > 70 && green[0] < 60, `green page: ${green}`);
 });

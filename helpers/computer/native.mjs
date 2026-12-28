@@ -19,8 +19,8 @@ const KEY = { enter: "return" };
 export async function open() {
   if (!MAC && process.arch !== "x64") throw new Error("Working this computer isn't possible yet on Windows with an ARM chip. The browser is.");
   const lib = require(MAC ? "@nut-tree-fork/libnut-darwin/build/Release/libnut.node" : "@nut-tree-fork/libnut-win32/build/Release/libnut.node");
-  // That library only types plain English letters on Windows. This one types anything.
-  const writer = MAC ? undefined : require("@hurdlegroup/robotjs/prebuilds/win32-x64/@hurdlegroup+robotjs.node");
+  // That library only types plain English letters on Windows. This one types anything. It's kept beside this file: see vendor/README.md.
+  const writer = MAC ? undefined : require("./vendor/robotjs-win32-x64.node");
   lib.setMouseDelay(8);
   lib.setKeyboardDelay(6);
   const dir = MAC ? await fs.mkdtemp(path.join(os.tmpdir(), "bubbles-screen-")) : "";

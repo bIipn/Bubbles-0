@@ -30,7 +30,6 @@ const config: NextConfig = {
             "node_modules/@playwright/mcp/**", "node_modules/playwright/**", "node_modules/playwright-core/**",
             "helpers/**", "node_modules/x11/{lib/**,package.json,LICENSE}", "node_modules/jpeg-js/**",
             "node_modules/@nut-tree-fork/libnut-{darwin,win32}/{package.json,LICENSE*,build/Release/*.{node,dll}}",
-            "node_modules/@hurdlegroup/robotjs/{package.json,LICENSE*,prebuilds/win32-x64/**}",
           ],
         },
         // Each person uses their own Claude Code. The copy that comes with the SDK is left out, and so are picture tools nothing here uses.
