@@ -723,6 +723,10 @@ try {
     });
   }
 
+  // Everything above is ordinary use: answers, stops, refusals, used-up plans. Each has a sentence of its own.
+  // Anything the app could only call "a problem" would be listed by the check-up, and nothing should be.
+  await report("nothing went wrong that the app had no sentence for", async () => assert.deepEqual((await call("GET", "/api/checkup")).problems, []));
+
   await report("no model's server was ever sent a password", async () => {
     const sent = JSON.stringify(log);
     for (const s of [...SECRETS, "test-key", "GOCSPX-test", google.state.refresh, "access-"].filter(Boolean)) assert.ok(!sent.includes(s), s);

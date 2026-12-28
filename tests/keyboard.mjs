@@ -315,6 +315,10 @@ try {
       await checked(page, "the Check-up panel on a phone");
     }),
   );
+
+  console.log("\nafterwards");
+  // Pages were opened, reloaded and closed in the middle of asking the app things. None of that is a problem to report.
+  await report("Check-up has nothing to say went wrong", async () => assert.deepEqual((await call("GET", "/api/checkup")).problems, []));
 } catch (e) {
   failures++;
   console.error(e);
