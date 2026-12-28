@@ -27,6 +27,7 @@
     "test:computer": "node tests/computer.mjs",
     "test:hands": "node tests/hands.mjs",
     "test:local": "node tests/real-local.mjs",
+    "test:copilot": "node tests/real-copilot.mjs",
     "bundle": "node scripts/bundle.mjs",
     "app": "npm run bundle && electron desktop",
     "dist": "npm run bundle && node scripts/pack-app.mjs",

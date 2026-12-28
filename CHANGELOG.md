@@ -3,6 +3,18 @@
 What's written under a version's heading is what the app shows when it offers
 that version, and what its page on GitHub says. Plain sentences, newest first.
 
+## 0.7.0
+
+Copilot: a sixth line. It runs through GitHub's own Copilot CLI, on your GitHub Copilot plan, the free one included. There is no key to paste: open Accounts, press Install Copilot CLI, then Sign in.
+
+It answers in a chat like the others. It reads and writes the project's files, and uses the shared memory, your connections and the browser. It asks before every command, in Hands-free too, apart from a plain look inside the project such as ls or git status. It only joins At once, In turns and a swarm when you turn it on yourself. Option or Alt and 6 switches to it.
+
+Answers count against your Copilot plan's monthly allowance. If you turned on additional usage in your GitHub settings, GitHub charges for what goes over it. Bubbles can't see that setting, so Accounts says so and links to it. GitHub calls this way of running Copilot a preview, so it may change.
+
+Safer, for every model: a command that gets to the place where your sign-ins and keys are kept by a roundabout path is now refused before you are asked. That covers a link in the project that leads there, a pattern such as .a*, and going to another folder first. Testing found the gap, with a link put in a project on purpose: Claude could read Bubbles' saved keys through it without asking, and Claude and Grok after a yes to a question that didn't show where the command led. It took a link inside a project that points at Bubbles' own folder.
+
+"Yes, always" for edits no longer covers a file in the project that is a link to somewhere outside it.
+
 ## 0.6.0
 
 Two new tabs at the top of every chat: Activity and Usage.

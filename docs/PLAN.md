@@ -24,20 +24,36 @@ Left for later:
 - The count is by this computer. A second computer of the same person counts its own.
 - Grok Build and Gemini report no plan limit, so they have no bars.
 
-## 3. More models you sign in to, with no keys
+## 3. More models you sign in to, with no keys: Copilot done in 0.7.0
 
-Other companies' own agent tools, each with its own sign-in on its own page, run the way Grok Build is: over the Agent Client Protocol (ACP). Candidates, to be checked one by one before any is added:
+GitHub Copilot is the sixth line. It runs through GitHub's own Copilot CLI over the Agent Client Protocol (ACP), signed in by the person, on their Copilot plan, the free one included. See "Copilot" in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+What adding it taught, for the next one:
+
+- A tool's rules for files may not reach its commands. Copilot's don't, so the app now looks at every command itself (`reach.ts`), for every model.
+- A tool may show a step by words the model wrote. Copilot shows a command by its text, so what a step is called is never taken as proof of what it is.
+- A tool's own way of working hands-free may run things nobody sees. Copilot's does, so it isn't used.
+
+Each of those was found by trying the real tool against a stand-in, before any account was involved. The next tool gets the same three questions first.
+
+Left for later, for Copilot:
+
+- Everything that takes a real GitHub account: [TESTING.md](TESTING.md) has the list. Two accounts side by side is the likeliest to need work.
+- The bars for the plan. Copilot CLI shows its allowance with a command of its own, not over ACP.
+- One card where there are now two, when a command reads a file outside the project: Copilot asks about the file, then about the command.
+- Its command fence (`--sandbox`), where a computer supports it, as a second line behind the app's own check.
+
+Other candidates, to be checked one by one before any is added:
 
 | Tool | Starts with | To check |
 | --- | --- | --- |
-| GitHub Copilot CLI | `copilot --acp --stdio` | Plans it runs on (there is a free one), whether another app may run it |
 | Qwen Code | `qwen --acp` | Its free allowance, sign-in |
 | Mistral Vibe | `vibe-acp` | The same |
 | OpenCode, Kiro, Kimi, Cursor, others | `opencode acp`, `kiro-cli acp`, … | The same |
 
 The rule for each: it is only added if its own terms let another app run it on the person's sign-in, and it never bills a key by itself. Gemini's command-line tool is out: Google ended its account sign-in in June 2026 and doesn't allow other software to use it, so Gemini stays on the free key.
 
-Needs: the ACP part of `providers/grok.ts` made into a shared client, and a short list of agents (`providers/agents.ts`). The row of sockets already copes with any number of models.
+Needs: what `providers/grok.ts` and `providers/copilot.ts` share made into one ACP client, and a short list of agents (`providers/agents.ts`). The row of sockets already copes with any number of models.
 
 ## 4. Swarms that pick who does what
 

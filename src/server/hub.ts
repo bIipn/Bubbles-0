@@ -412,6 +412,15 @@ function sameSecret(given: string): boolean {
 
 /** When each seat last asked what tools a chat has. */
 const lastListed = once("tools-listed", () => new Map<string, number>());
+/** The names of the tools each seat was given then. */
+const lastOffered = once("tools-offered", () => new Map<string, Set<string>>());
+
+/**
+ * True when a tool by this name is one this chat's hub gave that seat. A model's
+ * own tool says in its own words what a step is, and some of those words are the
+ * model's. That a name is on this list is the one thing a model can't make up.
+ */
+export const wasOffered = (threadId: string, seat: string, tool: string): boolean => lastOffered.get(workKey(threadId, seat))?.has(tool) === true;
 
 /** Waits until a model has loaded the tools here, so its first move can already use them. */
 export async function toolsLoaded(threadId: string, seat: string, since: number, longest = 4000): Promise<void> {
@@ -440,6 +449,7 @@ export async function serveHub(req: Request): Promise<Response> {
   const server = new Server({ name: "bubbles", version: VERSION }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     const tools = await listForModel({ thread, provider, seat });
+    lastOffered.set(workKey(thread.id, seat), new Set(tools.map((t) => t.name)));
     lastListed.set(workKey(thread.id, seat), Date.now());
     return { tools };
   });

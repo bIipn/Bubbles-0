@@ -6,13 +6,15 @@ import path from "node:path";
 import readline from "node:readline";
 import type { Limit, ProviderId, Step } from "../../shared/types.ts";
 import { HOME_VARIABLE, MAIN, accountsOf, homeFor, inUse } from "../accounts.ts";
-import { APP, once } from "../files.ts";
+import { APP, isPrivate, once, realOf } from "../files.ts";
+import { reachOf } from "../reach.ts";
+import type { Reach } from "../reach.ts";
 import { getSettings } from "../store.ts";
 import { WINDOWS, plainEnv } from "../system.ts";
 
 // ── Finding and starting the command-line tools ─────────────────────────────
 
-type Tool = "claude" | "chatgpt" | "grok";
+type Tool = "claude" | "chatgpt" | "grok" | "copilot";
 const home = os.homedir();
 const local = process.env.LOCALAPPDATA;
 const LOOK_IN = [
@@ -28,13 +30,14 @@ const LOOK_IN = [
     : ["/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin", "/snap/bin"]),
 ].filter((d): d is string => Boolean(d));
 
-const PROGRAM: Record<Tool, string> = { claude: "claude", chatgpt: "codex", grok: "grok" };
+const PROGRAM: Record<Tool, string> = { claude: "claude", chatgpt: "codex", grok: "grok", copilot: "copilot" };
 
 /** Installed with npm on Windows, a tool is a small script that starts the real program. Find that program. */
 const BEHIND_SCRIPT: Record<Tool, string[]> = {
   claude: ["@anthropic-ai/claude-code/bin/claude.exe"],
   chatgpt: ["x64", "arm64"].map((cpu) => `@openai/codex/node_modules/@openai/codex-win32-${cpu}/vendor/${cpu === "x64" ? "x86_64" : "aarch64"}-pc-windows-msvc/bin/codex.exe`),
   grok: ["@xai-official/grok/bin/grok-native.exe", "@xai-official/grok/bin/grok.exe"],
+  copilot: ["x64", "arm64"].flatMap((cpu) => [`@github/copilot/node_modules/@github/copilot-win32-${cpu}/copilot.exe`, `@github/copilot-win32-${cpu}/copilot.exe`]),
 };
 
 export function findProgram(provider: Tool): string | undefined {
@@ -75,7 +78,7 @@ export function runTool(command: string, args: string[], env: Record<string, str
 export const TERMINAL = WINDOWS ? "PowerShell" : "Terminal";
 
 /** The companies' own ways to install and sign in to their tools, word for word. */
-export const COMMANDS: Record<Tool, { install: string; signIn: string; signOut: string; update: string }> = {
+export const COMMANDS: Record<Tool, { install: string; signIn: string; signOut?: string; update: string }> = {
   claude: {
     install: WINDOWS ? "irm https://claude.ai/install.ps1 | iex" : "curl -fsSL https://claude.ai/install.sh | bash",
     signIn: "claude auth login",
@@ -94,9 +97,15 @@ export const COMMANDS: Record<Tool, { install: string; signIn: string; signOut: 
     signOut: "grok logout",
     update: "grok update",
   },
+  // From GitHub's page "Installing GitHub Copilot CLI". It has no command that signs out: that is /logout inside it.
+  copilot: {
+    install: WINDOWS ? "winget install GitHub.Copilot" : "curl -fsSL https://gh.io/copilot-install | bash",
+    signIn: "copilot login",
+    update: "copilot update",
+  },
 };
 
-const TOOL_NAME: Record<Tool, string> = { claude: "Claude Code", chatgpt: "Codex", grok: "Grok Build" };
+const TOOL_NAME: Record<Tool, string> = { claude: "Claude Code", chatgpt: "Codex", grok: "Grok Build", copilot: "Copilot CLI" };
 const LABEL = { install: "Install", signIn: "Sign in", signOut: "Sign out", update: "Update" };
 type What = keyof typeof LABEL;
 
@@ -113,7 +122,7 @@ export function forAccount(command: string, tool: Tool, account: string, windows
 
 const aboutAccount = (what: What) => what === "signIn" || what === "signOut";
 const stepId = (tool: Tool, what: What, account: string) => (account === MAIN || !aboutAccount(what) ? `${tool}:${what}` : `${tool}:${what}:${account}`);
-const commandFor = (tool: Tool, what: What, account: string) => (aboutAccount(what) ? forAccount(COMMANDS[tool][what], tool, account) : COMMANDS[tool][what]);
+const commandFor = (tool: Tool, what: What, account: string) => (aboutAccount(what) ? forAccount(COMMANDS[tool][what] ?? "", tool, account) : (COMMANDS[tool][what] ?? ""));
 
 export function step(tool: Tool, what: What, account = inUse(tool)): Step {
   return { id: stepId(tool, what, account), label: aboutAccount(what) ? LABEL[what] : `${LABEL[what]} ${TOOL_NAME[tool]}`, command: commandFor(tool, what, account) };
@@ -127,7 +136,7 @@ export function allSteps(): Record<string, string> {
   const tools = Object.keys(COMMANDS) as Tool[];
   const whats = Object.keys(LABEL) as What[];
   return {
-    ...Object.fromEntries(tools.flatMap((t) => accountsOf(t).flatMap((a) => whats.map((w) => [stepId(t, w, a.id), commandFor(t, w, a.id)])))),
+    ...Object.fromEntries(tools.flatMap((t) => accountsOf(t).flatMap((a) => whats.filter((w) => COMMANDS[t][w]).map((w) => [stepId(t, w, a.id), commandFor(t, w, a.id)])))),
     "local:install": OLLAMA_INSTALL,
   };
 }
@@ -135,7 +144,8 @@ export function allSteps(): Record<string, string> {
 /** Signs an account out with its tool's own command, so that nothing of it stays behind, not even in a Mac's keychain. */
 export async function signOut(tool: Tool, account: string): Promise<void> {
   const program = findProgram(tool);
-  if (program) await runTool(program, COMMANDS[tool].signOut.split(" ").slice(1), toolEnv(tool, account)).catch(() => {});
+  const command = COMMANDS[tool].signOut;
+  if (program && command) await runTool(program, command.split(" ").slice(1), toolEnv(tool, account)).catch(() => {});
 }
 
 /**
@@ -150,6 +160,8 @@ const BILLS_SEPARATELY: Record<ProviderId, string[]> = {
   gemini: [],
   // Ollama's servers bill for what they use. This app only uses Ollama on the person's own computers.
   local: ["OLLAMA_API_KEY"],
+  // A model provider of the person's own, with its own key. copilot.ts keeps the whole family of these out.
+  copilot: ["COPILOT_PROVIDER_API_KEY", "COPILOT_PROVIDER_BEARER_TOKEN", "COPILOT_PROVIDER_API_KEY_COMMAND"],
 };
 const EVERY_KEY = Object.values(BILLS_SEPARATELY).flat();
 
@@ -161,7 +173,7 @@ export const payPerUse = (tool: string, plan: string): string =>
   `${tool} is signed in with a pay-per-use key, which bills for every message. Sign in with your ${plan} account to use your plan, or choose below to use the key.`;
 
 /** Sign-ins handed over by a setting. They'd win over the account that was picked. */
-const SIGN_IN_SETTINGS = ["CLAUDE_CODE_OAUTH_TOKEN", "CODEX_ACCESS_TOKEN"];
+const SIGN_IN_SETTINGS = ["CLAUDE_CODE_OAUTH_TOKEN", "CODEX_ACCESS_TOKEN", "COPILOT_GITHUB_TOKEN"];
 
 /** What a tool is started with: this computer's own settings, less what it shouldn't get, and the folder of the account to use. */
 export function toolEnv(provider: ProviderId, account = inUse(provider)): Record<string, string> {
@@ -178,8 +190,11 @@ const SIGN_IN_FILES: Record<Tool, string[]> = {
   claude: [".credentials.json"],
   chatgpt: ["auth.json"],
   grok: ["auth.json", "auth-xai-subscription-token.json", "mcp_credentials.json"],
+  // Where Copilot CLI keeps a sign-in when the computer has no keychain for it, and the services it was connected to
+  // with their sign-ins.
+  copilot: ["config.json", "mcp-config.json", "mcp-oauth-config"],
 };
-const USUAL: Record<Tool, string> = { claude: ".claude", chatgpt: ".codex", grok: ".grok" };
+const USUAL: Record<Tool, string> = { claude: ".claude", chatgpt: ".codex", grok: ".grok", copilot: ".copilot" };
 
 /** Every folder a tool keeps an account in: the usual one, one set for this computer, and the extra ones. */
 function toolFolders(tool: Tool): string[] {
@@ -201,6 +216,45 @@ const secretPaths = (): string[] => [
   path.join(home, ".ssh"),
   ...(Object.keys(SIGN_IN_FILES) as Tool[]).flatMap((tool) => toolFolders(tool).flatMap((dir) => SIGN_IN_FILES[tool].map((f) => path.join(dir, f)))),
 ];
+
+/** A rule for one path: true when it is in one of the places where sign-ins and keys are kept, by its real location too. */
+function keeper(): (full: string) => boolean {
+  const places = privatePlaces().map((p) => p.path);
+  return (full) => {
+    if (isPrivate(full)) return true;
+    const real = realOf(full);
+    return [full, real].some((f) => places.some((p) => f === p || f.startsWith(p + path.sep)));
+  };
+}
+
+/** True for a file in one of the places where sign-ins and keys are kept: this app's, and each tool's own. */
+export const keptPrivate = (full: string): boolean => keeper()(full);
+
+/** True when a command spells out one of those places. */
+function namesPrivate(command: string): boolean {
+  const places = privatePlaces().map((p) => p.path);
+  return places.some((p) => command.includes(p) || (p.startsWith(home) && command.includes(`~${p.slice(home.length)}`)));
+}
+
+/**
+ * What a command could reach, from its words: see reach.ts. "private" is for a
+ * command that gets to the sign-ins and keys by any path. Every model's
+ * commands are put through this before anyone is asked, so that a yes to
+ * `cat link.json` can't hand over a key the person never saw named.
+ */
+export function reachOfCommand(command: string, folder: string, look?: string[], from?: string): Reach {
+  try {
+    if (namesPrivate(command)) return "private";
+    return reachOf(command, { folder, look, from, kept: keeper(), windows: WINDOWS });
+  } catch (e) {
+    // A command this can't make sense of is for the person to judge, like any other it isn't sure about.
+    console.warn("A command couldn't be looked through:", (e as Error).message);
+    return "unsure";
+  }
+}
+
+/** What a model is told when its command was refused for that. */
+export const KEPT_PRIVATE = "That is where sign-ins and keys are kept. No model here may open it.";
 
 /**
  * How a rule names a full path. Claude Code wants a leading // and, on Windows,
@@ -261,10 +315,16 @@ export class RpcProcess {
   private waiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
   private lastWords = "";
   private name: string;
+  /** Done once the program has really gone, which is a moment after it is told to. */
+  private gone: Promise<void>;
 
   constructor(name: string, command: string, args: string[], env: Record<string, string>) {
     this.name = name;
     this.child = startTool(command, args, { env: env as NodeJS.ProcessEnv, stdio: ["pipe", "pipe", "pipe"] });
+    this.gone = new Promise((done) => {
+      this.child.once("exit", () => done());
+      this.child.once("error", () => done());
+    });
     this.child.stderr!.on("data", (d: Buffer) => {
       this.lastWords = (this.lastWords + d.toString()).slice(-3000);
     });
@@ -334,9 +394,11 @@ export class RpcProcess {
     this.write({ method, params });
   }
 
-  close(): void {
+  /** Stops the program. For whoever is about to remove its files: the answer comes once it has gone, or after three seconds. */
+  close(): Promise<void> {
     this.child.kill();
     this.end("closed");
+    return Promise.race([this.gone, new Promise<void>((done) => setTimeout(done, 3000).unref?.())]);
   }
 }
 

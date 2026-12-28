@@ -13,7 +13,7 @@ const { closePrograms } = await import("../src/server/providers/common.ts");
 
 const found = await checkup();
 console.log(`${found.report}\n`);
-const ready = found.lines.filter((l) => ["Claude", "ChatGPT", "Grok", "Gemini"].includes(l.name) && l.state === "good").length;
+const ready = found.lines.filter((l) => ["Claude", "ChatGPT", "Grok", "Gemini", "Local models", "Copilot"].includes(l.name) && l.state === "good").length;
 console.log(ready ? "One model is enough to start. The rest can wait.\n" : "Set up at least one model, then run this again.\n");
 
 // On GitHub, what a real Mac, PC or Linux machine says is kept as a note on the run.

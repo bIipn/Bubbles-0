@@ -6,6 +6,7 @@ import { PersonError } from "@/server/files";
 import { body, route } from "@/server/http";
 import { restartCodex } from "@/server/providers/codex";
 import { signOut } from "@/server/providers/common";
+import { copilotSignOut, restartCopilot } from "@/server/providers/copilot";
 import { restartGrok } from "@/server/providers/grok";
 import { allStatuses, forgetStatus, statusOf } from "@/server/status";
 
@@ -25,6 +26,7 @@ function known(provider: string | undefined): Exclude<ProviderId, "local"> {
 function letGo(): void {
   restartCodex();
   restartGrok();
+  restartCopilot();
 }
 
 /** Adds an account and switches to it. */
@@ -56,7 +58,8 @@ export const DELETE = route(async (req, params) => {
   if (!id || id === MAIN) throw new PersonError("The first account can't be removed here. Sign it out instead.");
   if (isAnswering(provider, id)) throw new PersonError("That account is writing an answer. Wait for it to finish, or stop it first.", 409);
   letGo();
-  if (provider !== "gemini") await signOut(provider, id);
+  if (provider === "copilot") await copilotSignOut(id);
+  else if (provider !== "gemini") await signOut(provider, id);
   dropAccount(provider, id);
   forgetStatus(provider, id);
   return allStatuses();

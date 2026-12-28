@@ -4,6 +4,7 @@ import { accountInfo, accountKey, inUse, noteAccount } from "./accounts.ts";
 import { once } from "./files.ts";
 import { claudeStatus } from "./providers/claude.ts";
 import { codexStatus } from "./providers/codex.ts";
+import { copilotStatus } from "./providers/copilot.ts";
 import { limits } from "./providers/common.ts";
 import { geminiStatus } from "./providers/gemini.ts";
 import { grokStatus } from "./providers/grok.ts";
@@ -15,6 +16,7 @@ const CHECK: Record<ProviderId, (account: string) => Promise<ProviderStatus>> = 
   grok: grokStatus,
   gemini: geminiStatus,
   local: localStatus,
+  copilot: copilotStatus,
 };
 
 /** How long a check is good for. A local model can be downloaded or removed at any moment, and asking again costs nothing. */

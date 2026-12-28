@@ -19,6 +19,7 @@
   --grok: light-dark(#6b3aa6, #c09bef);
   --gemini: light-dark(#1d5bbe, #84b0f8);
   --local: light-dark(#86610a, #e0bd4a);
+  --copilot: light-dark(#a3246b, #f48fc4);
   --on-cord: light-dark(#ffffff, #0e1813);
 
   --text: "Barlow", system-ui, sans-serif;
@@ -36,6 +37,7 @@
 [data-model="grok"] { --cord: var(--grok); }
 [data-model="gemini"] { --cord: var(--gemini); }
 [data-model="local"] { --cord: var(--local); }
+[data-model="copilot"] { --cord: var(--copilot); }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }

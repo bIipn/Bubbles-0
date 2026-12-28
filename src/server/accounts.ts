@@ -21,6 +21,7 @@ export const HOME_VARIABLE: Partial<Record<ProviderId, string>> = {
   claude: "CLAUDE_CONFIG_DIR",
   chatgpt: "CODEX_HOME",
   grok: "GROK_HOME",
+  copilot: "COPILOT_HOME",
 };
 
 const kept = (provider: ProviderId) => getSettings().accounts?.[provider];

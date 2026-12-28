@@ -6,7 +6,7 @@ import { describe } from "./describe.ts";
 import { asRequest } from "../shared/words.ts";
 import { askPerson, editKey } from "./events.ts";
 import { PersonError, isPrivate, resolveInside } from "./files.ts";
-import { toolEnv } from "./providers/common.ts";
+import { KEPT_PRIVATE, reachOfCommand, toolEnv } from "./providers/common.ts";
 import { WINDOWS } from "./system.ts";
 
 // Claude, ChatGPT and Grok bring their own tools for files and commands. Gemini
@@ -110,6 +110,8 @@ export async function useLocalTool(name: string, args: Record<string, unknown>, 
   const target = typeof args.path === "string" || name === "list_files" ? await reach(o, args.path, tool.changes) : "";
 
   const isCommand = name === "run_command";
+  // A command that gets to the sign-ins by any path is refused before anyone is asked.
+  if (isCommand && reachOfCommand(String(args.command ?? ""), o.folder, o.look) === "private") throw new PersonError(KEPT_PRIVATE, 403);
   // A bare model has no safety check of its own, so commands always go past the person.
   if (tool.changes && (isCommand || (o.mode === "ask" && !o.own))) {
     const d = describe(name, args, o.folder);

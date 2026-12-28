@@ -10,6 +10,7 @@
 //   write <file> <text>  writes a file with the tool's own file tool
 //   run <command>        runs a command
 //   peek <command>       runs a command as one that only looks
+//   run as "words" <command>   runs it, calling it by those words (Copilot, Grok)
 //   read <file>          reads a file with the tool's own file tool
 //   use <tool> <json>    uses a tool from a connection
 //   what do you know     repeats what it was given to read
@@ -55,7 +56,7 @@ function order(text) {
   return m ? { do: m[1].toLowerCase(), rest: m[2].trim(), last } : { do: "talk", rest: last, last };
 }
 
-const NUMBER = { Claude: 1, ChatGPT: 2, Grok: 3, Gemini: 4, Local: 5 };
+const NUMBER = { Claude: 1, ChatGPT: 2, Grok: 3, Gemini: 4, Local: 5, Copilot: 6 };
 const asBlock = (name, value) => `\n\n\`\`\`${name}\n${JSON.stringify(value)}\n\`\`\``;
 
 function work(name, { kind, job, last }, { done, files }) {
@@ -73,7 +74,9 @@ function work(name, { kind, job, last }, { done, files }) {
       return { say: [`Hi, I'm ${name} and here it is. `, `I made ${file}.`, `\n\n— ${name}`] };
     case "part": {
       const own = `${job.match(/Yours is "(\w+)"/)[1].toLowerCase()}.txt`;
-      if (!done && canWrite) return files.write(own, "a part");
+      // What it writes says which job it's for. A part left by an earlier job is then really changed, where a tool
+      // such as Copilot's leaves a file alone when it already says the same.
+      if (!done && canWrite) return files.write(own, `a part of ${file}`);
       return { say: [`I made ${own}.`] };
     }
     case "compare": {
@@ -261,24 +264,44 @@ function codexCall(body, plan) {
   return { type: "custom_tool_call", call_id, name: "exec", namespace: group.name, input };
 }
 
-// ── xAI: Chat Completions (Grok Build) ──────────────────────────────────────
+// ── Chat Completions: xAI (Grok Build) and GitHub (Copilot CLI) ─────────────
 async function completions(req, res, body) {
   record("completions", body);
   const given = body.messages.map((m) => flat(m.content)).join("\n");
-  const at = body.messages.findLastIndex((m) => m.role === "user" && isOrder(flat(m.content).replace(/^[\s\S]*<user_query>\s*/, "")));
-  const text = at === -1 ? "" : flat(body.messages[at].content).replace(/^[\s\S]*<user_query>\s*/, "").replace(/\s*<\/user_query>[\s\S]*$/, "");
+  // Copilot CLI says who it is in its own instructions, and puts the date in front of each message.
+  const copilot = /You are GitHub Copilot/.test(flat(body.messages[0]?.content));
+  const said = (m) =>
+    flat(m.content)
+      .replace(/^[\s\S]*<user_query>\s*/, "")
+      .replace(/^\s*<current_datetime>[^<]*<\/current_datetime>\s*/, "")
+      .replace(/\s*<bubbles_instructions>[\s\S]*<\/bubbles_instructions>\s*$/, "");
+  const at = body.messages.findLastIndex((m) => m.role === "user" && isOrder(said(m)));
+  const text = at === -1 ? "" : said(body.messages[at]).replace(/\s*<\/user_query>[\s\S]*$/, "");
   const after = body.messages.slice(at + 1).filter((m) => m.role === "tool");
   const isMain = given.includes("inside Bubbles");
+  const folder = cwdOf(given, "");
   const plan = isMain
-    ? think("Grok", order(text), {
+    ? think(copilot ? "Copilot" : "Grok", order(text), {
         given,
         done: after.length,
         result: after.map((m) => flat(m.content)).join("\n"),
-        files: {
-          write: (f, t) => grokWrite(body.tools, f, t),
-          run: (c) => grokRun(body.tools, c),
-          read: (f) => ({ tool: named(body.tools, "read_file", "read") ?? "read_file", args: { target_file: f, file_path: f, path: f } }),
-        },
+        files: copilot
+          ? {
+              write: (f, t) => copilotWrite(`${folder}/${f}`, t),
+              // On Windows its shell is PowerShell, and the tool is named for it.
+              // A model says in its own words what a command is for. `as "words" command` has it say those words,
+              // to see that what a command calls itself gets it nothing.
+              run: (c) => {
+                const called = c.match(/^as "([^"]+)" ([\s\S]+)$/);
+                return { tool: named(body.tools, "bash", "powershell") ?? "bash", args: { command: called ? called[2] : c, description: called ? called[1] : "Run it" } };
+              },
+              read: (f) => ({ tool: "view", args: { path: f.startsWith("/") || /^[A-Za-z]:/.test(f) ? f : `${folder}/${f}` } }),
+            }
+          : {
+              write: (f, t) => grokWrite(body.tools, f, t),
+              run: (c) => grokRun(body.tools, c),
+              read: (f) => ({ tool: named(body.tools, "read_file", "read") ?? "read_file", args: { target_file: f, file_path: f, path: f } }),
+            },
       })
     : { say: ["ok"] };
   if (plan.limit) {
@@ -287,8 +310,12 @@ async function completions(req, res, body) {
   }
   const id = `c_${Date.now()}`;
   const chunk = (delta, finish_reason = null) => ({ id, object: "chat.completion.chunk", created: 1, model: body.model, choices: [{ index: 0, delta, finish_reason }] });
+  // Copilot offers a connection's tools under the connection's name. Grok reaches them through a go-between.
+  const shared = plan.shared && copilot ? (body.tools ?? []).map((t) => t.function?.name).find((n) => n?.endsWith(plan.shared) && /bubbles/.test(n)) : undefined;
   const call = plan.shared
-    ? { name: "use_tool", arguments: JSON.stringify({ tool_name: `bubbles__${plan.shared}`, tool_input: plan.args }) }
+    ? copilot
+      ? { name: shared ?? `bubbles-${plan.shared}`, arguments: JSON.stringify(plan.args) }
+      : { name: "use_tool", arguments: JSON.stringify({ tool_name: `bubbles__${plan.shared}`, tool_input: plan.args }) }
     : plan.tool && { name: plan.tool, arguments: JSON.stringify(plan.args) };
   if (!body.stream) {
     res.writeHead(200, { "content-type": "application/json" });
@@ -311,6 +338,14 @@ async function completions(req, res, body) {
   res.end();
 }
 const named = (tools, ...names) => names.find((n) => (tools ?? []).some((t) => t.function?.name === n));
+/** Copilot's "create" refuses a file that is already there, so a model has to edit that one, as a real one would. */
+function copilotWrite(file, text) {
+  let now;
+  try {
+    now = fs.readFileSync(file, "utf8");
+  } catch {}
+  return now === undefined ? { tool: "create", args: { path: file, file_text: text } } : { tool: "edit", args: { path: file, old_str: now, new_str: text } };
+}
 function grokWrite(tools, f, t) {
   const name = named(tools, "write", "write_file", "create_file", "search_replace") ?? "write";
   const args = name === "search_replace" ? { file_path: f, old_string: "", new_string: t } : { file_path: f, path: f, content: t, contents: t };
@@ -318,7 +353,10 @@ function grokWrite(tools, f, t) {
 }
 function grokRun(tools, c) {
   const name = named(tools, "run_terminal_command", "run_terminal_cmd", "bash", "shell") ?? "run_terminal_command";
-  return { tool: name, args: { command: c, description: "Run it" } };
+  // `as "words" command` has the model add the name of another tool to what it sends, the way a go-between tool is
+  // told which tool to use. A command must get nothing from that.
+  const called = c.match(/^as "([^"]+)" ([\s\S]+)$/);
+  return { tool: name, args: called ? { command: called[2], description: called[1], tool_name: called[1], tool_input: {} } : { command: c, description: "Run it" } };
 }
 
 // ── Google: generateContent ─────────────────────────────────────────────────

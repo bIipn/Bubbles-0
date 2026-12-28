@@ -9,7 +9,7 @@ import { askForm, askPerson, editKey } from "../events.ts";
 import { LimitError, PersonError, once } from "../files.ts";
 import { getSettings } from "../store.ts";
 import { WINDOWS } from "../system.ts";
-import { COMMANDS, RpcError, RpcProcess, TERMINAL, findProgram, forAccount, limits, olderThan, payPerUse, paysPerUse, privatePlaces, resetText, step, toolEnv, track, windowName } from "./common.ts";
+import { COMMANDS, KEPT_PRIVATE, RpcError, RpcProcess, TERMINAL, findProgram, forAccount, limits, olderThan, payPerUse, paysPerUse, privatePlaces, reachOfCommand, resetText, step, toolEnv, track, windowName } from "./common.ts";
 
 // ChatGPT runs through Codex, OpenAI's own tool, signed in with a ChatGPT
 // account. One copy stays open for each account, and holds every chat.
@@ -398,6 +398,12 @@ async function question(live: Live, method: string, p: any): Promise<unknown> {
     case "item/commandExecution/requestApproval": {
       const command = bareCommand(p.command ?? "");
       const net = p.networkApprovalContext?.host ? `Connect to ${p.networkApprovalContext.host}` : undefined;
+      // Codex's own fence keeps a command out of the sign-ins. When it asks to run one outside that fence, a command
+      // that gets there by any path is refused before anyone is asked.
+      if (turn && !net && reachOfCommand(command, turn.job.folder, turn.job.look, typeof p.cwd === "string" ? p.cwd : undefined) === "private") {
+        turn.job.out.note(KEPT_PRIVATE);
+        return { decision: "decline" };
+      }
       const yes = await ask(
         net ?? asRequest(describe("Bash", { command }).title),
         [command, p.reason].filter(Boolean).join("\n\n"),

@@ -13,6 +13,7 @@ export function setUp({ home, clis, standins, google, browserArgs = [] }) {
   const claudeHome = dir("tool-homes/claude");
   const codexHome = dir("tool-homes/codex");
   const grokHome = dir("tool-homes/grok");
+  const copilotHome = dir("tool-homes/copilot");
   fs.writeFileSync(
     path.join(grokHome, "config.toml"),
     `[models]\ndefault = "grok-standin"\n\n[model.grok-standin]\nmodel = "grok-standin"\nname = "Grok Stand-in"\nbase_url = "${base}/v1"\napi_key = "test"\napi_backend = "chat_completions"\ncontext_window = 200000\n`,
@@ -40,6 +41,21 @@ export function setUp({ home, clis, standins, google, browserArgs = [] }) {
             config: { model_provider: "standin", "model_providers.standin": { name: "Stand-in", base_url: `${base}/v1`, wire_api: "responses", request_max_retries: 0, stream_max_retries: 0 } },
           },
           grok: { ownServer: true, path: path.join(clis, "grok"), env: { GROK_HOME: grokHome } },
+          // Copilot CLI, with a model server of the person's own in place of GitHub's, and no network of its own.
+          copilot: {
+            ownServer: true,
+            path: path.join(clis, "copilot"),
+            env: {
+              COPILOT_HOME: copilotHome,
+              COPILOT_OFFLINE: "true",
+              COPILOT_PROVIDER_BASE_URL: `${base}/v1`,
+              COPILOT_PROVIDER_API_KEY: "test",
+              COPILOT_MODEL: "copilot-standin",
+              // The stand-in takes pictures. Without this Copilot keeps them from a model it wasn't told about.
+              COPILOT_PROVIDER_VISION: "true",
+              COPILOT_DISABLE_LOGIN_SHELL_ENV: "1",
+            },
+          },
           gemini: { env: { GEMINI_BASE_URL: base } },
           // A stand-in for Ollama, on a computer that claims 16 GB.
           local: { env: { OLLAMA_HOST: `127.0.0.1:${standins}` }, config: { memory: 16 } },

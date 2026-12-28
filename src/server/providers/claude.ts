@@ -4,13 +4,13 @@ import type { Options, Query, SDKMessage, SDKUserMessage, SpawnedProcess } from 
 import type { ModelInfo, ProviderStatus } from "../../shared/types.ts";
 import { accountKey } from "../accounts.ts";
 import type { Job } from "../answers.ts";
-import { describe, isOurs } from "../describe.ts";
+import { describe } from "../describe.ts";
 import { VERSION } from "../../shared/version.ts";
 import { asRequest } from "../../shared/words.ts";
 import { askForm, askPerson, editKey } from "../events.ts";
 import { LimitError, PersonError, once } from "../files.ts";
 import { getSettings } from "../store.ts";
-import { TERMINAL, findProgram, forAccount, limits, olderThan, payPerUse, paysPerUse, privateRules, resetText, runTool, startTool, step, toolEnv } from "./common.ts";
+import { KEPT_PRIVATE, TERMINAL, findProgram, forAccount, limits, olderThan, payPerUse, paysPerUse, privateRules, reachOfCommand, resetText, runTool, startTool, step, toolEnv } from "./common.ts";
 
 // Claude runs through the person's own copy of Claude Code, signed in by them.
 // This app never sees or stores that sign-in.
@@ -96,10 +96,27 @@ async function run(job: Job, session: string | undefined): Promise<void> {
         signal: o.signal,
       });
     },
+    // Claude Code's own rules keep its tools out of the sign-ins. A command that gets there by a roundabout path, such
+    // as a link in the project or a pattern, can slip past them, and one that only looks runs without a question. So
+    // every command is looked at here before it runs, in every mode, and such a one is refused.
+    hooks: {
+      PreToolUse: [
+        {
+          hooks: [
+            async (input) => {
+              const command = "tool_input" in input ? (input.tool_input as { command?: unknown } | null)?.command : undefined;
+              if (typeof command !== "string" || reachOfCommand(command, job.folder, job.look) !== "private") return { continue: true };
+              return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: KEPT_PRIVATE } };
+            },
+          ],
+        },
+      ],
+    },
     canUseTool: async (name, input, o) => {
       const file = (input.file_path ?? input.notebook_path) as string | undefined;
       const inItsCopy = job.own && EDITS.includes(name) && editKey(job.folder, [file]) !== undefined;
-      if (isOurs(name) || inItsCopy || ((mode === "read" || job.helper) && LOOKS_UP.includes(name))) return { behavior: "allow", updatedInput: input };
+      // Claude Code names a connection's tool mcp__<connection>__<tool> itself, so this name is its own and not the model's.
+      if (name.startsWith("mcp__bubbles__") || inItsCopy || ((mode === "read" || job.helper) && LOOKS_UP.includes(name))) return { behavior: "allow", updatedInput: input };
       if (mode === "read") return { behavior: "deny", message: "This chat is set to Read only." };
       const d = describe(name, input, job.folder);
       const yes = await askPerson({

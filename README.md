@@ -1,6 +1,6 @@
 # Bubbles
 
-One chat for Claude, ChatGPT, Grok and Gemini, and for models that run on your own computer. Use one at a time and switch whenever you like, turn several on and have them answer together, or say "swarm it" and they make it together until they all agree it's done. They share one memory, one browser, one Google sign-in and one set of connections.
+One chat for Claude, ChatGPT, Grok, Gemini and GitHub Copilot, and for models that run on your own computer. Use one at a time and switch whenever you like, turn several on and have them answer together, or say "swarm it" and they make it together until they all agree it's done. They share one memory, one browser, one Google sign-in and one set of connections.
 
 It runs on your computer, on the plans you already have, and you can use it from your phone.
 
@@ -55,6 +55,7 @@ Each model runs through the tool its own company makes, signed in by you. The ap
 | Grok | Grok Build | Your Grok or X plan. Free works, with a small allowance |
 | Gemini | Nothing to install | A [free key](https://aistudio.google.com/apikey) pasted into the app. Google doesn't allow Gemini subscriptions in other apps |
 | Local | [Ollama](https://ollama.com) | Your own computer. No account and no bill. See [Models on your own computer](#models-on-your-own-computer) |
+| Copilot | [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli) | Your GitHub Copilot plan. The free one works. See [Copilot](#copilot) |
 
 In the desktop app, Accounts has an Install and a Sign in button for each. They open a terminal window and run that company's own command, which is shown next to the button. Run from Node, the same commands are there to copy.
 
@@ -83,6 +84,27 @@ What to expect:
 - **Nothing here can bill you.** Ollama can also pass questions to models on its own servers, which cost money. Those are never listed, downloaded or asked.
 
 If Ollama is installed but not running, the app starts it, and stops it again when the app closes. One you started yourself is left alone.
+
+### Copilot
+
+**Copilot** is a sixth line. It runs through GitHub's own Copilot CLI, signed in with your GitHub account, on your Copilot plan. GitHub has a free plan. There is no key to paste.
+
+In Accounts, under Copilot:
+
+1. Press **Install Copilot CLI**. It runs GitHub's own install line, which is shown next to the button.
+2. Press **Sign in**. It runs `copilot login`, GitHub's own sign-in.
+3. Copilot now has a socket next to the others. Under the message box, pick which of your plan's models answers, or leave it to Copilot.
+
+What to expect:
+
+- **It works like the others.** It reads and writes the project's files, uses the shared memory and your connections, and gets the browser when Browser is on. In Read only it can't change anything.
+- **It asks before every command, in Hands-free too.** The one exception is a plain look inside the project, such as `ls`, `cat notes.txt` or `git status`. Files in the project's folder are written without asking in Hands-free, as with the others. The reason is under [Good to know](#good-to-know).
+- **It only joins in when you turn it on.** "At once", "In turns" and "Swarm" leave Copilot out unless you click it, so a swarm never spends your Copilot allowance without your say.
+- **It counts against your plan's monthly allowance.** If you turned on additional usage in your [Copilot settings on GitHub](https://github.com/settings/copilot), GitHub charges for what goes over the allowance. Bubbles can't see or change that setting, and says so in Accounts. Without it, Copilot stops when the allowance is used up, and the chat says so.
+- **Only your Copilot sign-in is used.** A GitHub token that is set on your computer for other programs (`GH_TOKEN`, `GITHUB_TOKEN`) is kept away from it, and so is anything that would point it at a key that bills for every message.
+- **GitHub calls this way of running Copilot a preview**, so it may change under the app. Every release is tried against the real Copilot CLI on a Mac, a PC and Linux first.
+
+Not tried yet, because it takes a real GitHub account: signing in from the app's button, the list of your plan's models, two Copilot accounts side by side, and what the chat says when the allowance runs out. [docs/TESTING.md](docs/TESTING.md) has the list.
 
 ## Using it
 
@@ -146,6 +168,8 @@ This is set under the message box:
 | Read only | Looks, changes nothing | Opens and reads |
 | Ask first | Asks before each change | Asks before clicking, typing or sending |
 | Hands-free | Works in the project's folder. Asks about anything it isn't sure of | Doesn't ask, except for anything a service marks as destructive |
+
+Copilot asks before every command in Hands-free as well, apart from a plain look inside the project.
 
 ### Who is at work, and what they've used
 
@@ -252,11 +276,12 @@ Removing the app leaves this folder alone. To start over, close the app and move
 
 ## Good to know
 
-- **Your sign-ins.** Every model's file tools and commands are blocked from the places where sign-ins and keys are kept. In Hands-free, a script that Claude or Grok writes and runs could still get around that, so keep Hands-free for work you trust.
+- **Your sign-ins.** Every model's file tools and commands are blocked from the places where sign-ins and keys are kept. That goes by where a file really is: a link in the project that leads there is refused, and so is a command that gets there through a pattern such as `.a*` or by going to another folder first. Such a command is refused before you are asked, because the question couldn't show you where it leads. A script that a model writes and then runs could still get around this, so say yes to a script only when you trust the work, and keep Hands-free for work you trust.
+- **Copilot and commands.** The other tools can fence their commands off from those places themselves. Copilot CLI can't on every computer, so with Copilot the app looks at each command itself, and lets one run unasked only when it is a plain look inside the project.
 - **Only the app's own window can use it.** The desktop app makes a new key each time it opens and gives it to its window alone, so no other program or web page on the computer can reach your chats or act as you. The one other way in is a phone or computer you paired yourself.
 - **Passwords on pages.** Password, code and card number boxes are blanked out of the page text a model reads. A screenshot shows whatever is on the screen, so don't leave a password on show.
 - **Pages can lie.** A web page or file can contain text written to trick a model into doing something you didn't ask for. In Ask first, you see each change before it happens.
-- **Folders can too.** Claude Code, Codex and Grok follow settings kept inside a project's folder. Only pick folders you trust.
+- **Folders can too.** Claude Code, Codex, Grok and Copilot CLI follow instructions and settings kept inside a project's folder. Only pick folders you trust.
 - **Gemini's free key.** Google may use what you send on it to improve its products. Keep private work off it.
 - **Local models and long chats.** A model on your own computer reads only so much at once. When a chat is longer than that, it gets the newest part.
 - **What it talks to.** The companies whose models you use, the services you connect, the pages the shared browser opens, Ollama's library when you download a local model, and GitHub, where the desktop app looks for a newer version of itself. That look sends nothing about you, and Check-up has the switch for it. The app has no server of its own and sends nothing anywhere else.
@@ -340,8 +365,9 @@ install.ps1       the install line for Windows
 | --- | --- |
 | `npm run dev` | Runs it and reloads as you edit |
 | `npm test` | Checks the app's own rules, in a few seconds |
-| `npm run test:models` | Runs the built app with the real Claude Code, Codex and Grok Build you have installed, against stand-ins for the companies' servers, for Google and for Ollama. No accounts, no usage, nothing downloaded. `BUNDLE=1` tests the server the desktop app carries |
+| `npm run test:models` | Runs the built app with the real Claude Code, Codex, Grok Build and Copilot CLI you have installed, against stand-ins for the companies' servers, for Google and for Ollama. No accounts, no usage, nothing downloaded. `BUNDLE=1` tests the server the desktop app carries |
 | `npm run test:local` | Downloads a small real model through the app and has it answer. It needs Ollama and about 1 GB. GitHub runs it on a Mac, a Windows and a Linux machine |
+| `npm run test:copilot` | Finds GitHub's real Copilot CLI and runs it through the app against a stand-in for its model: answers, questions before a change, Read only, and every roundabout way to the app's keys. It needs Copilot CLI installed, and no account. GitHub runs it on a Mac, a Windows and a Linux machine |
 | `npm run test:computer` | Tries the part that works the screen, on a separate desktop. For Linux, with Xvfb, a window manager, xterm and Chrome |
 | `npm run test:hands` | The same on a Mac or a Windows computer's real screen. It moves the mouse and types, so run it when you aren't using the computer |
 | `npm run bundle` | Builds that server into `.next/standalone` |

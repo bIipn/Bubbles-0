@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Approval, Decision, FormField, FormValues, ProviderId, SpotPicture, Thread, ThreadEvent } from "../shared/types.ts";
-import { newId, once } from "./files.ts";
+import { newId, once, realOf } from "./files.ts";
 import { fieldsOf, valuesFor } from "./forms.ts";
 import type { Reply } from "./forms.ts";
 import { saveThread } from "./store.ts";
@@ -68,12 +68,18 @@ export interface Ask {
 /**
  * "Always" for one edit covers every edit in the project's folder. Anywhere else
  * on the computer, and in the project's hidden folders, each edit is asked about.
+ * So is a file in the folder that is a link to somewhere outside it: what counts
+ * is where the file really is.
  */
 export function editKey(folder: string, files: (string | undefined)[]): string | undefined {
+  const within = (from: string, to: string): boolean => {
+    const inside = path.relative(from, to);
+    return inside !== "" && !path.isAbsolute(inside) && !/^\.\.?($|[\\/])/.test(inside);
+  };
   const ordinary = (file: string | undefined) => {
     if (!file) return false;
-    const inside = path.relative(folder, path.resolve(folder, file));
-    return inside !== "" && !path.isAbsolute(inside) && !/^\.\.?($|[\\/])/.test(inside) && !/(^|[\\/])\.[^\\/]+[\\/]/.test(inside);
+    const full = path.resolve(folder, file);
+    return within(folder, full) && !/(^|[\\/])\.[^\\/]+[\\/]/.test(path.relative(folder, full)) && within(realOf(folder), realOf(full));
   };
   return files.length > 0 && files.every(ordinary) ? "edit" : undefined;
 }

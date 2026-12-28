@@ -7,9 +7,9 @@ import { asRequest } from "../../shared/words.ts";
 import type { Described } from "../describe.ts";
 import { askPerson, editKey } from "../events.ts";
 import { LimitError, PersonError, once } from "../files.ts";
-import { toolsLoaded } from "../hub.ts";
+import { toolsLoaded, wasOffered } from "../hub.ts";
 import { getSettings } from "../store.ts";
-import { RpcError, RpcProcess, TERMINAL, findProgram, forAccount, payPerUse, paysPerUse, privateRules, step, toolEnv, track } from "./common.ts";
+import { KEPT_PRIVATE, RpcError, RpcProcess, TERMINAL, findProgram, forAccount, payPerUse, paysPerUse, privateRules, reachOfCommand, step, toolEnv, track } from "./common.ts";
 
 // Grok runs through Grok Build, xAI's own tool, signed in by the person. It
 // speaks the Agent Client Protocol, which xAI made it speak for apps like this.
@@ -30,6 +30,8 @@ interface Turn {
   job: Job;
   calls: Map<string, any>;
   speaking: boolean;
+  /** Steps that were refused because they reach the sign-ins. */
+  kept: Set<string>;
 }
 /**
  * Left to itself, Grok makes empty files and folders without asking, so the
@@ -130,7 +132,7 @@ export async function grok(job: Job): Promise<void> {
   await choose(rpc, sessionId, "model", job.choice.model);
   await choose(rpc, sessionId, "reasoning_effort", job.choice.effort);
 
-  const turn: Turn = { job, calls: new Map(), speaking: false };
+  const turn: Turn = { job, calls: new Map(), speaking: false, kept: new Set() };
   live.jobs.set(sessionId, turn);
   job.out.session = sessionId;
   const stop = () => rpc.notify("session/cancel", { sessionId });
@@ -267,8 +269,9 @@ function notice(live: Live, method: string, p: any): void {
       const refused = status === "failed" && /person said no|user rejected|read only/i.test(text ?? "");
       out.tool({
         id: u.toolCallId,
-        // Grok puts every refusal down to "the user". In Read only it was the setting.
-        output: refused && turn.job.mode === "read" ? "This chat is set to Read only." : text,
+        // Grok puts every refusal down to "the user". In Read only it was the setting, and a step that reaches the
+        // sign-ins was refused by this app.
+        output: refused && turn.kept.has(u.toolCallId) ? KEPT_PRIVATE : refused && turn.job.mode === "read" ? "This chat is set to Read only." : text,
         ...describeCall(call, folder),
         status: refused ? "denied" : status,
       });
@@ -278,6 +281,17 @@ function notice(live: Live, method: string, p: any): void {
 }
 
 // ── When Grok needs a yes ───────────────────────────────────────────────────
+
+/**
+ * One of this app's own tools, for certain: Grok's go-between tool, by the name
+ * Grok Build itself gives the step, asked for a tool the hub gave this very
+ * answer. What a step's input says alone proves nothing, since a model writes it.
+ */
+function isHubTool(job: Job, call: any): boolean {
+  const asked = call._meta?.["x.ai/tool"]?.name === "use_tool" ? call.rawInput?.tool_name : undefined;
+  const tool = typeof asked === "string" ? asked.match(/^bubbles__(.+)$/)?.[1] : undefined;
+  return tool !== undefined && wasOffered(job.thread.id, job.seat, tool);
+}
 
 async function question(live: Live, method: string, p: any): Promise<unknown> {
   if (method !== "session/request_permission") throw new RpcError({ code: -32601, message: `${method} isn't supported here` });
@@ -291,7 +305,13 @@ async function question(live: Live, method: string, p: any): Promise<unknown> {
 
   const call = { ...turn.calls.get(p.toolCall?.toolCallId), ...p.toolCall };
   const { name, input } = unwrap(call);
-  if (isOurs(name)) return say(true); // The hub asks for itself.
+  if (isHubTool(turn.job, call)) return say(true); // The hub asks for itself.
+  // Grok's own rules keep its tools out of the sign-ins. A command that gets there by a roundabout path can slip
+  // past them and end up here as a question, and it is refused before anyone is asked.
+  if (call.kind === "execute" && typeof input.command === "string" && reachOfCommand(input.command, turn.job.folder, turn.job.look) === "private") {
+    turn.kept.add(String(p.toolCall?.toolCallId));
+    return say(false);
+  }
   if (turn.job.mode === "read") return say(false);
   const file = fileOf(call, input);
   if (turn.job.own && call.kind === "edit") return say(editKey(turn.job.folder, [file]) !== undefined);

@@ -5,6 +5,7 @@
 #   check     types, tests and a full build, on six kinds of machine
 #   hands     the mouse and keyboard on a real Mac and PC screen
 #   local     a real small model, downloaded through the app with the real Ollama, on a Mac, a PC and Linux
+#   copilot   GitHub's real Copilot CLI, installed with its own install line, through the app, on a Mac, a PC and Linux
 #   server    builds the app's server once, so every download carries the very same one
 #   app       packs the downloads for each system, opens the app, and has it update itself
 #   install   runs the one-line install on each kind of machine, against this build
@@ -119,6 +120,57 @@ jobs:
       - name: Download a small model through the app, and have it answer
         shell: bash
         run: node tests/real-local.mjs || (node scripts/note.mjs warning "The real local model needed a second go" "The first go failed on this machine. Its note says where." && node tests/real-local.mjs)
+
+  copilot:
+    name: The real Copilot CLI on ${{ matrix.name }}
+    # Every other check runs where Copilot CLI isn't installed, so they leave Copilot out. Here GitHub's real one is
+    # installed with its own install line, the one the app's Install button runs. No account is used, and none is
+    # needed: the app has to find it where the installer put it and say that it isn't signed in. Then, pointed at a
+    # stand-in for the model, the way someone would point Copilot at a model server of their own, it has to answer,
+    # ask before it writes, change nothing in Read only, keep out of the app's keys, and stop when told to. It finds
+    # out when Copilot CLI starts speaking differently from what the app expects, which it may: GitHub calls this
+    # way in a preview.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Mac, os: macos-latest }
+          - { name: Windows, os: windows-latest }
+          - { name: Linux, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: node scripts/ci.mjs "Install" npm ci
+      - run: node scripts/ci.mjs "Build" npm run bundle
+      - name: Install Copilot CLI with its own install line (Mac, Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: node scripts/ci.mjs "Installing Copilot CLI" bash -c "curl -fsSL https://gh.io/copilot-install | bash"
+      # The app's Install button runs the winget line. Where a machine has no winget, or winget can't finish without
+      # someone at the keyboard, GitHub's npm package is installed instead, and the run says so.
+      - name: Install Copilot CLI with its own install line (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ok = $false
+          if (Get-Command winget -ErrorAction SilentlyContinue) {
+            winget install GitHub.Copilot --accept-source-agreements --accept-package-agreements --disable-interactivity
+            $ok = $LASTEXITCODE -eq 0
+          }
+          if (-not $ok) {
+            node scripts/note.mjs warning "Copilot CLI was installed with npm here, not with winget" "winget isn't on this machine, or couldn't finish. The app's Install button runs the winget line, which this run therefore didn't try."
+            npm install -g @github/copilot
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+      # A download from someone else's servers can hiccup, so one failed go gets a second. Two in a row is a real fault.
+      - name: Find it, and have it answer through the app
+        shell: bash
+        run: node tests/real-copilot.mjs || (node scripts/note.mjs warning "The real Copilot CLI needed a second go" "The first go failed on this machine. Its note says where." && node tests/real-copilot.mjs)
 
   server:
     name: The app's server
@@ -269,7 +321,7 @@ jobs:
 
   release:
     name: Release
-    needs: [check, hands, local, app, install]
+    needs: [check, hands, local, copilot, app, install]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20

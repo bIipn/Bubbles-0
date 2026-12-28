@@ -135,9 +135,14 @@ test("the shared browser uses what's installed", () => {
 test("only the companies' own commands can be run for the person", () => {
   const steps = allSteps();
   // Ollama, which runs the models that live on this computer, has an install line and nothing to sign in to.
-  assert.deepEqual(Object.keys(steps).sort(), [...["chatgpt", "claude", "grok"].flatMap((t) => ["install", "signIn", "signOut", "update"].map((w) => `${t}:${w}`)), "local:install"].sort());
+  // Copilot CLI has no command that signs out. That is done from inside it.
+  const own = ["chatgpt", "claude", "grok"].flatMap((t) => ["install", "signIn", "signOut", "update"].map((w) => `${t}:${w}`));
+  assert.deepEqual(Object.keys(steps).sort(), [...own, "copilot:install", "copilot:signIn", "copilot:update", "local:install"].sort());
   assert.equal(steps["claude:signIn"], "claude auth login");
-  for (const command of Object.values(steps)) assert.match(command, /^(claude|codex|grok) \w+( \w+)?$|https:\/\/(claude\.ai|chatgpt\.com\/codex|x\.ai\/cli|ollama\.com)\/install\.(sh|ps1)/);
+  assert.equal(steps["copilot:signIn"], "copilot login");
+  for (const command of Object.values(steps)) {
+    assert.match(command, /^(claude|codex|grok|copilot) \w+( \w+)?$|https:\/\/(claude\.ai|chatgpt\.com\/codex|x\.ai\/cli|ollama\.com)\/install\.(sh|ps1)|^winget install GitHub\.Copilot$|^curl -fsSL https:\/\/gh\.io\/copilot-install \| bash$/);
+  }
 });
 
 test("the version is the same everywhere", () => {
@@ -157,6 +162,29 @@ test("'always' covers the project's folder and nothing else", () => {
     assert.equal(editKey(root, ["a.txt", file]), undefined, String(file));
   }
   assert.equal(editKey(root, []), undefined);
+});
+
+test("a file in the project that is a link to somewhere else isn't covered by 'always'", { skip: process.platform === "win32" }, () => {
+  const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "bubbles-unit-")));
+  const [project, elsewhere] = [path.join(top, "project"), path.join(top, "elsewhere")];
+  fs.mkdirSync(path.join(project, "src"), { recursive: true });
+  fs.mkdirSync(elsewhere);
+  fs.writeFileSync(path.join(elsewhere, "profile"), "x");
+  fs.symlinkSync(path.join(elsewhere, "profile"), path.join(project, "notes.txt"));
+  fs.symlinkSync(elsewhere, path.join(project, "shared"));
+  // A link that stays in the project is an ordinary file of it.
+  fs.writeFileSync(path.join(project, "src", "real.txt"), "x");
+  fs.symlinkSync(path.join(project, "src", "real.txt"), path.join(project, "same.txt"));
+  try {
+    assert.equal(editKey(project, ["src/real.txt"]), "edit");
+    assert.equal(editKey(project, ["same.txt"]), "edit");
+    assert.equal(editKey(project, ["new.txt"]), "edit");
+    assert.equal(editKey(project, ["notes.txt"]), undefined);
+    assert.equal(editKey(project, ["shared/profile"]), undefined);
+    assert.equal(editKey(project, ["shared/new.txt"]), undefined);
+  } finally {
+    fs.rmSync(top, { recursive: true, force: true });
+  }
 });
 
 test("what's typed in private boxes is blanked out", () => {

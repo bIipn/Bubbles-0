@@ -1,6 +1,6 @@
 // Types used by both the screen and the server.
 
-export const PROVIDERS = ["claude", "chatgpt", "grok", "gemini", "local"] as const;
+export const PROVIDERS = ["claude", "chatgpt", "grok", "gemini", "local", "copilot"] as const;
 export type ProviderId = (typeof PROVIDERS)[number];
 
 export const PROVIDER_NAME: Record<ProviderId, string> = {
@@ -9,6 +9,7 @@ export const PROVIDER_NAME: Record<ProviderId, string> = {
   grok: "Grok",
   gemini: "Gemini",
   local: "Local",
+  copilot: "Copilot",
 };
 
 /**
@@ -17,7 +18,7 @@ export const PROVIDER_NAME: Record<ProviderId, string> = {
  * they're set up. Local models are small and slow next to the others, so they
  * shouldn't end up in a swarm by surprise.
  */
-export const BY_HAND: readonly ProviderId[] = ["local"];
+export const BY_HAND: readonly ProviderId[] = ["local", "copilot"];
 
 /** How much a model may do without asking. */
 export type Mode = "read" | "ask" | "auto";

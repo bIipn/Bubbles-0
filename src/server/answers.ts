@@ -8,6 +8,7 @@ import { atWork, hubToken, letGo, workKey } from "./hub.ts";
 import type { AtWork } from "./hub.ts";
 import { claude } from "./providers/claude.ts";
 import { codex } from "./providers/codex.ts";
+import { copilot } from "./providers/copilot.ts";
 import { gemini } from "./providers/gemini.ts";
 import { grok } from "./providers/grok.ts";
 import { local } from "./providers/local.ts";
@@ -63,7 +64,7 @@ export interface Job {
 
 export type Adapter = (job: Job) => Promise<void>;
 
-const ADAPTERS: Record<ProviderId, Adapter> = { claude, chatgpt: codex, grok, gemini, local };
+const ADAPTERS: Record<ProviderId, Adapter> = { claude, chatgpt: codex, grok, gemini, local, copilot };
 
 /** Collects an answer as it arrives, and shows it as it grows. */
 export class Answer {

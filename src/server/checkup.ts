@@ -77,6 +77,9 @@ async function modelLines(): Promise<CheckLine[]> {
     // Models on this computer are an extra. Not having them isn't something to fix.
     if (a.id === "local" && a.state === "ready") return { name, state: "good", says: `Ready: ${a.models.map((m) => m.id).join(", ")}.` };
     if (a.id === "local" && a.state === "missing") return { name, state: "off", says: "Not set up. They need Ollama, which you can install under Accounts." };
+    // Copilot is an extra too.
+    if (a.id === "copilot" && a.state === "missing") return { name, state: "off", says: "Not set up. It needs GitHub's Copilot CLI, which you can install under Accounts." };
+    if (a.id === "copilot" && a.state === "signed_out") return { name, state: "off", says: "Copilot CLI is here, but not signed in. Sign in under Accounts to use it." };
     if (a.state === "needs_model") return { name, state: "off", says: "Ollama is here, but no model has been downloaded yet. Pick one under Accounts." };
     const more = (a.accounts?.length ?? 0) > 1 ? `, ${a.accounts!.length} accounts` : "";
     if (a.state === "ready") return { name, state: "good", says: `Ready${a.plan ? `, ${a.plan}` : ""}${more}${a.paying ? ", paying per message" : ""}.` };

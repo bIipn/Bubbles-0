@@ -64,6 +64,25 @@ On each computer, not on a phone. It needs a few GB of disk, and the first downl
 - [ ] Remove the model under Accounts. Its socket goes away again.
 - [ ] On a phone paired with this computer: with Local set up, the row of sockets ends in More, and Local can be picked there.
 
+## Copilot, with your GitHub account
+
+On each computer. It needs a GitHub account, and the free Copilot plan is enough. None of this could be tried without a real account, so every line here is new ground: say what you see.
+
+- [ ] Accounts, Copilot: "Install Copilot CLI" opens a terminal window and finishes. Back in the app, press Check again. It now says "Sign in".
+- [ ] "Sign in" opens a terminal window with GitHub's own sign-in. Finish it in the browser. Back in the app, Check again: Copilot says Ready, and has a socket next to the others. Say what it shows for your account's name and plan, if anything.
+- [ ] Under Copilot in Accounts there is a note about your plan's allowance and a link to your Copilot settings on GitHub. The link opens the right page.
+- [ ] Click Copilot and send "hello". It answers. Say how long it took.
+- [ ] Under the message box, open the list of versions. Say which ones your plan offers. Pick another one and send a message.
+- [ ] In Ask first, ask it to "write a file called copilot.txt that says hi". It asks first, and the file is in Files.
+- [ ] Ask it to "run ls". It runs without asking. Ask it to "run npm --version" (or any command that isn't a plain look). It asks first, also in Hands-free.
+- [ ] Tell it your favourite colour, then ask Claude what it is. Memory is shared.
+- [ ] Set the chat to Read only and ask it to write a file. It doesn't, and the chat says why. Set it back to Ask first: it writes again, in the same chat, and still knows what was said.
+- [ ] Press Stop while it answers. It stops within a few seconds.
+- [ ] Press At once. Copilot stays off until you click it.
+- [ ] Open Usage after a few answers. Copilot has answers, time and tokens. Say whether the tokens look plausible next to GitHub's own usage page.
+- [ ] If you have a second GitHub account: "Add another Copilot account", sign in as the other one, and switch between them by hand. Each answers as itself, and neither is signed out. This is the part most likely to need fixing, because where Copilot CLI keeps a sign-in differs between systems.
+- [ ] If your allowance runs out: say exactly what the chat shows. It should say the plan's limit is used up, and offer the question to the others.
+
 ## Mac
 
 - [ ] Screen, "This Mac": macOS asks for Screen & System Audio Recording and for Accessibility. After turning both on and reopening Bubbles, the picture of the screen shows.

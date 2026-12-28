@@ -36,7 +36,7 @@ export const MOST_HELPERS = 24;
 /** Past this there is more to compare than a model can hold in its head. */
 const MOST_VERSIONS = 12;
 /** How many helpers one model can be at the same moment, over all chats. The rest wait in line. */
-const AT_ONCE: Record<ProviderId, number> = { claude: 3, chatgpt: 4, grok: 3, gemini: 2, local: 1 };
+const AT_ONCE: Record<ProviderId, number> = { claude: 3, chatgpt: 4, grok: 3, gemini: 2, local: 1, copilot: 3 };
 
 export interface Going {
   provider: ProviderId;

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { AccountInfo, ProviderId, ProviderStatus, Step } from "@/shared/types";
-import { PROVIDER_NAME } from "@/shared/types";
+import { BY_HAND, PROVIDER_NAME } from "@/shared/types";
 import { LocalModels } from "./Local";
 import { call, copyText, desktop } from "./client";
 
@@ -152,11 +152,11 @@ interface Props {
   onAccounts: (a: ProviderStatus[]) => void;
 }
 
-/** In a word or two, where an account stands. Models on this computer are an extra, so not having them isn't "not ready". */
+/** In a word or two, where an account stands. Local models and Copilot are extras, so not having them isn't "not ready". */
 export function standing(a: ProviderStatus): string {
   if (a.state === "ready") return a.plan ?? "Ready";
   if (a.state === "needs_model") return "No model yet";
-  return a.id === "local" && a.state === "missing" ? "Not set up" : "Not ready";
+  return BY_HAND.includes(a.id) && a.state === "missing" ? "Not set up" : "Not ready";
 }
 
 export function Accounts({ accounts, checking, onCheck, onLocal, onAccounts }: Props) {
@@ -260,7 +260,7 @@ export function Accounts({ accounts, checking, onCheck, onLocal, onAccounts }: P
                   </div>
                 </form>
               ))}
-            {a.id === "local" && a.link && (
+            {a.id !== "gemini" && a.link && (
               <a className="state" href={a.link.url} target="_blank" rel="noopener noreferrer">
                 {a.link.label}
               </a>

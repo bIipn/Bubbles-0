@@ -83,8 +83,9 @@ Each line in the app is one entry in `PROVIDERS` (`src/shared/types.ts`) and one
 | Grok | Grok Build, as `grok agent … stdio` | The same |
 | Gemini | Google's API, with the person's free key | Nothing. It is given the whole chat each time |
 | Local | Ollama's address on this computer, `127.0.0.1:11434` | Nothing. It is given as much of the chat as it can read |
+| Copilot | GitHub's Copilot CLI, as `copilot --acp --stdio` | Its own copy of the chat. It is told only what it missed |
 
-The first three bring their own tools for files and commands. Gemini and Local are bare models, so `localtools.ts` gives them theirs, and the hub's tools are handed to them directly.
+Claude, ChatGPT, Grok and Copilot bring their own tools for files and commands. Gemini and Local are bare models, so `localtools.ts` gives them theirs, and the hub's tools are handed to them directly.
 
 ### Local
 
@@ -97,7 +98,49 @@ The first three bring their own tools for files and commands. Gemini and Local a
 - **What it can do** comes from Ollama (`capabilities` in `/api/show`): tools, thinking, vision. One that turns out not to take tools, or thinking, is asked again without, and that is remembered.
 - **Downloads** run in the server, not in the page, so closing the panel doesn't stop one. `/api/local` says how far each is.
 
-`BY_HAND` in `types.ts` lists the lines that only join At once, In turns and a swarm when the person turns them on. Local is the only one so far.
+`BY_HAND` in `types.ts` lists the lines that only join At once, In turns and a swarm when the person turns them on: Local and Copilot.
+
+### Copilot
+
+`providers/copilot.ts` runs GitHub's Copilot CLI over the Agent Client Protocol, the way GitHub documents for apps that start it themselves. GitHub calls that a preview. What is particular to it, each seen with the real tool:
+
+- **Whose plan.** It answers from the account that was signed in with `copilot login`. `copilotEnv` keeps away what would make it answer as someone else or bill a key: `GH_TOKEN` and `GITHUB_TOKEN`, which other programs use for GitHub itself, every `COPILOT_PROVIDER_…` setting, `COPILOT_OFFLINE` and `COPILOT_ALLOW_ALL`. It is pointed at an empty list of model providers, so only GitHub's own models answer. What the person puts under `tools.copilot.env` in this app's own settings is kept, which is how someone points it at a model server of their own, and how the tests point it at a stand-in.
+- **Additional usage** is a switch on GitHub's side that this app can't see. A ready Copilot says so in Accounts, with a link to it.
+- **Two copies for each account.** What a chat may do is partly fixed when the tool starts. One copy only looks, and is started with writing and commands denied. The other works. A chat that changes between Read only and the rest is closed in one and loaded in the other.
+- **Every yes is this app's.** Its permissions are set to ask about every step, whatever the person's own setting for Copilot is, and `question()` answers by this app's rules. Copilot has a reviewer of its own for working hands-free. With it, a command that only reads runs without anyone seeing it first, also one that reads a key, so it isn't used. "Always allow" is never picked, because that would save a rule in the person's own Copilot settings.
+- **What a step is called proves nothing.** Copilot shows a command by the command's own text, which is the model's. So one of this app's own tools is recognised by three things together: Copilot marks the step as a connection's tool, its name is `bubbles-` and a tool's name, and the hub gave that very tool to that very answer (`wasOffered` in `hub.ts`).
+- **Commands.** Copilot's rules for files don't reach its commands, and its fence for commands doesn't work on every computer. So `reach.ts` decides: see below.
+- **Instructions** go after the message, in a block of their own, and again whenever they change. After, because Copilot names its copy of a chat by how the first message starts.
+- **Tokens.** Copilot gives a running total for the chat since that copy opened it. What one answer used is how far it moved.
+- **A request that fails** arrives as an ordinary answer that says "Error: …". `explain()` turns that into a used-up plan, a missing sign-in, or the words themselves.
+
+### Commands, and the places they must not reach
+
+Every model's file tools are kept out of the places where sign-ins and keys are kept (`privatePlaces` in `providers/common.ts`), by rules each tool is started with. A command is harder: it can get there through a link in the project, through a pattern such as `.a*`, or by going to another folder first, and a question that shows `cat link.json` can't show where the link goes.
+
+`reach.ts` looks at a command's words and says one of three things. It reads nothing but folder listings and where links lead.
+
+| | Means | What happens |
+| --- | --- | --- |
+| private | It names a place where sign-ins are kept, by whatever path leads there | Refused, and nobody is asked |
+| inside | Every word is understood, it is one of a short list of programs that only look, and everything it names is in the project | With Copilot, it runs without a question when Copilot also says it only looks |
+| unsure | Anything else | The person is asked, as before |
+
+It is narrow on purpose: a command it doesn't fully understand is never "inside". It follows `cd` both as a shell does, by the path as written, and as the system does when a file is opened, by where a link really is. When the two part ways, it stops taking anything for granted.
+
+Where each model's commands pass through it (`reachOfCommand`):
+
+| Model | Where | Why there |
+| --- | --- | --- |
+| Claude | A hook that runs before every tool use | Claude Code runs a command that only looks without asking anyone |
+| ChatGPT | When Codex asks to run a command | Codex's own fence already keeps commands out. This covers a command it asks to run outside the fence |
+| Grok | When Grok Build asks | Its own rules catch most. A `cd` first got past them |
+| Gemini, Local | In the app's own command tool | They have no tool of their own |
+| Copilot | When Copilot asks, which is before every command | See above |
+
+What it can't see: a script a model writes and then runs, and a program that gives something away without a file being named. That is why only a short list of programs counts as a look, and why the README says to keep Hands-free for work you trust.
+
+`editKey` in `events.ts`, which decides whether an edit is "in the project" for "Yes, always" and for Hands-free, goes by where the file really is too.
 
 ### What was used, and who is at work
 
@@ -112,6 +155,7 @@ Where the tokens come from:
 | Grok | `_meta.usage` on the result of `session/prompt` |
 | Gemini | `usageMetadata` on the last piece of each reply |
 | Local | `prompt_eval_count` and `eval_count` when Ollama says `done` |
+| Copilot | `usage` on the result of `session/prompt`, less what it was after the answer before |
 
 An answer that uses tools asks its model several times, and `Answer.used()` adds those up.
 
@@ -132,6 +176,7 @@ A helper that is waiting in line for its turn (`inLine` in `swarm.ts`) has no me
 | Check | Linux and Linux ARM, Mac Apple and Intel, Windows and Windows ARM | The types, the tests and a full build pass there. The check-up runs there, and its report is kept as a note. On Linux, the screen helper works a real browser window on a desktop of its own |
 | Working the screen | Mac Apple and Intel, Windows | On the machine's own screen, a real browser window is seen, clicked, typed in, scrolled and dragged, and a program is opened by name. A window with this app's name refuses a model's clicks and keys, and takes the person's |
 | A real local model | Mac, Windows, Linux | Installs the real Ollama with its own install line, the one the app's button runs. The app then downloads a small real model through it, gets answers with and without thinking first, offers it a file tool, and removes it. Whether so small a model uses the tool is noted, not failed |
+| The real Copilot CLI | Mac, Windows, Linux | Installs GitHub's real Copilot CLI with its own install line, the one the app's button runs. With no account, the app has to find it and say it isn't signed in. Then, pointed at a stand-in for the model, it has to answer, save to memory, ask before it writes, change nothing in Read only, keep out of the app's keys by every roundabout path, and stop when told to |
 | The app's server | Linux | Builds the server once, and from it the update file and the command-line package |
 | App | Mac, Windows, Linux | Packs every download for that system, around that same server. Opens the packed app, has it find, fetch and switch to a stand-in update, opens it again, then feeds it an update that doesn't start and one that shows nothing, and checks both are taken back |
 | Install | All six | Lays this build out as a release, served from the machine itself, runs the install line against it, opens what was installed, has it update itself, and installs over it once more |
@@ -151,7 +196,8 @@ gh api "repos/bIipn/Bubbles-0/check-runs/<id>/annotations" --jq '.[] | "\(.title
 
 ### What it can't check
 
-- **Real accounts.** No machine at GitHub is signed in to Claude, ChatGPT, Grok or Google. `npm run test:models` runs the real tools against stand-ins for the companies' servers, on a computer that has the tools.
+- **Real accounts.** No machine at GitHub is signed in to Claude, ChatGPT, Grok, Google or Copilot. `npm run test:models` runs the real tools against stand-ins for the companies' servers, on a computer that has the tools.
+- **Copilot with a real GitHub account.** Signing in from the app, the models a plan offers, what a used-up allowance looks like, and two accounts side by side have only been tried against a stand-in.
 - **A local model of a useful size.** GitHub's machines download the smallest one, to prove the app and Ollama understand each other. How well a 4 or 8 GB model answers, and how fast, only shows on a real computer.
 - **A real person at a Mac.** GitHub's Macs have already allowed their own programs to see and work the screen. Yours asks you. The first press of "This Mac" in the Screen panel is yours to try.
 - **A phone.** Pairing and the page a phone gets are covered by tests, with a stand-in for the phone. A real one on your Wi-Fi isn't.
@@ -190,5 +236,7 @@ tests/              the app's rules, tested without any model
 
 - Models run on the person's own subscriptions, through each company's own tool, or on the person's own computer. Nothing bills an API key unless the person pressed the button that says so.
 - Accounts are switched by the person, by hand. Nothing switches to another account by itself when a limit is reached.
+- No model opens the places where sign-ins and keys are kept: not with a file tool, and not with a command that the app can follow there.
+- What a model's tool calls a step is never proof of what the step is. Some of those words are the model's own.
 - In anything under `src/`, ask which system it is with `src/server/system.ts`, never with `process.platform`. The same build runs everywhere.
 - Tests use made-up keys only, such as "test". Never a real one.

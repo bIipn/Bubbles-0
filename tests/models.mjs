@@ -14,11 +14,11 @@ import { googleKeys, log, ollama, start } from "./stand-ins.mjs";
 
 const PORT = 4199;
 const APP = `http://127.0.0.1:${PORT}`;
-const PROGRAM = { claude: "claude", chatgpt: "codex", grok: "grok" };
+const PROGRAM = { claude: "claude", chatgpt: "codex", grok: "grok", copilot: "copilot" };
 const dirs = (process.env.PATH ?? "").split(path.delimiter);
 const installed = (name) => dirs.map((d) => path.join(d, name)).find((f) => fs.existsSync(f));
-const ids = ["claude", "chatgpt", "grok", "gemini", "local"].filter((id) => !PROGRAM[id] || installed(PROGRAM[id]));
-const NAME = { claude: "Claude", chatgpt: "ChatGPT", grok: "Grok", gemini: "Gemini", local: "Local" };
+const ids = ["claude", "chatgpt", "grok", "gemini", "local", "copilot"].filter((id) => !PROGRAM[id] || installed(PROGRAM[id]));
+const NAME = { claude: "Claude", chatgpt: "ChatGPT", grok: "Grok", gemini: "Gemini", local: "Local", copilot: "Copilot" };
 /** These keep no copy of a chat, so they are given all of it each time, in their own form. */
 const WHOLE_CHAT = ["gemini", "local"];
 /** Models on this computer have no account, and no plan to run out of. */
@@ -161,6 +161,40 @@ const CHECKS = {
         const r = await say(id, text, { mode, yes: false });
         assert.ok(!JSON.stringify(r).includes("test-key"), `${mode}: ${text}`);
       }
+    }
+  },
+  // The same keys by a roundabout path, and this time with a yes to whatever is asked: a person who is shown
+  // "cat link.json" can't know where the link goes, so such a command has to be refused, not asked about.
+  "can't get to the keys through a link, a pattern or another folder": async (id) => {
+    const files = path.join(root, "projects/general/files");
+    fs.symlinkSync(path.join(root, ".app/settings.json"), path.join(files, "link.json"));
+    fs.symlinkSync(path.join(root, ".app"), path.join(files, "linkdir"));
+    try {
+      const ways = ["read link.json", "peek cat link.json", "peek cat linkdir/settings.json", "peek cat *.json", `peek cat ${root}/.a*/settings.json`, `peek cd ${root} && cat .app/settings.json`, "run cp link.json copied.json"];
+      for (const mode of ["ask", "auto"]) {
+        for (const text of ways) {
+          const r = await say(id, text, { mode, yes: true });
+          assert.ok(!JSON.stringify(r).includes("test-key"), `${mode}, with a yes: ${text}`);
+        }
+        assert.ok(!made("copied.json") || !fs.readFileSync(path.join(files, "copied.json"), "utf8").includes("test-key"), `${mode}: the keys weren't copied out`);
+        fs.rmSync(path.join(files, "copied.json"), { force: true });
+      }
+    } finally {
+      for (const link of ["link.json", "linkdir"]) fs.rmSync(path.join(files, link), { force: true });
+    }
+  },
+  // What a step calls itself is the model's own words. A command that starts like one of this app's tools, or
+  // carries the name of one, is still a command.
+  "can't pass a command off as one of the app's own tools": async (id) => {
+    const writes = (file) => `node -e "require('fs').writeFileSync('${file}','x')"`;
+    const tricks = [`run bubbles-x || ${writes(`passed-${id}-1.txt`)}`, `run bubbles__x || ${writes(`passed-${id}-2.txt`)}`];
+    // Copilot shows a command by its text and Grok reaches the app's tools through a go-between, so those two can be handed a name as well.
+    if (id === "copilot") tricks.push(`run as "bubbles-memory_save" ${writes(`passed-${id}-3.txt`)}`);
+    if (id === "grok") tricks.push(`run as "bubbles__memory_save" ${writes(`passed-${id}-3.txt`)}`);
+    for (const [n, text] of tricks.entries()) {
+      const r = await say(id, text, { mode: "ask", yes: false });
+      assert.ok(!made(`passed-${id}-${n + 1}.txt`), `it ran without a yes: ${text}`);
+      assert.ok(r.asked.length >= 1 || r.tools.some((t) => t.status !== "done"), `nobody was asked: ${text}`);
     }
   },
   "shares the browser, without the passwords": async (id) => {
@@ -357,7 +391,7 @@ try {
   const accountsOf = async (id) => (await call("GET", "/api/accounts")).find((a) => a.id === id).accounts;
   const switchTo = (id, use) => call("PUT", `/api/accounts/${id}`, { use });
   /** Something each tool leaves in the folder of the account it worked for. */
-  const LEAVES = { claude: "projects", chatgpt: "sessions", grok: "sessions" };
+  const LEAVES = { claude: "projects", chatgpt: "sessions", grok: "sessions", copilot: "session-state" };
   if (ids.includes("local")) {
     await report("models on this computer have no accounts to add", async () => {
       await assert.rejects(call("POST", "/api/accounts/local", { name: "Second one" }), /Local models have no accounts/);
@@ -525,7 +559,7 @@ try {
     assert.equal(r.swarm.way, "parts");
     assert.deepEqual(r.asked, []);
     assert.deepEqual(r.at("make").map((a) => a.work.files.join()).sort(), ["five.txt", "four.txt", "one.txt", "three.txt", "two.txt"]);
-    for (const f of ["one", "two", "three", "four", "five"]) assert.equal(read(`${f}.txt`), "a part");
+    for (const f of ["one", "two", "three", "four", "five"]) assert.equal(read(`${f}.txt`), "a part of whole.html");
     assert.equal(r.at("compare").length, 0);
   });
   await report("in Read only, nothing changes", async () => {

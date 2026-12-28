@@ -60,11 +60,11 @@ export function moreAboutPage(input: Args): string | undefined {
 
 /** Drops the wrapping each company puts around tool names. */
 export function bareName(name: string): string {
-  return name.replace(/^mcp__bubbles__/, "").replace(/^bubbles__/, "").replace(/^bubbles[./]/, "");
+  return name.replace(/^mcp__bubbles__/, "").replace(/^bubbles__/, "").replace(/^bubbles[./-]/, "");
 }
 
 export function isOurs(name: string): boolean {
-  return /^(mcp__bubbles__|bubbles__|bubbles[./])/.test(name);
+  return /^(mcp__bubbles__|bubbles__|bubbles[./-])/.test(name);
 }
 
 export function describe(rawName: string, input: unknown, cwd?: string): Described {
