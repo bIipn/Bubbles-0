@@ -1,0 +1,301 @@
+# Every push is checked, built and tried on real Mac, Windows and Linux machines.
+# A push to main whose version has no release yet is then released, and every
+# installed app offers it as an update. docs/ARCHITECTURE.md has the picture.
+#
+#   check     types, tests and a full build, on six kinds of machine
+#   server    builds the app's server once, so every download carries the very same one
+#   app       packs the downloads for each system, opens the app, and has it update itself
+#   install   runs the one-line install on each kind of machine, against this build
+#   release   on main, for a new version: puts the downloads on GitHub
+#   released  runs the real install line from GitHub, and updates the release before to this one
+#
+# A step that fails leaves a note on the run that says what went wrong.
+name: Build
+
+on:
+  push:
+    branches: [main, "try/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  # A newer push to a trial branch replaces the run before it. On main, a release is never cut off halfway.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    name: Check on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest }
+          - { name: Linux (ARM chip), os: ubuntu-24.04-arm }
+          - { name: Mac (Apple chip), os: macos-latest }
+          - { name: Mac (Intel chip), os: macos-15-intel }
+          - { name: Windows, os: windows-latest }
+          - { name: Windows (ARM chip), os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: node scripts/ci.mjs "Install" npm ci
+      - run: node scripts/ci.mjs "Types" npm run typecheck
+      - run: node scripts/ci.mjs "Tests" npm test
+      - run: node scripts/ci.mjs "Build" npm run bundle
+      - name: Check-up, as this machine sees it
+        run: node scripts/ci.mjs "Check-up" npm run check
+      - name: The screen, mouse and keyboard, on a desktop of their own
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb openbox xterm
+          node scripts/ci.mjs "Screen" node tests/computer.mjs
+
+  server:
+    name: The app's server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: node scripts/ci.mjs "Install" npm ci
+      - run: node scripts/ci.mjs "Build" npm run bundle
+      - run: node scripts/ci.mjs "The update file" npm run pack:server
+      - run: node scripts/ci.mjs "The command-line package" npm run pack:npm
+      - name: Keep the server as it is, for the apps to carry
+        run: tar -czf dist/server.tgz -C .next/standalone .
+      - uses: actions/upload-artifact@v6
+        with:
+          name: server
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            dist/server.tgz
+            dist/bubbles-server.pack
+            dist/bubbles-npm.tgz
+
+  app:
+    name: App for ${{ matrix.name }}
+    needs: server
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Mac, os: macos-latest, flags: --mac }
+          - { name: Windows, os: windows-latest, flags: --win }
+          - { name: Linux, os: ubuntu-latest, flags: --linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: node scripts/ci.mjs "Install" npm ci
+      - uses: actions/download-artifact@v7
+        with:
+          name: server
+          path: got
+      - name: Put the server where the app is packed from
+        run: mkdir -p .next/standalone && tar -xzf got/server.tgz -C .next/standalone
+      - name: What the Linux packages are built and tried with
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q rpm xvfb
+      - name: Pack the downloads
+        run: node scripts/ci.mjs "Packing the app" npx electron-builder --config electron-builder.config.cjs ${{ matrix.flags }}
+        env:
+          # Without these secrets the apps are built unsigned: they work, but Mac and Windows warn when one is downloaded by hand.
+          CSC_LINK: ${{ runner.os == 'Windows' && secrets.WIN_CSC_LINK || secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'Windows' && secrets.WIN_CSC_KEY_PASSWORD || secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - name: Open it, update it, and give it two updates that don't work
+        run: node scripts/smoke.mjs --update --bad
+      - uses: actions/upload-artifact@v6
+        with:
+          name: app-${{ runner.os }}
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.exe
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.rpm
+            dist/*.tar.gz
+
+  install:
+    name: Install on ${{ matrix.name }}
+    needs: app
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Mac (Apple chip), os: macos-latest, from: macOS }
+          - { name: Mac (Intel chip), os: macos-15-intel, from: macOS }
+          - { name: Windows, os: windows-latest, from: Windows }
+          - { name: Windows (ARM chip), os: windows-11-arm, from: Windows }
+          - { name: Linux, os: ubuntu-latest, from: Linux }
+          - { name: Linux (ARM chip), os: ubuntu-24.04-arm, from: Linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      BUBBLES_FROM: http://127.0.0.1:8765
+      BUBBLES_NO_OPEN: 1
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v7
+        with:
+          name: app-${{ matrix.from }}
+          path: downloads
+      - uses: actions/download-artifact@v7
+        with:
+          name: server
+          path: downloads
+      - name: Lay them out as a release would
+        run: rm -f downloads/server.tgz && node scripts/feed.mjs downloads
+      - name: What Linux needs to show a window where there is no screen
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb
+      - name: The install line (Mac, Linux)
+        if: runner.os != 'Windows'
+        run: |
+          node scripts/serve.mjs downloads 8765 &
+          sleep 2
+          node scripts/ci.mjs "The install line" bash install.sh
+      - name: The install line (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          node scripts/serve.mjs downloads 8765 &
+          sleep 2
+          node scripts/ci.mjs "The install line" powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+      - name: Open what was installed, and have it update itself
+        run: node scripts/smoke.mjs --installed --update
+      - name: The install line again, over what is there
+        if: runner.os != 'Windows'
+        run: |
+          node scripts/serve.mjs downloads 8765 &
+          sleep 2
+          node scripts/ci.mjs "Installing over an install" bash install.sh
+          node scripts/smoke.mjs --installed
+
+  release:
+    name: Release
+    needs: [check, app, install]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      made: ${{ steps.plan.outputs.made }}
+      version: ${{ steps.plan.outputs.version }}
+      before: ${{ steps.plan.outputs.before }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Is this version out already?
+        id: plan
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "before=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "made=false" >> "$GITHUB_OUTPUT"
+            node scripts/note.mjs notice "Nothing to release" "Bubbles $version is out already. To release what is on main now, give it a new version: npm run release -- patch"
+          else
+            echo "made=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v7
+        if: steps.plan.outputs.made == 'true'
+        with:
+          path: downloads
+          merge-multiple: true
+      - name: Put it out
+        if: steps.plan.outputs.made == 'true'
+        run: |
+          version="${{ steps.plan.outputs.version }}"
+          rm -f downloads/server.tgz
+          node scripts/feed.mjs downloads --notes-to notes.md
+          ls -la downloads
+          gh release create "v$version" downloads/* --title "Bubbles $version" --notes-file notes.md --target "$GITHUB_SHA" --latest
+          node scripts/note.mjs notice "Bubbles $version is released" "https://github.com/${{ github.repository }}/releases/tag/v$version"
+
+  released:
+    name: From GitHub, on ${{ matrix.name }}
+    needs: release
+    if: needs.release.outputs.made == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Mac, os: macos-latest }
+          - { name: Windows, os: windows-latest }
+          - { name: Linux, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      BUBBLES_NO_OPEN: 1
+      CI: 1
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: What Linux needs to show a window where there is no screen
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb
+      # First the release before this one, installed the way a person would have. It has to find this one and take it.
+      - name: Install the release before (Mac, Linux)
+        if: needs.release.outputs.before != '' && runner.os != 'Windows'
+        run: node scripts/ci.mjs "Installing the release before" bash install.sh
+        env:
+          BUBBLES_VERSION: ${{ needs.release.outputs.before }}
+      - name: Install the release before (Windows)
+        if: needs.release.outputs.before != '' && runner.os == 'Windows'
+        run: node scripts/ci.mjs "Installing the release before" powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+        env:
+          BUBBLES_VERSION: ${{ needs.release.outputs.before }}
+      - name: It updates itself to this release
+        if: needs.release.outputs.before != ''
+        run: node scripts/smoke.mjs --installed --from-github --expect "${{ needs.release.outputs.version }}"
+      # Then the line from the README, as written there.
+      - name: The install line from the README (Mac, Linux)
+        if: runner.os != 'Windows'
+        run: curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install.sh | bash
+      - name: The install line from the README (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: irm https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install.ps1 | iex
+      - name: Open what was installed
+        run: node scripts/smoke.mjs --installed
