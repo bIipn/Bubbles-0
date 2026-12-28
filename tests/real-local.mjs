@@ -9,7 +9,7 @@
 // The other tests use a stand-in for Ollama. This one finds out whether the real
 // one still speaks the way the stand-in does.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -27,6 +27,29 @@ const note = async (kind, title, text) => {
   const notes = await import("../scripts/notes.mjs");
   notes.note(kind, title, text);
 };
+
+/** Runs a program for a moment and gives back what it printed, whatever came of it. */
+const peek = (command, args, ms = 5000) =>
+  new Promise((ok) => {
+    execFile(command, args, { timeout: ms, windowsHide: true }, (error, stdout, stderr) => ok(`${stdout}${stderr}${error && !stdout && !stderr ? error.message : ""}`.trim().split("\n").slice(-6).join(" | ").slice(0, 700)));
+  });
+
+/** When Ollama doesn't come up: what this machine has of it, to go with the failure. */
+async function whatIsHere() {
+  const mac = process.platform === "darwin";
+  const places = mac ? ["/Applications/Ollama.app/Contents/Resources/ollama", "/usr/local/bin/ollama", "/opt/homebrew/bin/ollama"] : process.platform === "win32" ? [path.join(process.env.LOCALAPPDATA ?? "", "Programs", "Ollama", "ollama.exe")] : ["/usr/local/bin/ollama", "/usr/bin/ollama"];
+  const found = places.filter((p) => fs.existsSync(p));
+  const program = found[0] ?? "ollama";
+  return [
+    `Found: ${found.join(", ") || "nowhere it usually is"}.`,
+    `Its version: ${await peek(program, ["--version"])}`,
+    `Answering now: ${await fetch("http://127.0.0.1:11434/api/version").then((r) => r.text(), (e) => `no (${e.cause?.code ?? e.message})`)}`,
+    process.platform === "win32" ? "" : `Running: ${await peek("pgrep", ["-lf", "-i", "ollama"])}`,
+    `Started by hand for 6 s, it said: ${await peek(program, ["serve"], 6000)}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
 
 const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "bubbles-real-local-")));
 const bundle = path.resolve(".next/standalone/server.js");
@@ -83,12 +106,14 @@ async function say(text, { effort, mode = "auto", thread } = {}) {
 
 let failed = "";
 let downloaded = false;
+let startedByApp = false;
 try {
   await until(() => fetch(`${APP}/api/state`).then((r) => r.ok, () => false), "the app to start", 60_000);
 
   // Installed is enough: the app starts Ollama itself when it isn't running.
   const first = await call("GET", "/api/local");
-  if (first.ollama !== "running") throw new Error(first.ollama === "missing" ? "Ollama isn't installed here. Get it at https://ollama.com/download, then run this again." : "Ollama is installed, but it didn't start.");
+  if (first.ollama === "missing") throw new Error(`Ollama isn't installed here. Get it at https://ollama.com/download, then run this again.\n\n${await whatIsHere()}`);
+  if (first.ollama !== "running") throw new Error(`Ollama is installed, but it didn't start.${first.problem ? ` It said: ${first.problem}` : ""}\n\n${await whatIsHere()}`);
   console.log(`Ollama ${first.version} on ${where}, ${first.memory} GB of memory, ${first.free ?? "?"} GB of disk free.`);
   assert.ok(first.offers.length > 0, "there are models to offer for this computer");
   assert.ok(first.offers.every((o) => o.fit !== "no"), "only ones that fit");
@@ -167,16 +192,43 @@ try {
     assert.equal(gone.status, "failed");
     assert.match(gone.error, /isn't on this computer any more|no model on this computer yet|no local model/, "and the chat says so in words");
   }
+  // On GitHub's machines only, because it stops the Ollama that is running: with none running, the app starts one itself.
+  if (process.env.GITHUB_ACTIONS) {
+    const answering = () => fetch("http://127.0.0.1:11434/api/version").then((r) => r.ok, () => false);
+    const stop = process.platform === "win32" ? [["taskkill", ["/F", "/IM", "ollama app.exe"]], ["taskkill", ["/F", "/IM", "ollama.exe"]]] : process.platform === "darwin" ? [["pkill", ["-x", "Ollama"]], ["pkill", ["-x", "ollama"]]] : [["sudo", ["-n", "systemctl", "stop", "ollama"]], ["pkill", ["-x", "ollama"]]];
+    for (const [command, args] of stop) await peek(command, args, 20_000);
+    for (let i = 0; i < 20 && (await answering()); i++) await wait(500);
+    if (await answering()) {
+      await note("warning", `Ollama couldn't be stopped on ${where}`, "So whether the app starts it by itself wasn't tried here.");
+    } else {
+      const started = await call("GET", "/api/local");
+      assert.equal(started.ollama, "running", `with no Ollama running, the app starts one. It said: ${started.problem ?? "nothing"}\n\n${started.ollama === "running" ? "" : await whatIsHere()}`);
+      startedByApp = true;
+      await note("notice", `The app started Ollama by itself on ${where}`, `Nothing was running, and asking was enough: Ollama ${started.version} came up.`);
+    }
+  }
   console.log("\nAll good.\n");
 } catch (e) {
   failed = e.message;
   console.error(e);
-  await note("error", `A real local model failed on ${where}`, e.message.slice(0, 600));
+  await note("error", `A real local model failed on ${where}`, e.message.slice(0, 3000));
   // Don't leave half a gigabyte behind on someone's computer.
   if (downloaded && !process.env.KEEP) await call("POST", "/api/local", { do: "remove", model: MODEL }).catch(() => {});
 }
 
 app.kill("SIGINT");
 await Promise.race([new Promise((r) => (app.exitCode === null ? app.once("exit", r) : r())), wait(8000)]);
+// What the app started, it stops when it closes. Windows has no way to ask a program to close from here, so there it is only stopped.
+if (startedByApp && !failed && process.platform !== "win32") {
+  let up = true;
+  for (let i = 0; i < 20 && up; i++) {
+    up = await fetch("http://127.0.0.1:11434/api/version").then((r) => r.ok, () => false);
+    if (up) await wait(500);
+  }
+  if (up) {
+    failed = "The Ollama that the app started was still running after the app closed.";
+    await note("error", `A real local model failed on ${where}`, failed);
+  }
+}
 fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 process.exit(failed ? 1 : 0);

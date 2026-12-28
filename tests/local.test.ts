@@ -2,6 +2,7 @@
 // nothing is downloaded. Run with: npm test
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -169,6 +170,34 @@ test("says what to do when Ollama isn't there, or has nothing yet", async () => 
   ollama.models = kept.filter((m: { remote?: boolean }) => m.remote);
   assert.equal((await local.localStatus()).state, "needs_model", "a cloud model alone is as good as none");
   ollama.models = kept;
+});
+
+// On Windows a script can't be started as a program, and the real Ollama is tried there by tests/real-local.mjs.
+test("starts Ollama when it's installed but not running, and stops what it started", { skip: process.platform === "win32" }, async () => {
+  const program = path.resolve("tests/fake-ollama-program.mjs");
+  fs.chmodSync(program, 0o755);
+  const probe = net.createServer().listen(0, "127.0.0.1");
+  await new Promise((r) => probe.once("listening", r));
+  const port = (probe.address() as net.AddressInfo).port;
+  await new Promise((r) => probe.close(r));
+  const answers = () => fetch(`http://127.0.0.1:${port}/api/version`).then((r) => r.ok, () => false);
+
+  settings({ env: { OLLAMA_HOST: `127.0.0.1:${port}` }, path: program, config: { memory: 16 } });
+  assert.equal(await answers(), false, "nothing is running yet");
+  const state = await local.localState();
+  assert.deepEqual([state.ollama, state.version], ["running", "9.9.9"], "asking is enough to have it started");
+  assert.equal((await local.localStatus()).state, "needs_model");
+  local.stopOllama();
+  for (let i = 0; i < 50 && (await answers()); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal(await answers(), false, "what the app started, it stops");
+
+  // One that can't start: the reason it gave is passed on.
+  settings({ env: { OLLAMA_HOST: `127.0.0.1:${port}`, FAKE_OLLAMA_FAILS: "1" }, path: program });
+  const status = await local.localStatus();
+  assert.equal(status.state, "error");
+  assert.match(status.help!, /isn't running[\s\S]*it said: Error: listen tcp 127\.0\.0\.1:11434: bind: address already in use/);
+  assert.deepEqual([(await local.localState()).ollama, (await local.localState()).problem], ["stopped", "Error: listen tcp 127.0.0.1:11434: bind: address already in use"]);
+  settings(here);
 });
 
 test("answers in a chat, thinking first", async () => {

@@ -472,6 +472,8 @@ export interface LocalState {
   /** missing: Ollama isn't installed. stopped: it is, but isn't running. */
   ollama: "missing" | "stopped" | "running";
   version?: string;
+  /** When it was started here and didn't come up: what it said. */
+  problem?: string;
   /** This computer's memory, in GB. It decides which models fit. */
   memory: number;
   /** Free disk space where models are kept, in GB, when that's known. */

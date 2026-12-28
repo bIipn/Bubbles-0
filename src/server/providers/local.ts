@@ -113,6 +113,9 @@ async function whole(res: http.IncomingMessage): Promise<string> {
   return text;
 }
 
+/** Which model a request is about. Ollama called this "name" before it called it "model", and an older one only knows the first. */
+const named = (model: string): { model: string; name: string } => ({ model, name: model });
+
 /** Ollama's errors come as {"error": "…"}. */
 function errorIn(text: string): string {
   try {
@@ -158,7 +161,14 @@ async function* lines(res: http.IncomingMessage): AsyncGenerator<Record<string, 
 
 // ── Starting it, and stopping what was started ──────────────────────────────
 
-const mine = once("ollama", () => ({ child: undefined as ChildProcess | undefined, starting: undefined as Promise<void> | undefined }));
+const mine = once("ollama", () => ({
+  child: undefined as ChildProcess | undefined,
+  starting: undefined as Promise<void> | undefined,
+  /** The last of what an Ollama started here printed, for when it doesn't come up. */
+  said: "",
+  /** When starting it last didn't work. It isn't tried again straight away: every look at the accounts would wait for it. */
+  failed: 0,
+}));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function version(wait = 1500): Promise<string | undefined> {
@@ -172,17 +182,39 @@ async function version(wait = 1500): Promise<string | undefined> {
 async function start(program: string): Promise<void> {
   const { hostname, port } = new URL(address());
   const env: Record<string, string> = { ...plainEnv(), ...(setup()?.env ?? {}), OLLAMA_HOST: `${hostname}:${port}` };
-  const child: ChildProcess = spawn(program, ["serve"], { env: env as NodeJS.ProcessEnv, stdio: "ignore", windowsHide: true });
+  const child: ChildProcess = spawn(program, ["serve"], { env: env as NodeJS.ProcessEnv, stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
   mine.child = child;
-  const gone = () => {
+  mine.said = "";
+  // It writes a line for everything it does. That has to be read or it would stall, and the end of it says why when it doesn't start.
+  child.stderr?.on("data", (d: Buffer) => (mine.said = (mine.said + d.toString()).slice(-4000)));
+  const gone = (e?: unknown) => {
+    if (e instanceof Error) mine.said += `\n${e.message}`;
     if (mine.child === child) mine.child = undefined;
   };
-  child.on("exit", gone);
+  child.on("exit", () => gone());
   child.on("error", gone);
-  for (let i = 0; i < 60 && mine.child === child; i++) {
+  // Up to fifteen seconds for it to answer. If it stops straight away, another may be on its way up, because the
+  // Ollama app starts its own. That one gets five seconds.
+  const began = Date.now();
+  let stopped = 0;
+  while (Date.now() - began < 15_000) {
     if (await version(500)) return;
+    if (mine.child !== child) stopped ||= Date.now();
+    if (stopped && Date.now() - stopped > 5000) return;
     await sleep(250);
   }
+}
+
+/** Why the Ollama that was started here didn't come up, in its own words. Empty when it did, or when none was started. */
+function lastWords(): string {
+  const lines = mine.said
+    .replace(/\u001b\[[0-9;]*m/g, "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  // The line that says what went wrong, when there is one.
+  const line = lines.findLast((l) => /error|failed|denied|in use|cannot|unable|panic/i.test(l)) ?? lines.at(-1) ?? "";
+  return line.replace(/^time=\S+\s+level=\w+\s+(source=\S+\s+)?/, "").slice(0, 300);
 }
 
 /** Ollama's version when it's answering. When it's installed on this computer but not running, it is started first. */
@@ -191,10 +223,12 @@ export async function running(): Promise<string | undefined> {
   const now = await version();
   if (now || !onThisComputer()) return now;
   const program = findOllama();
-  if (!program) return undefined;
+  if (!program || Date.now() - mine.failed < 30_000) return undefined;
   mine.starting ??= start(program).finally(() => (mine.starting = undefined));
   await mine.starting;
-  return version();
+  const up = await version();
+  if (!up) mine.failed = Date.now();
+  return up;
 }
 
 /** Stops Ollama again, if this app was the one that started it. One the person had running is left alone. */
@@ -232,7 +266,7 @@ async function about(tag: Tag): Promise<Shown> {
   const key = `${tag.name} ${tag.digest}`;
   const known = shown.get(key);
   if (known) return known;
-  const found = await ask<Shown>("POST", "/api/show", { model: tag.name }, { wait: 15_000 }).catch((): Shown => ({}));
+  const found = await ask<Shown>("POST", "/api/show", named(tag.name), { wait: 15_000 }).catch((): Shown => ({}));
   if (found.capabilities || found.model_info) shown.set(key, found);
   return found;
 }
@@ -301,7 +335,7 @@ export async function localStatus(): Promise<ProviderStatus> {
   const v = await running();
   if (!v) {
     if (!onThisComputer()) return { id: "local", state: "error", models: [], help: `Ollama isn't answering at ${address()}. Check that the computer it's on is awake, and that Ollama is running there.` };
-    if (findOllama()) return { id: "local", state: "error", models: [], help: NOT_RUNNING };
+    if (findOllama()) return { id: "local", state: "error", models: [], help: `${NOT_RUNNING}${lastWords() ? ` When Bubbles tried to start it, it said: ${lastWords()}` : ""}` };
     return {
       id: "local",
       state: "missing",
@@ -715,7 +749,7 @@ const downloads = once("ollama-downloads", () => new Map<string, Going>());
 
 const CLOUD = "That one runs on Ollama's servers and bills for what it uses, so it's left out here. Pick one that runs on this computer.";
 
-function named(given: unknown): string {
+function typed(given: unknown): string {
   const name = String(given ?? "").trim();
   if (!MODEL_NAME.test(name)) throw new PersonError("That isn't a model's name. They look like qwen3:4b. Ollama lists them at ollama.com/library.");
   if (isCloud(name)) throw new PersonError(CLOUD);
@@ -724,7 +758,7 @@ function named(given: unknown): string {
 
 /** Starts downloading a model. It carries on by itself: ask localState() how far it is. */
 export async function download(given: unknown): Promise<void> {
-  const model = named(given);
+  const model = typed(given);
   if (downloads.get(model)?.state === "going") return;
   if (!(await running())) throw new PersonError(NOT_RUNNING);
   const d: Going = { model, state: "going", pieces: new Map(), percent: 0, status: "Starting", stop: new AbortController() };
@@ -734,7 +768,7 @@ export async function download(given: unknown): Promise<void> {
 
 async function pull(d: Going): Promise<void> {
   try {
-    const res = await send("POST", "/api/pull", { model: d.model, stream: true }, { signal: d.stop.signal });
+    const res = await send("POST", "/api/pull", { ...named(d.model), stream: true }, { signal: d.stop.signal });
     if ((res.statusCode ?? 500) >= 400) throw new Refused(res.statusCode ?? 500, errorIn(await whole(res)));
     let done = false;
     for await (const line of lines(res)) {
@@ -751,9 +785,9 @@ async function pull(d: Going): Promise<void> {
     }
     if (!done) throw new Error("It stopped before it was finished.");
     // What it really is only shows once it's here. One that runs on their servers goes again.
-    const s = await ask<Shown>("POST", "/api/show", { model: d.model }, { wait: 15_000 }).catch((): Shown => ({}));
+    const s = await ask<Shown>("POST", "/api/show", named(d.model), { wait: 15_000 }).catch((): Shown => ({}));
     if (s.remote_host || s.remote_model) {
-      await ask("DELETE", "/api/delete", { model: d.model }).catch(() => {});
+      await ask("DELETE", "/api/delete", named(d.model)).catch(() => {});
       throw new PersonError(CLOUD);
     }
     Object.assign(d, { state: "done", percent: 100, status: "Ready" });
@@ -795,7 +829,7 @@ export async function remove(given: unknown): Promise<void> {
   stopDownload(model);
   downloads.delete(model);
   try {
-    await ask("DELETE", "/api/delete", { model }, { wait: 60_000 });
+    await ask("DELETE", "/api/delete", named(model), { wait: 60_000 });
   } catch (e) {
     if (e instanceof Refused && e.status === 404) return;
     throw inWords(e);
@@ -823,7 +857,7 @@ export async function localState(): Promise<LocalState> {
   for (const d of downloads.values()) if (d.state === "done" && Date.now() - (d.endedAt ?? 0) > 20_000) downloads.delete(d.model);
   return {
     ollama: v ? "running" : findOllama() ? "stopped" : "missing",
-    ...(v ? { version: v } : {}),
+    ...(v ? { version: v } : lastWords() ? { problem: lastWords() } : {}),
     memory,
     ...(freeGb() === undefined ? {} : { free: freeGb() }),
     models,
