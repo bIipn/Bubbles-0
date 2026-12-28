@@ -1,5 +1,7 @@
 "use client";
 
+import type { UpdateState } from "@/shared/types";
+
 /** Talks to the app's own server. Errors come back as sentences worth showing. */
 export async function call<T = { ok: true }>(method: string, path: string, data?: unknown): Promise<T> {
   let res: Response;
@@ -47,6 +49,18 @@ interface Desktop {
   pickFolder: () => Promise<string | undefined>;
   /** Brings the app's own window back, from the bar. */
   openWindow?: () => void;
+  /** Not there in an app installed before updates were. */
+  updates?: {
+    /** Also tells the app that this page came up. */
+    state: () => Promise<UpdateState>;
+    check: () => Promise<UpdateState>;
+    get: () => Promise<UpdateState>;
+    use: () => Promise<void>;
+    auto: (on: boolean) => Promise<UpdateState>;
+    retry: () => Promise<UpdateState>;
+    dismiss: () => Promise<UpdateState>;
+    onChange: (fn: (state: UpdateState) => void) => () => void;
+  };
 }
 export const desktop = (): Desktop | undefined => (globalThis as { bubbles?: Desktop }).bubbles;
 

@@ -1,5 +1,5 @@
-// npm run pack:npm: makes dist/bubbles-<version>.tgz, which installs the
-// "bubbles" command with: npm install -g ./bubbles-<version>.tgz
+// npm run pack:npm: makes dist/bubbles-npm.tgz, which installs the
+// "bubbles" command with: npm install -g ./bubbles-npm.tgz
 // It carries the built app, so nothing is built or downloaded when it's installed.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -27,7 +27,8 @@ fs.writeFileSync(
 );
 
 fs.mkdirSync(path.join(root, "dist"), { recursive: true });
-const out = path.join(root, "dist", `bubbles-${version}.tgz`);
+// The same name for every version, like the other downloads.
+const out = path.join(root, "dist", "bubbles-npm.tgz");
 execFileSync("tar", ["-czf", out, "-C", stage, "package"]);
 fs.rmSync(stage, { recursive: true, force: true });
 console.log(`${path.relative(root, out)}  ${Math.round(fs.statSync(out).size / 1e6)} MB`);

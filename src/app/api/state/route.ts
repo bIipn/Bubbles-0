@@ -6,6 +6,7 @@ import { deviceOf } from "@/server/phone";
 import { runningIds } from "@/server/runs";
 import { getSettings, listProjects, listThreads } from "@/server/store";
 import { SYSTEM } from "@/server/system";
+import { VERSION } from "@/shared/version";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export const GET = route((req): AppState => {
   const device = deviceOf(req);
   return {
     system: SYSTEM,
+    version: VERSION,
     projects: listProjects(),
     threads: listThreads(),
     running: runningIds(),

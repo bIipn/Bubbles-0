@@ -167,6 +167,18 @@ function closeQuietly(): void {
   s.problem = problem;
 }
 
+/**
+ * For the check-up: whether this computer's own screen can be seen and worked. It asks the helper to
+ * get ready and nothing more, so no picture is taken and macOS isn't made to ask for anything.
+ */
+export async function checkScreen(): Promise<{ place: "screen" | "own"; screen?: { width: number; height: number }; missing: string[]; problem?: string; needs?: string }> {
+  const wasOpen = Boolean(s.child);
+  const r = await askHere({ do: "hello" }, 20_000);
+  // Opened only to look. If a model has it by now, it stays.
+  if (!wasOpen && !s.by && !s.guest && !s.hello) closeQuietly();
+  return { place: wantsOwn() ? "own" : "screen", screen: r.screen, missing: r.missing ?? [], problem: r.screen ? undefined : (r.error ?? "The screen can't be used here."), needs: r.needs };
+}
+
 const needsWords: Record<string, string> = {
   screen: "Screen & System Audio Recording",
   accessibility: "Accessibility",

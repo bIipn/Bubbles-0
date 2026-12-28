@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import type { ReactNode } from "react";
-import type { AppState, Project, ProviderStatus } from "@/shared/types";
+import type { AppState, Project, ProviderStatus, UpdateState } from "@/shared/types";
 import { PROVIDERS, PROVIDER_NAME } from "@/shared/types";
+import { desktop } from "./client";
 import { Phone, Plus, Sun } from "./icons";
 
 interface Props {
@@ -20,6 +21,21 @@ interface Props {
   /** Not there on a phone itself. */
   onPhone?: () => void;
   onLook: () => void;
+  /** What the desktop app says about updates. Not there in a browser or on a phone. */
+  update?: UpdateState;
+  onCheckup: () => void;
+}
+
+/** Something about updates worth a line of its own: one that is ready, on its way, or was taken back. */
+function updateNote(u: UpdateState | undefined): { text: string; act?: string } | undefined {
+  if (!u || u.off) return undefined;
+  if (u.wentBack) return { text: `${u.wentBack.version} didn't work here` };
+  const next = u.latest?.version;
+  if (u.phase === "ready") return { text: `${next} is here`, act: "Switch" };
+  if (u.phase === "downloading") return { text: `Getting ${next}` };
+  if (u.phase === "available") return { text: `${next} is out` };
+  if (u.phase === "reinstall") return { text: `${next} needs a fresh install` };
+  return undefined;
 }
 
 const WORD: Record<ProviderStatus["state"], string> = {
@@ -33,6 +49,7 @@ const WORD: Record<ProviderStatus["state"], string> = {
 export function Sidebar(p: Props) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
+  const note = updateNote(p.update);
 
   const project = (it: Project) => {
     const chats = p.state.threads.filter((t) => t.projectId === it.id);
@@ -124,6 +141,22 @@ export function Sidebar(p: Props) {
           );
         })}
       </div>
+      {note && (
+        <div className="update-note" role="status">
+          <button className="plain" onClick={p.onCheckup}>
+            {note.text}
+          </button>
+          {note.act && (
+            <button className="button small main" onClick={() => void desktop()?.updates?.use()}>
+              {note.act}
+            </button>
+          )}
+        </div>
+      )}
+      <button className="plain version" onClick={p.onCheckup} title="How this device is doing, and updates">
+        {p.state.version ? `Version ${p.update?.version ?? p.state.version}` : "Bubbles"}
+        <span>Check-up</span>
+      </button>
     </nav>
   );
 }

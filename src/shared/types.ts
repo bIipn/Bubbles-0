@@ -476,9 +476,54 @@ export interface PhoneStatus {
   me?: { id: string; name: string; computer: boolean };
 }
 
+/** One thing the check-up looked at. `off` is something that isn't turned on, or isn't needed. */
+export interface CheckLine {
+  name: string;
+  state: "good" | "fix" | "off";
+  says: string;
+  /** What to do about it. */
+  fix?: string;
+}
+
+export interface Checkup {
+  at: string;
+  /** The app's version, and the desktop app's when it runs in one. */
+  version: string;
+  shell?: string;
+  /** darwin, win32 or linux */
+  system: string;
+  /** Which app, which system, what it runs on. */
+  about: string[];
+  lines: CheckLine[];
+  /** All of it as text with nothing private in it, to copy or to send along with a problem. */
+  report: string;
+}
+
+/** What the desktop app says about updates (desktop/updater.cjs). */
+export interface UpdateState {
+  /** The version that is running, and whether it's the one the app was installed with. */
+  version: string;
+  source: "built-in" | "update";
+  /** The desktop app's own version, which only a new install changes. */
+  shell: string;
+  phase: "idle" | "checking" | "available" | "downloading" | "ready" | "reinstall";
+  progress?: number;
+  problem?: string;
+  /** A newer version than the one running. */
+  latest?: { version: string; notes?: string; date?: string; page: string };
+  /** An update that didn't work here, and was taken back. */
+  wentBack?: { version: string; why: string };
+  /** Run from the source folder, where updates don't apply. */
+  off?: boolean;
+  auto: boolean;
+  checkedAt?: string;
+}
+
 export interface AppState {
   /** darwin, win32 or linux: the computer this app runs on, which isn't always the one it's looked at from. */
   system: string;
+  /** The app's version. */
+  version: string;
   projects: Project[];
   threads: ThreadSummary[];
   running: string[];

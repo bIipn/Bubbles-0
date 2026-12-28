@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { OwnCommand, Reading } from "@/shared/commands";
 import { deepest } from "@/shared/commands";
-import type { AppState, Choice, Hands, How, Mode, Project, ProviderId, ProviderStatus, Thread } from "@/shared/types";
+import type { AppState, Choice, Hands, How, Mode, Project, ProviderId, ProviderStatus, Thread, UpdateState } from "@/shared/types";
 import { PROVIDERS } from "@/shared/types";
 import { Accounts } from "./Accounts";
 import { Chat } from "./Chat";
+import { Checkup } from "./Checkup";
 import { CommandList, crewFor } from "./Commands";
 import { Composer } from "./Composer";
 import { Connections } from "./Connections";
@@ -17,12 +18,12 @@ import { Files } from "./Files";
 import { Memory } from "./Memory";
 import { COMPUTER_NAME, Screen } from "./Screen";
 import { Sidebar } from "./Sidebar";
-import { call, lostTouch, remembered, upload } from "./client";
+import { call, desktop, lostTouch, remembered, upload } from "./client";
 import { Bigger, Close, Menu, Trash } from "./icons";
 import type { Talk } from "./useThread";
 import { useThread } from "./useThread";
 
-type Panel = "memory" | "screen" | "connections" | "files" | "accounts" | "phone" | "commands";
+type Panel = "memory" | "screen" | "connections" | "files" | "accounts" | "phone" | "commands" | "checkup";
 const PANEL_NAME: Record<Panel, string> = {
   memory: "Memory",
   screen: "Screen",
@@ -31,6 +32,7 @@ const PANEL_NAME: Record<Panel, string> = {
   accounts: "Accounts",
   phone: "Devices",
   commands: "Commands",
+  checkup: "Check-up",
 };
 const TABS: Panel[] = ["memory", "screen", "connections", "files"];
 
@@ -47,7 +49,7 @@ function moodOf(talk: Talk, elsewhere: boolean): Mood {
   return talk.running || elsewhere ? "thinking" : "idle";
 }
 
-const NO_CHATS: AppState = { system: "", projects: [], threads: [], running: [], root: "", machines: [], machine: "" };
+const NO_CHATS: AppState = { system: "", version: "", projects: [], threads: [], running: [], root: "", machines: [], machine: "" };
 
 export function App() {
   const [state, setState] = useState<AppState>(NO_CHATS);
@@ -72,6 +74,7 @@ export function App() {
   const [own, setOwn] = useState<OwnCommand[]>([]);
   const [given, setGiven] = useState<{ text: string }>();
   const [moment, setMoment] = useState<Moment>();
+  const [update, setUpdate] = useState<UpdateState>();
 
   const happened = useCallback((what: Moment["what"]) => setMoment({ what, at: Date.now() }), []);
   const complain = useCallback(
@@ -157,6 +160,15 @@ export function App() {
     if (fromAddress) setThreadId(fromAddress);
     happened("hello");
   }, [refresh, checkAccounts, happened]);
+
+  // The desktop app keeps this page up to date. Asking also tells it the page came up, which it waits
+  // for after an update: a version whose page never says so is taken back.
+  useEffect(() => {
+    const app = desktop()?.updates;
+    if (!app) return;
+    void app.state().then(setUpdate, () => {});
+    return app.onChange(setUpdate);
+  }, []);
 
   // Back from Terminal, where someone may have just signed in.
   const waiting = accounts.some((a) => a.state !== "ready");
@@ -431,6 +443,11 @@ export function App() {
                 setSide(false);
               }
         }
+        update={update}
+        onCheckup={() => {
+          setPanel("checkup");
+          setSide(false);
+        }}
         onLook={() => {
           const root = document.documentElement;
           const isDark = root.dataset.look ? root.dataset.look === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
@@ -548,6 +565,7 @@ export function App() {
               />
             )}
             {panel === "phone" && <Devices />}
+            {panel === "checkup" && <Checkup update={update} version={state.version} system={state.system} onDevice={Boolean(state.device)} onUpdate={setUpdate} />}
             {panel === "commands" && (
               <CommandList
                 own={own}

@@ -20,7 +20,9 @@ module.exports = {
   asar: true,
   // Puts the app's server next to it, and signs a Mac build made on another system.
   afterPack: path.join(__dirname, "scripts", "after-pack.cjs"),
-  artifactName: "Bubbles-${version}-${os}-${arch}.${ext}",
+  // The same names for every version, so the newest is always at one address:
+  // github.com/bIipn/Bubbles-0/releases/latest/download/<name>. The install lines rely on these names.
+  artifactName: "Bubbles-${os}-${arch}.${ext}",
   publish: null,
 
   mac: {
@@ -43,9 +45,10 @@ module.exports = {
       NSLocalNetworkUsageDescription: "Your own phone and computers can use Bubbles over your network, once you turn that on.",
     },
   },
-  dmg: { artifactName: "Bubbles-${version}-mac-${arch}.${ext}" },
+  dmg: { artifactName: "Bubbles-mac-${arch}.${ext}" },
 
   win: {
+    artifactName: "Bubbles-windows-${arch}.${ext}",
     icon: "build/icon.png",
     target: [
       { target: "nsis", arch: ["x64", "arm64"] },
@@ -60,7 +63,7 @@ module.exports = {
     oneClick: false,
     perMachine: false,
     allowToChangeInstallationDirectory: true,
-    artifactName: "Bubbles-Setup-${version}-${arch}.${ext}",
+    artifactName: "Bubbles-Setup-windows-${arch}.${ext}",
     shortcutName: "Bubbles",
     uninstallDisplayName: "Bubbles",
     // The chats, memory and sign-ins in the person's Bubbles folder are theirs. Uninstalling leaves them.

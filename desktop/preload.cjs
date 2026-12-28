@@ -11,6 +11,21 @@ contextBridge.exposeInMainWorld("bubbles", {
   pickFolder: () => ipcRenderer.invoke("pick-folder"),
   /** From the bar: brings the app's window back. */
   openWindow: () => ipcRenderer.send("open-window"),
+  /** Updates. Asking for the state also tells the app that this page came up. */
+  updates: {
+    state: () => ipcRenderer.invoke("updates:state"),
+    check: () => ipcRenderer.invoke("updates:check"),
+    get: () => ipcRenderer.invoke("updates:get"),
+    use: () => ipcRenderer.invoke("updates:use"),
+    auto: (on) => ipcRenderer.invoke("updates:auto", on === true),
+    retry: () => ipcRenderer.invoke("updates:retry"),
+    dismiss: () => ipcRenderer.invoke("updates:dismiss"),
+    onChange: (fn) => {
+      const listen = (_event, state) => fn(state);
+      ipcRenderer.on("updates:changed", listen);
+      return () => ipcRenderer.removeListener("updates:changed", listen);
+    },
+  },
 });
 
 window.addEventListener("DOMContentLoaded", () => document.documentElement.classList.add("desktop", `on-${process.platform}`));

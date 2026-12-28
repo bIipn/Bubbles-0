@@ -1,6 +1,6 @@
 // Bubbles as an app with its own window. It starts the same server that
 // "npm start" does, on this computer only, and shows it. Nothing else changes.
-const { app, BrowserWindow, Menu, desktopCapturer, dialog, globalShortcut, ipcMain, nativeTheme, screen, session, shell, systemPreferences, utilityProcess } = require("electron");
+const { app, BrowserWindow, Menu, desktopCapturer, dialog, globalShortcut, ipcMain, nativeTheme, net: web, screen, session, shell, systemPreferences, utilityProcess } = require("electron");
 const { execFile, spawn } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -8,19 +8,52 @@ const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 
+const { createUpdater } = require("./updater.cjs");
+
 const MAC = process.platform === "darwin";
 const WINDOWS = process.platform === "win32";
 
-/** The server, built by "npm run bundle". Packed, it sits beside the app. */
-const SERVER = app.isPackaged ? path.join(process.resourcesPath, "server") : path.join(__dirname, "..", ".next", "standalone");
+// The checks run the app with a profile of its own, so they never touch a real one.
+if (process.env.BUBBLES_PROFILE) app.setPath("userData", path.resolve(process.env.BUBBLES_PROFILE));
+
+/** The server the app was installed with, built by "npm run bundle". Packed, it sits beside the app. */
+const BUILT_IN = app.isPackaged ? path.join(process.resourcesPath, "server") : path.join(__dirname, "..", ".next", "standalone");
 
 /** Made new each time the app opens. Only this app's window is given it. */
 const KEY = crypto.randomBytes(32).toString("hex");
 
+/** When the checks run the app, what happened is written to this file and no box is shown: nobody is there to press OK. */
+const SMOKE = process.env.BUBBLES_SMOKE;
+
 let win;
 let server;
 let origin = "";
+let port = 0;
+let terminal = "";
 let quitting = false;
+
+/**
+ * Newer servers arrive as updates and are kept in a folder of the app's own, outside the app itself (updater.cjs).
+ * Run from the source folder, the app uses what was just built, unless it's told where to look.
+ */
+const updater = createUpdater({
+  dir: path.join(app.getPath("userData"), "updates"),
+  shell: app.getVersion(),
+  builtIn: { dir: BUILT_IN, version: versionOf(BUILT_IN) },
+  feed: process.env.BUBBLES_FEED,
+  off: !app.isPackaged && !process.env.BUBBLES_FEED,
+  // The browser's own way of fetching, so a proxy set on this computer is used.
+  fetch: (url, init) => web.fetch(url, init),
+  onChange: (state) => win && !win.isDestroyed() && win.webContents.send("updates:changed", state),
+});
+
+function versionOf(dir) {
+  try {
+    return String(JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")).version);
+  } catch {
+    return app.getVersion();
+  }
+}
 
 // Opening the app a second time brings the first window forward.
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -30,7 +63,12 @@ else {
 }
 
 function fail(e) {
-  dialog.showErrorBox("Bubbles couldn't start", String(e?.message ?? e));
+  giveUp("Bubbles couldn't start", String(e?.message ?? e));
+}
+
+function giveUp(title, text) {
+  if (SMOKE) return smokeDone(false, { problem: `${title}: ${text}` });
+  dialog.showErrorBox(title, text);
   app.exit(1);
 }
 
@@ -66,63 +104,206 @@ function terminalPath() {
 }
 
 async function start() {
-  if (!fs.existsSync(path.join(SERVER, "server.js"))) throw new Error('The app hasn\'t been built yet. Run "npm run bundle" first.');
-  // Off a Mac, checking spelling would mean fetching a dictionary from Google. This app fetches nothing of its own.
+  if (!fs.existsSync(path.join(BUILT_IN, "server.js"))) throw new Error('The app hasn\'t been built yet. Run "npm run bundle" first.');
+  // Off a Mac, checking spelling would mean fetching a dictionary from Google. The one thing this app fetches of its own is its updates.
   if (!MAC) {
     session.defaultSession.setSpellCheckerEnabled(false);
     session.defaultSession.setSpellCheckerLanguages([]);
   }
-  const [port, PATH] = await Promise.all([freePort(), terminalPath()]);
+  [port, terminal] = await Promise.all([freePort(), terminalPath()]);
   origin = `http://127.0.0.1:${port}`;
+  if (SMOKE) setTimeout(() => smokeDone(false, { problem: "It took too long." }), Number(process.env.BUBBLES_SMOKE_MS) || 240_000);
 
-  let lastWords = "";
-  server = utilityProcess.fork(path.join(SERVER, "server.js"), [], {
-    cwd: SERVER,
-    serviceName: "Bubbles",
-    stdio: "pipe",
-    env: {
-      ...process.env,
-      PATH,
-      NODE_ENV: "production",
-      PORT: String(port),
-      HOSTNAME: "127.0.0.1",
-      BUBBLES_KEY: KEY,
-      // The helpers for the browser and the screen are Node scripts. This app can stand in for Node.
-      // On a Mac its inner helper does, as with Electron's own child processes, so no second icon shows up in the Dock.
-      BUBBLES_NODE: (MAC && process.helperExecPath) || process.execPath,
-    },
-  });
-  const keep = (d) => (lastWords = (lastWords + d).slice(-2000));
-  server.stdout?.on("data", keep);
-  server.stderr?.on("data", keep);
-  // It says so when a model starts to work this computer's own screen, and when it's done.
-  server.on("message", (m) => {
-    if (m?.type === "computer") atTheMouse(m);
-    if (m?.type === "permission") askMac(m.what);
-  });
-  server.once("exit", (code) => {
-    server = undefined;
-    if (quitting) return;
-    dialog.showErrorBox("Bubbles stopped", lastWords.trim().split("\n").slice(-6).join("\n") || `It ended with code ${code}.`);
-    app.exit(1);
-  });
-
-  await answering(60_000);
+  await startServer();
   await session.defaultSession.cookies.set({ url: origin, name: "bubbles_key", value: KEY, httpOnly: true, sameSite: "strict" });
   // A web page gets none of this: no camera, no location, no notifications.
   session.defaultSession.setPermissionRequestHandler((_contents, permission, allow) => allow(permission === "clipboard-sanitized-write"));
   Menu.setApplicationMenu(menu());
   show();
   app.on("activate", () => show());
+  watchForUpdates();
 }
 
-async function answering(ms) {
+/** What is known about each server that was started: its last words, and whether its going was meant. */
+const notes = new WeakMap();
+
+function fork(choice) {
+  const child = utilityProcess.fork(path.join(choice.dir, "server.js"), [], {
+    cwd: choice.dir,
+    serviceName: "Bubbles",
+    stdio: "pipe",
+    env: {
+      ...process.env,
+      PATH: terminal,
+      NODE_ENV: "production",
+      PORT: String(port),
+      HOSTNAME: "127.0.0.1",
+      BUBBLES_KEY: KEY,
+      BUBBLES_SHELL: app.getVersion(),
+      // The helpers for the browser and the screen are Node scripts. This app can stand in for Node.
+      // On a Mac its inner helper does, as with Electron's own child processes, so no second icon shows up in the Dock.
+      BUBBLES_NODE: (MAC && process.helperExecPath) || process.execPath,
+    },
+  });
+  const note = { words: "", starting: true, meant: false, gone: false };
+  notes.set(child, note);
+  const keep = (d) => (note.words = (note.words + d).slice(-2000));
+  child.stdout?.on("data", keep);
+  child.stderr?.on("data", keep);
+  // It says so when a model starts to work this computer's own screen, and when it's done.
+  child.on("message", (m) => {
+    if (m?.type === "computer") atTheMouse(m);
+    if (m?.type === "permission") askMac(m.what);
+  });
+  child.once("exit", (code) => {
+    note.gone = true;
+    note.words = note.words.trim().split("\n").slice(-6).join("\n") || `It ended with code ${code}.`;
+    if (server !== child) return;
+    server = undefined;
+    // Closed on purpose, or still starting: whoever did that takes it from here.
+    if (quitting || note.meant || note.starting) return;
+    giveUp("Bubbles stopped", note.words);
+  });
+  return child;
+}
+
+/** Starts the newest server that fits. One that doesn't come up is set aside, and the one before it is started. */
+async function startServer() {
+  for (;;) {
+    const choice = updater.choose();
+    const child = fork(choice);
+    const note = notes.get(child);
+    server = child;
+    try {
+      await answering(child, 60_000);
+      note.starting = false;
+      updater.started(choice);
+      return choice;
+    } catch (e) {
+      const why = note.gone ? `It closed while starting. ${note.words}` : String(e?.message ?? e);
+      await stop(child);
+      if (choice.source === "built-in") throw new Error(why);
+      updater.markBad(choice.version, why);
+    }
+  }
+}
+
+async function answering(child, ms) {
   for (const until = Date.now() + ms; Date.now() < until; await new Promise((r) => setTimeout(r, 120))) {
-    if (!server) throw new Error("It closed while starting.");
+    if (notes.get(child).gone) throw new Error("It closed while starting.");
     const ok = await fetch(origin, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false);
     if (ok) return;
   }
   throw new Error("It took too long to start.");
+}
+
+/** Lets a server stop every answer and close the tools it started, and makes sure it's gone. */
+async function stop(child) {
+  const note = notes.get(child);
+  note.meant = true;
+  if (server === child) server = undefined;
+  if (note.gone) return;
+  const gone = new Promise((resolve) => child.once("exit", resolve));
+  const within = (ms) => Promise.race([gone, new Promise((r) => setTimeout(r, ms))]);
+  child.postMessage("close");
+  await within(5000);
+  if (!note.gone) child.kill();
+  await within(3000);
+}
+
+// ── Updates ─────────────────────────────────────────────────────────────────
+
+let swapping;
+/** Closes the server that is running and starts the newest one that fits, in the same window. */
+function swap() {
+  swapping ??= (async () => {
+    try {
+      if (server) await stop(server);
+      await startServer();
+      if (bar && !bar.isDestroyed()) bar.destroy();
+      if (win && !win.isDestroyed()) {
+        void win.loadURL(origin);
+        expectHello();
+      }
+    } catch (e) {
+      fail(e);
+    }
+  })().finally(() => (swapping = undefined));
+  return swapping;
+}
+
+/**
+ * A server can start and still show nothing. So the page of an update says hello when it's up, and one
+ * that hasn't after a while is set aside like one that never started. Only while a window is there to show it.
+ */
+let helloTimer;
+let saidHello = "";
+function expectHello() {
+  clearTimeout(helloTimer);
+  smoke.waiting = true;
+  const { source, version } = updater.state();
+  if (source !== "update" || saidHello === version) return;
+  helloTimer = setTimeout(() => {
+    if (!win || win.isDestroyed() || swapping) return;
+    updater.markBad(version, "It started, but its screen never came up.");
+    void swap();
+  }, Number(process.env.BUBBLES_HELLO_MS) || 30_000);
+}
+function hello() {
+  clearTimeout(helloTimer);
+  const { version } = updater.state();
+  saidHello = version;
+  updater.confirm(version);
+  // The checks go on from here, once for each time the page comes up.
+  if (SMOKE && smoke.waiting) {
+    smoke.waiting = false;
+    void smokeStep();
+  }
+}
+
+/** Looks now and then, and fetches what it finds, so it's there to switch to. Nothing is switched without a press. */
+function watchForUpdates() {
+  const look = async () => {
+    if (SMOKE || !updater.state().auto) return;
+    await updater.check();
+    if (updater.state().phase === "available") await updater.download();
+  };
+  setTimeout(look, 5000);
+  setInterval(look, 4 * 60 * 60_000);
+}
+
+// ── When the checks run the app ─────────────────────────────────────────────
+
+const smoke = { stage: "first", steps: [], before: undefined, waiting: false };
+
+function smokeDone(ok, extra = {}) {
+  if (smoke.stage === "done") return;
+  smoke.stage = "done";
+  const state = updater.state();
+  const report = { ok, app: app.getVersion(), server: state.version, source: state.source, system: process.platform, arch: process.arch, electron: process.versions.electron, node: process.versions.node, packaged: app.isPackaged, steps: smoke.steps, before: smoke.before, wentBack: state.wentBack, phase: state.phase, ...extra };
+  try {
+    fs.writeFileSync(SMOKE, JSON.stringify(report, null, 2));
+  } catch {}
+  quitting = true;
+  const leave = () => app.exit(ok ? 0 : 1);
+  if (server) void stop(server).then(leave);
+  else leave();
+}
+
+/** Each time the page is up. The first time, the update is tried if that was asked for. */
+async function smokeStep() {
+  if (smoke.stage === "done") return;
+  const checkup = await fetch(`${origin}/api/checkup`, { headers: { cookie: `bubbles_key=${KEY}` }, signal: AbortSignal.timeout(60_000) }).then((r) => r.json(), (e) => ({ error: String(e) }));
+  const said = { title: win?.getTitle(), checkup: checkup.report ?? checkup.error ?? "no report" };
+  if (smoke.stage === "updating" || !process.env.BUBBLES_SMOKE_UPDATE) return smokeDone(true, said);
+  smoke.stage = "updating";
+  smoke.before = updater.state().version;
+  await updater.check(true);
+  smoke.steps.push(updater.state().phase);
+  if (updater.state().phase === "available") await updater.download();
+  smoke.steps.push(updater.state().phase);
+  if (updater.state().phase !== "ready") return smokeDone(true, { ...said, problem: updater.state().problem });
+  void swap();
 }
 
 // ── The window ──────────────────────────────────────────────────────────────
@@ -175,6 +356,7 @@ function show() {
     if (!MAC && bar && !bar.isDestroyed()) bar.destroy();
   });
   void win.loadURL(origin);
+  expectHello();
 }
 
 function menu() {
@@ -275,6 +457,20 @@ const fromOurWindow = (event) => Boolean(win && event.sender === win.webContents
 
 ipcMain.on("open-page", (event, url) => fromOurWindow(event) && typeof url === "string" && openOutside(url));
 
+/** Updates, for the page: what is known, and the few things a person can ask for. */
+const forWindow = (name, fn) => ipcMain.handle(name, (event, ...args) => (fromOurWindow(event) ? fn(...args) : undefined));
+forWindow("updates:state", () => (hello(), updater.state()));
+forWindow("updates:check", async () => {
+  await updater.check(true);
+  if (updater.state().phase === "available" && updater.state().auto) void updater.download();
+  return updater.state();
+});
+forWindow("updates:get", async () => (await updater.download(), updater.state()));
+forWindow("updates:use", () => void (updater.state().phase === "ready" && swap()));
+forWindow("updates:auto", (on) => (updater.setAuto(on === true), updater.state()));
+forWindow("updates:retry", async () => (await updater.retry(), updater.state()));
+forWindow("updates:dismiss", () => (updater.dismiss(), updater.state()));
+
 ipcMain.handle("pick-folder", async (event) => {
   if (!fromOurWindow(event)) return undefined;
   const picked = await dialog.showOpenDialog(win, { title: "Choose the project's folder", properties: ["openDirectory", "createDirectory"] });
@@ -347,10 +543,5 @@ app.on("before-quit", (event) => {
   if (quitting || !server) return;
   event.preventDefault();
   quitting = true;
-  const gone = new Promise((resolve) => server.once("exit", resolve));
-  server.postMessage("close");
-  void Promise.race([gone, new Promise((r) => setTimeout(r, 5000))]).then(() => {
-    server?.kill();
-    app.quit();
-  });
+  void stop(server).then(() => app.quit());
 });

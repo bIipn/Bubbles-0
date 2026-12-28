@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import updates from "../desktop/updater.cjs";
 import type { Approval, Message } from "../src/shared/types.ts";
 
 process.env.BUBBLES_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bubbles-unit-"));
@@ -139,7 +140,11 @@ test("only the companies' own commands can be run for the person", () => {
 });
 
 test("the version is the same everywhere", () => {
-  assert.equal(VERSION, JSON.parse(fs.readFileSync("package.json", "utf8")).version);
+  const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+  assert.equal(VERSION, pkg.version);
+  // The oldest desktop app that can take this version as an update. It can't be newer than the version itself.
+  assert.match(pkg.bubbles.needsApp, /^\d+\.\d+\.\d+$/);
+  assert.ok(!updates.newer(pkg.bubbles.needsApp, pkg.version));
   // The desktop app shows its own version in the About box and in every download's name.
   assert.equal(VERSION, JSON.parse(fs.readFileSync("desktop/package.json", "utf8")).version);
 });
@@ -213,4 +218,28 @@ test("small readings", () => {
   assert.equal(olderThan("2.1.326", "2.1.327"), true);
   assert.equal(olderThan("2.2.0", "2.1.327"), false);
   assert.equal(asRequest("Ran npm test"), "Run npm test");
+});
+
+test("a check-up's report says nothing about who or where", async () => {
+  const { reportOf, scrub } = await import("../src/server/checkup.ts");
+  const home = process.platform === "win32" ? "C:\\Users\\Everett" : "/Users/everett";
+  const host = "Everetts-Mac-mini";
+  const clean = (t: string) => scrub(t, home, host);
+  assert.equal(clean(`${home}${path.sep}Bubbles can be written to`), `~${path.sep}Bubbles can be written to`);
+  assert.equal(clean("signed in as ev@example.com on Everetts-Mac-mini.local"), "signed in as (an email address) on this-computer.local");
+  assert.equal(clean("reachable at 192.168.1.20:4143 and 100.101.102.103"), "reachable at (an address):4143 and (an address)");
+  assert.equal(clean("listening on 127.0.0.1:4141"), "listening on 127.0.0.1:4141", "this computer's own address says nothing");
+  assert.equal(clean("Electron 45.8.2, Windows 10.0.26100, Chrome 131.0.6778.86"), "Electron 45.8.2, Windows 10.0.26100, Chrome 131.0.6778.86", "version numbers stay");
+  assert.equal(clean("/home/sam/.config and C:\\Users\\Sam\\AppData"), "/home/(you)/.config and C:\\Users\\(you)\\AppData", "someone else's home folder is taken out too");
+
+  const text = reportOf({
+    at: "2026-12-27T12:00:00Z",
+    about: ["Bubbles 0.4.0, in the desktop app 0.4.0", "macOS 15.5, Apple chip"],
+    lines: [
+      { name: "Claude", state: "good", says: "Ready, Max plan." },
+      { name: "Grok", state: "fix", says: "Installed, but not signed in.", fix: "Run: grok login" },
+      { name: "Your other devices", state: "off", says: "Not turned on." },
+    ],
+  });
+  assert.equal(text, ["Bubbles check-up, 2026-12-27", "Bubbles 0.4.0, in the desktop app 0.4.0", "macOS 15.5, Apple chip", "", "ok  Claude: Ready, Max plan.", "FIX Grok: Installed, but not signed in.", "    Run: grok login", "-   Your other devices: Not turned on."].join("\n"));
 });

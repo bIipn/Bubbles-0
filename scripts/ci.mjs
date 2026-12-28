@@ -3,7 +3,7 @@
 // printed goes on the run as a note that can be read from the list of checks,
 // on a phone too, without opening the full log.
 import { spawn } from "node:child_process";
-import os from "node:os";
+import { here, note } from "./notes.mjs";
 
 const [title, ...command] = process.argv.slice(2);
 if (!title || !command.length) {
@@ -11,12 +11,7 @@ if (!title || !command.length) {
   process.exit(2);
 }
 
-/** How GitHub wants a note's text written: on one line, with these three spelled out. */
-const text = (s) => s.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
-const label = (s) => text(s).replaceAll(":", "%3A").replaceAll(",", "%2C");
-export const note = (kind, heading, body) => console.log(`::${kind} title=${label(heading)}::${text(body)}`);
-
-const where = `${{ darwin: "Mac", win32: "Windows", linux: "Linux" }[process.platform] ?? process.platform} ${os.arch()}`;
+const where = here;
 const started = Date.now();
 let printed = "";
 const keep = (stream) => (data) => {
