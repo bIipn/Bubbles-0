@@ -25,7 +25,7 @@ On a phone, the page could slide a little to the side, past the edge of the scre
 
 Bubbles has to be open for an app to get an answer.
 
-## 0.8.1
+Also in this version, from the work on keyboards and screen readers since 0.8.0:
 
 The whole app can be used with the keyboard alone, and says what it is to a screen reader. Tab reaches everything. Escape closes a panel, the chats list on a phone, the list of commands, and the question before a chat is deleted or a model gets the computer. Opening a panel moves the keyboard into it, and closing it puts the keyboard back where it was. The arrow keys move through a row where one choice is on, such as who answers. A chat's name is the page's heading, and "Skip to the message" at the top of the page goes straight to the message box.
 

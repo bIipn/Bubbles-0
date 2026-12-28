@@ -65,7 +65,7 @@ Left for later:
 - The planner goes by those lines and by the job. It doesn't know yet how much of each plan is left, or how fast each model has been lately, which Usage could tell it.
 - Outside a swarm, a message goes to whoever is picked. A way to have the app pick the model for an ordinary message ("Auto") isn't built. It was left out on purpose until it's clear that's wanted: picking well costs an extra question to a model each time.
 
-## The keyboard, screen readers and failures: 0.8.1
+## The keyboard, screen readers and failures: released with 0.9.0
 
 A pull request from another agent (#1, 28 December) made the screen work with the keyboard and a screen reader, and gave failed requests a sentence, a retry and a log. It was merged before its checks had finished. Going over it afterwards found the keyboard starting on "Delete chat" and on "Turn it on", the command list walked out of order, a skip link that forgot which chat was open, and a few more. Those are fixed, `npm run test:keyboard` now holds the screen to all of it on every push, and Check-up's report lists what went wrong when the screen only says "The app ran into a problem". The rules are in ARCHITECTURE.md, under "The screen, with the keyboard or a screen reader".
 
