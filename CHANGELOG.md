@@ -11,7 +11,7 @@ It answers in a chat like the others. It reads and writes the project's files, a
 
 Answers count against your Copilot plan's monthly allowance. If you turned on additional usage in your GitHub settings, GitHub charges for what goes over it. Bubbles can't see that setting, so Accounts says so and links to it. GitHub calls this way of running Copilot a preview, so it may change.
 
-Safer, for every model: a command that gets to the place where your sign-ins and keys are kept by a roundabout path is now refused before you are asked. That covers a link in the project that leads there, a pattern such as .a*, and going to another folder first. Testing found the gap, with a link put in a project on purpose: Claude could read Bubbles' saved keys through it without asking, and Claude and Grok after a yes to a question that didn't show where the command led. It took a link inside a project that points at Bubbles' own folder.
+Safer, for every model: a command that gets to the place where your sign-ins and keys are kept by a roundabout path is now refused before you are asked. That covers a link in the project that leads there, a pattern such as .a*, and going to another folder first. Testing found the gap. Through a link put in a project on purpose, Claude could read Bubbles' saved keys without asking. And Claude and Grok ran a command that reaches them by a pattern, or from another folder, after a yes to the question.
 
 "Yes, always" for edits no longer covers a file in the project that is a link to somewhere outside it.
 

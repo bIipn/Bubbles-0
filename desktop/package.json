@@ -1,7 +1,7 @@
 {
   "name": "bubbles",
   "productName": "Bubbles",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "One chat for every AI model you use, on the plans you already have.",
   "author": {
