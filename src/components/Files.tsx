@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Project } from "@/shared/types";
-import { call, desktop } from "./client";
+import { call, desktop, messageOf } from "./client";
 import { File, Folder } from "./icons";
 
 interface Listing {
@@ -30,7 +30,7 @@ export function Files({ project, changed, onProject }: { project: Project; chang
       setView(await call<Listing>("GET", `/api/files?project=${project.id}&path=${encodeURIComponent(path)}`));
       setProblem("");
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
     }
   }, [project.id, project.folder, path]);
   useEffect(() => void load(), [load, changed]);
@@ -41,7 +41,7 @@ export function Files({ project, changed, onProject }: { project: Project; chang
       setChoosing(false);
       onProject();
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
     }
   };
 
@@ -61,8 +61,12 @@ export function Files({ project, changed, onProject }: { project: Project; chang
               // The desktop app has the system's own folder chooser.
               const app = desktop();
               if (!app) return setChoosing(true);
-              const picked = await app.pickFolder();
-              if (picked) void setFolder(picked);
+              try {
+                const picked = await app.pickFolder();
+                if (picked) void setFolder(picked);
+              } catch (e) {
+                setProblem(messageOf(e, "The folder couldn't be chosen."));
+              }
             }}
           >
             Use another folder
@@ -88,11 +92,15 @@ export function Files({ project, changed, onProject }: { project: Project; chang
             </span>
           ))}
         </div>
-        {problem && <p className="problem">{problem}</p>}
+        {problem && (
+          <p className="problem" role="alert">
+            {problem}
+          </p>
+        )}
         {view?.entries && (
           <div className="listing">
             {view.entries.map((e) => (
-              <button key={e.name} onClick={() => setPath(join(view.path, e.name))}>
+              <button key={e.name} aria-label={`${e.folder ? "Folder" : "File"} ${e.name}`} onClick={() => setPath(join(view.path, e.name))}>
                 {e.folder ? <Folder /> : <File />}
                 {e.name}
               </button>
@@ -114,7 +122,7 @@ function Choose({ start, custom, onPick, onCancel }: { start?: string; custom: b
       setAt(await call<Folders>("GET", `/api/folders${path ? `?path=${encodeURIComponent(path)}` : ""}`));
       setProblem("");
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
     }
   }, []);
   useEffect(() => void go(start), [go, start]);
@@ -126,7 +134,11 @@ function Choose({ start, custom, onPick, onCancel }: { start?: string; custom: b
         project keeps in its own folder.
       </p>
       <p style={{ overflowWrap: "anywhere" }}>{at?.path}</p>
-      {problem && <p className="problem">{problem}</p>}
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
       <div className="row wrap">
         <button className="button main" disabled={!at} onClick={() => onPick(at!.path)}>
           Use this folder

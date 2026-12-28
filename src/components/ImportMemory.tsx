@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Project } from "@/shared/types";
 import type { Fact, Reviewed } from "@/shared/importing";
 import { REQUEST, factsFromFile, factsFromText, review } from "@/shared/importing";
-import { call, copyText } from "./client";
+import { call, copyText, messageOf } from "./client";
+import { logProblem } from "@/shared/errors";
+import { moveRadio } from "./a11y";
 import { Back } from "./icons";
 
 const SOURCES = [
@@ -40,7 +42,10 @@ export function ImportMemory({ project, known, onClose, onSaved }: Props) {
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    call<{ name: string; facts: Fact[] }[]>("GET", "/api/memory/import").then(setHere, () => {});
+    call<{ name: string; facts: Fact[] }[]>("GET", "/api/memory/import").then(setHere, (e) => {
+      logProblem("memory already here", e);
+      setProblem(messageOf(e));
+    });
   }, []);
 
   const show = (from: string, facts: Fact[]) => {
@@ -56,7 +61,7 @@ export function ImportMemory({ project, known, onClose, onSaved }: Props) {
       for (const f of files) facts.push(...(await factsFromFile(f.name, f)));
       show(source.name === "Other" ? "a file" : source.name, facts);
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
     }
     setBusy(false);
   };
@@ -73,9 +78,9 @@ export function ImportMemory({ project, known, onClose, onSaved }: Props) {
       </div>
       <div className="group">
         <h3>Where is it now?</h3>
-        <div className="choices" role="radiogroup" aria-label="Where the memory is now">
+        <div className="choices" role="radiogroup" aria-label="Where the memory is now" onKeyDown={moveRadio}>
           {SOURCES.map((s) => (
-            <button key={s.name} role="radio" aria-checked={s === source} onClick={() => setSource(s)}>
+            <button key={s.name} type="button" role="radio" aria-checked={s === source} tabIndex={s === source ? 0 : -1} onClick={() => setSource(s)}>
               {s.name}
             </button>
           ))}
@@ -134,8 +139,10 @@ export function ImportMemory({ project, known, onClose, onSaved }: Props) {
         </button>
         <input
           ref={picker}
+          className="hidden-label"
           type="file"
-          hidden
+          tabIndex={-1}
+          aria-label="Memory file"
           multiple
           accept=".zip,.json,.md,.markdown,.txt"
           onChange={(e) => {
@@ -165,7 +172,11 @@ export function ImportMemory({ project, known, onClose, onSaved }: Props) {
           </div>
         </div>
       )}
-      {problem && <p className="problem">{problem}</p>}
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
     </>
   );
 }
@@ -198,7 +209,7 @@ function Review({ found, project, onBack, onSaved }: { found: Found; project: Pr
       });
       onSaved(saved);
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
       setSaving(false);
     }
   };
@@ -246,7 +257,11 @@ function Review({ found, project, onBack, onSaved }: { found: Found; project: Pr
           );
         })}
       </div>
-      {problem && <p className="problem">{problem}</p>}
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
       <div className="save-bar">
         <button className="button main" disabled={saving || on.size === 0} onClick={save}>
           {saving ? "Saving" : `Save ${on.size} to memory`}

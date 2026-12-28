@@ -32,23 +32,29 @@ export function CommandMenu({ list, at, onAt, onPick }: { list: Entry[]; at: num
   }, [at]);
   return (
     <div className="menu" ref={box} role="listbox" id="commands" aria-label="Commands">
-      {list.map((e, i) => (
-        <div key={e.name} role="presentation">
-          {(i === 0 || list[i - 1]!.group !== e.group) && <h4>{e.group}</h4>}
-          <button
-            type="button"
-            role="option"
-            id={`command-${i}`}
-            aria-selected={i === at}
-            // The text box keeps the focus, so a phone's keyboard stays open.
-            onPointerDown={(ev) => ev.preventDefault()}
-            onPointerMove={() => i !== at && onAt(i)}
-            onClick={() => onPick(e)}
-          >
-            <b>/{e.name}</b>
-            <span>{e.about}</span>
-            {e.says && <em>&ldquo;{e.says[0]}&rdquo;</em>}
-          </button>
+      {[...new Set(list.map((e) => e.group))].map((group) => (
+        <div key={group} role="group" aria-label={group}>
+          <h4>{group}</h4>
+          {list.map((e, i) =>
+            e.group !== group ? null : (
+              <button
+                key={e.name}
+                type="button"
+                role="option"
+                id={`command-${i}`}
+                aria-selected={i === at}
+                tabIndex={-1}
+                // The text box keeps the focus, so a phone's keyboard stays open.
+                onPointerDown={(ev) => ev.preventDefault()}
+                onPointerMove={() => i !== at && onAt(i)}
+                onClick={() => onPick(e)}
+              >
+                <b>/{e.name}</b>
+                <span>{e.about}</span>
+                {e.says && <em>&ldquo;{e.says[0]}&rdquo;</em>}
+              </button>
+            ),
+          )}
         </div>
       ))}
     </div>

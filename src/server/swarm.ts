@@ -98,7 +98,7 @@ export async function runSwarm(o: Omit<Run, "strikes">): Promise<void> {
     }
   } catch (e) {
     s.state = r.stop.aborted ? "stopped" : "paused";
-    if (s.state === "paused") note(r, e instanceof Stuck ? e.message : `Something went wrong: ${(e as Error).message}`);
+    if (s.state === "paused") note(r, e instanceof Stuck ? e.message : "Something went wrong. Look at each model, under Plan, for what they said.");
     if (!(e instanceof Stuck) && !r.stop.aborted) console.error("[swarm]", e);
     tell(r);
   }

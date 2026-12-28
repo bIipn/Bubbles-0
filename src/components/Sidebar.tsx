@@ -5,10 +5,12 @@ import type { ReactNode } from "react";
 import type { AppState, Project, ProviderStatus, UpdateState } from "@/shared/types";
 import { PROVIDERS, PROVIDER_NAME } from "@/shared/types";
 import { desktop } from "./client";
-import { Phone, Plus, Sun } from "./icons";
+import { Close, Phone, Plus, Sun } from "./icons";
 
 interface Props {
   eyes: ReactNode;
+  /** On a phone the chats sit off to the side until they're opened. */
+  narrow?: boolean;
   state: AppState;
   accounts: ProviderStatus[];
   threadId?: string;
@@ -24,6 +26,7 @@ interface Props {
   /** What the desktop app says about updates. Not there in a browser or on a phone. */
   update?: UpdateState;
   onCheckup: () => void;
+  onClose?: () => void;
 }
 
 /** Something about updates worth a line of its own: one that is ready, on its way, or was taken back. */
@@ -57,7 +60,7 @@ export function Sidebar(p: Props) {
     return (
       <section key={it.id} className="project">
         <div className="project-head">
-          {it.name}
+          <h2>{it.name}</h2>
           <button className="plain push icon" style={{ width: 26, height: 26 }} aria-label={`New chat in ${it.name}`} title={`New chat in ${it.name}`} onClick={() => p.onNew(it.id)}>
             <Plus />
           </button>
@@ -65,10 +68,14 @@ export function Sidebar(p: Props) {
         {chats.map((t) => (
           <button key={t.id} className="chat-link" aria-current={t.id === p.threadId ? "page" : undefined} title={t.title} onClick={() => p.onOpen(t.id)}>
             <span>{t.title}</span>
-            <span className={`marks ${p.state.running.includes(t.id) ? "busy" : ""}`} aria-label={t.providers.map((id) => PROVIDER_NAME[id]).join(", ")}>
+            <span className={`marks ${p.state.running.includes(t.id) ? "busy" : ""}`} aria-hidden="true">
               {PROVIDERS.filter((id) => t.providers.includes(id)).map((id) => (
                 <i key={id} data-model={id} />
               ))}
+            </span>
+            <span className="hidden-label">
+              {t.providers.map((id) => PROVIDER_NAME[id]).join(", ")}
+              {p.state.running.includes(t.id) ? ", working" : ""}
             </span>
           </button>
         ))}
@@ -77,11 +84,22 @@ export function Sidebar(p: Props) {
   };
 
   return (
-    <nav className={`side ${p.open ? "open" : ""}`} aria-label="Chats">
+    <nav
+      className={`side ${p.open ? "open" : ""}`}
+      aria-label="Chats"
+      role={p.narrow && p.open ? "dialog" : undefined}
+      aria-modal={p.narrow && p.open ? true : undefined}
+      inert={p.narrow && !p.open ? true : undefined}
+    >
       <div className="brand">
         {p.eyes}
         Bubbles
         <span className="push">
+          {p.onClose && (
+            <button className="plain icon close-side" aria-label="Close chats" onClick={p.onClose}>
+              <Close />
+            </button>
+          )}
           {p.onPhone && (
             <button className="plain icon" aria-label="Devices" title="Use it from your phone or another computer" onClick={p.onPhone}>
               <Phone />

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { REPO, commandLine, installLine, installPlace, reportPage } from "@/shared/install";
 import type { CheckLine, Checkup as Report, UpdateState } from "@/shared/types";
-import { call, copyText, desktop, pageSoon } from "./client";
+import { call, copyText, desktop, messageOf, pageSoon } from "./client";
 
 const WORD: Record<CheckLine["state"], string> = { good: "Fine", fix: "Needs a look", off: "Off" };
 
@@ -63,11 +63,15 @@ interface Props {
 function Updates({ update, version, system, onDevice, onUpdate }: Props) {
   const app = desktop()?.updates;
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
   const ask = async (what: () => Promise<UpdateState | undefined>) => {
     setBusy(true);
+    setProblem("");
     try {
       const next = await what();
       if (next) onUpdate(next);
+    } catch (e) {
+      setProblem(messageOf(e, "The update couldn't be done. Try again."));
     } finally {
       setBusy(false);
     }
@@ -120,9 +124,9 @@ function Updates({ update, version, system, onDevice, onUpdate }: Props) {
       </p>
       {update.phase === "downloading" && <progress max={1} value={update.progress ?? 0} aria-label="How much has arrived" />}
       {next?.notes && update.phase !== "idle" && <p className="notes">{next.notes}</p>}
-      {update.problem && (
+      {(problem || update.problem) && (
         <p className="problem" role="alert">
-          {update.problem}
+          {problem || update.problem}
         </p>
       )}
       {update.phase === "reinstall" && (
@@ -181,7 +185,7 @@ export function Checkup({ update, version, system, onDevice, onUpdate }: Props) 
     try {
       setReport(await call<Report>("GET", "/api/checkup"));
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
     }
     setBusy(false);
   }, []);

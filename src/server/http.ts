@@ -74,15 +74,17 @@ export function route(fn: (req: Request, params: Record<string, string>) => unkn
       const result = await fn(req, (await ctx?.params) ?? {});
       return result instanceof Response ? result : Response.json(result ?? { ok: true });
     } catch (e) {
-      return failed(e);
+      return failed(e, req);
     }
   };
 }
 
-export function failed(e: unknown): Response {
+export function failed(e: unknown, req?: Request): Response {
   if (e instanceof PersonError) return Response.json({ error: e.message }, { status: e.status });
-  console.error(e);
-  return Response.json({ error: e instanceof Error ? e.message : "Something went wrong." }, { status: 500 });
+  const where = req ? `${req.method} ${new URL(req.url).pathname}` : "request";
+  console.error(`[${where}]`, e);
+  // The log keeps the real reason. The person gets a sentence that doesn't leak paths or internals.
+  return Response.json({ error: "The app ran into a problem. Try again, or open Check-up." }, { status: 500 });
 }
 
 export async function body<T extends object>(req: Request): Promise<Partial<T>> {

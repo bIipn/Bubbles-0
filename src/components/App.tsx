@@ -20,7 +20,9 @@ import { Memory } from "./Memory";
 import { COMPUTER_NAME, Screen } from "./Screen";
 import { Sidebar } from "./Sidebar";
 import { Usage } from "./Usage";
-import { call, desktop, lostTouch, remembered, upload } from "./client";
+import { call, desktop, lostTouch, messageOf, remembered, upload } from "./client";
+import { focusables, trapTab } from "./a11y";
+import { logProblem } from "@/shared/errors";
 import { Bigger, Close, Menu, Trash } from "./icons";
 import type { Talk } from "./useThread";
 import { useThread } from "./useThread";
@@ -82,8 +84,9 @@ export function App() {
 
   const happened = useCallback((what: Moment["what"]) => setMoment({ what, at: Date.now() }), []);
   const complain = useCallback(
-    (e: Error) => {
-      setProblem(e.message);
+    (e: unknown) => {
+      logProblem("screen", e);
+      setProblem(messageOf(e));
       happened("worried");
     },
     [happened],
@@ -101,7 +104,7 @@ export function App() {
         // Before anything has been picked, plug into one that works.
         if (ready.length && !remembered.get("on", null)) setOn((now) => (ready.some((a) => a.id === now[0]) ? now : [ready[0]!.id]));
       } catch (e) {
-        complain(e as Error);
+        complain(e);
       }
       setChecking(false);
     },
@@ -170,7 +173,7 @@ export function App() {
   useEffect(() => {
     const app = desktop()?.updates;
     if (!app) return;
-    void app.state().then(setUpdate, () => {});
+    void app.state().then(setUpdate, (e) => logProblem("updates", e));
     return app.onChange(setUpdate);
   }, []);
 
@@ -194,7 +197,7 @@ export function App() {
           // It answers again.
           setProblem((p) => (p === lostTouch() ? "" : p));
         },
-        () => {},
+        (e) => logProblem("refresh state", e),
       );
     };
     const t = setInterval(look, 7000);
@@ -223,7 +226,11 @@ export function App() {
 
   // The person's own commands, for the / menu. They're files, so they may have changed while the window was away.
   useEffect(() => {
-    const load = () => void call<OwnCommand[]>("GET", `/api/commands?project=${encodeURIComponent(project.id)}`).then(setOwn, () => setOwn([]));
+    const load = () =>
+      void call<OwnCommand[]>("GET", `/api/commands?project=${encodeURIComponent(project.id)}`).then(setOwn, (e) => {
+        logProblem("commands", e);
+        setOwn([]);
+      });
     load();
     window.addEventListener("focus", load);
     return () => window.removeEventListener("focus", load);
@@ -391,7 +398,7 @@ export function App() {
       if (paths.length) setFilesChanged((n) => n + 1);
       return true;
     } catch (e) {
-      complain(e as Error);
+      complain(e);
       return false;
     }
   };
@@ -415,10 +422,73 @@ export function App() {
   const mood = moodOf(talk, state.running.some((id) => id !== threadId));
   const eyes = <Eyes mood={mood} moment={moment} models={on} />;
   const noComputer = state.device ? !state.device.computer : false;
+  const [narrow, setNarrow] = useState(false);
+  const [overlay, setOverlay] = useState(false);
+  const drawer = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const small = matchMedia("(max-width: 800px)");
+    const tight = matchMedia("(max-width: 1180px)");
+    const sync = () => {
+      setNarrow(small.matches);
+      setOverlay(tight.matches);
+    };
+    sync();
+    small.addEventListener("change", sync);
+    tight.addEventListener("change", sync);
+    return () => {
+      small.removeEventListener("change", sync);
+      tight.removeEventListener("change", sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!side && !panel) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (document.querySelector('[role="alertdialog"]')) return;
+        const target = e.target;
+        const typing = target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']");
+        if (panel && !(typing && !drawer.current?.contains(target))) setPanel(undefined);
+        else if (!panel && side) setSide(false);
+        return;
+      }
+      const root = panel && overlay ? drawer.current : side && narrow ? document.querySelector<HTMLElement>(".side.open") : null;
+      if (root) trapTab(e, root);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [side, panel, overlay, narrow]);
+
+  useEffect(() => {
+    if (!panel) {
+      opener.current?.focus();
+      return;
+    }
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const close = drawer.current?.querySelector<HTMLElement>('button[aria-label="Close"]');
+    (close ?? focusables(drawer.current ?? document.body)[0])?.focus();
+  }, [panel]);
+
+  const chatsButton = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!narrow) return;
+    if (!side) {
+      chatsButton.current?.focus();
+      return;
+    }
+    chatsButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.querySelector<HTMLElement>(".side.open .close-side, .side.open .button.new")?.focus();
+  }, [side, narrow]);
 
   return (
     <div className={`frame ${panel ? "with-drawer" : ""} ${panel === "screen" && big ? "big" : ""}`}>
+      <a className="skip" href="#message">
+        Skip to the message
+      </a>
       <Sidebar
+        narrow={narrow}
         eyes={eyes}
         state={state}
         accounts={accounts}
@@ -434,7 +504,7 @@ export function App() {
             startNew(made.id);
             return true;
           } catch (e) {
-            complain(e as Error);
+            complain(e);
             return false;
           }
         }}
@@ -455,6 +525,7 @@ export function App() {
           setPanel("checkup");
           setSide(false);
         }}
+        onClose={() => setSide(false)}
         onLook={() => {
           const root = document.documentElement;
           const isDark = root.dataset.look ? root.dataset.look === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
@@ -463,7 +534,7 @@ export function App() {
         }}
       />
 
-      <main className="stage" onPointerDown={() => side && setSide(false)}>
+      <main className="stage" id="chat" onPointerDown={() => side && setSide(false)}>
         <header className="top">
           <button className="plain only-narrow opener" aria-label="Chats" onClick={() => setSide(true)}>
             <Menu />
@@ -479,13 +550,13 @@ export function App() {
                 open(undefined);
                 await refresh();
               } catch (e) {
-                complain(e as Error);
+                complain(e);
               }
             }}
           />
           <div className="tabs">
             {TABS.map((p) => (
-              <button key={p} className="tab" aria-pressed={panel === p} onClick={() => toggle(p)}>
+              <button key={p} className="tab" aria-pressed={panel === p} aria-expanded={panel === p} aria-controls="panel" onClick={() => toggle(p)}>
                 {PANEL_NAME[p]}
                 {/* How many answers are being written, in every chat together. */}
                 {p === "activity" && state.working > 0 && (
@@ -547,9 +618,16 @@ export function App() {
       </main>
 
       {panel && (
-        <aside className="drawer" aria-label={PANEL_NAME[panel]}>
+        <aside
+          ref={drawer}
+          className="drawer"
+          id="panel"
+          aria-labelledby="panel-title"
+          role={overlay ? "dialog" : undefined}
+          aria-modal={overlay ? true : undefined}
+        >
           <header>
-            <h2>{PANEL_NAME[panel]}</h2>
+            <h2 id="panel-title">{PANEL_NAME[panel]}</h2>
             {panel === "screen" && (
               <button className="plain icon bigger" aria-label="Bigger" aria-pressed={big} title={big ? "Smaller" : "Bigger"} onClick={() => setBig(!big)}>
                 <Bigger />
@@ -634,20 +712,25 @@ function Title(p: { title: string; fixed: boolean; onRename: (name: string) => v
         onBlur={save}
         onKeyDown={(e) => {
           if (e.key === "Enter") save();
-          if (e.key === "Escape") setDraft(undefined);
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            setDraft(undefined);
+          }
         }}
       />
     );
   }
   return (
     <>
-      <button className="title-button" disabled={p.fixed} title={p.fixed ? undefined : "Rename"} onClick={() => setDraft(p.title)}>
-        {p.title}
-      </button>
+      <h1 className="title">
+        <button className="title-button" disabled={p.fixed} aria-label={p.fixed ? p.title : `Rename ${p.title}`} title={p.fixed ? undefined : "Rename"} onClick={() => setDraft(p.title)}>
+          {p.title}
+        </button>
+      </h1>
       {!p.fixed &&
         (sure ? (
-          <span className="row">
-            <button className="button small main" onClick={p.onDelete}>
+          <span className="row" role="group" aria-label="Delete this chat?">
+            <button className="button small main" autoFocus onClick={p.onDelete}>
               Delete chat
             </button>
             <button className="button small" onClick={() => setSure(false)}>

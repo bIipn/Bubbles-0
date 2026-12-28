@@ -1,21 +1,63 @@
 "use client";
 
-import type { UpdateState } from "@/shared/types";
+import type { UpdateState } from "../shared/types.ts";
+import { AppError, NetworkError, friendlyStatus, logProblem, messageOf } from "../shared/errors.ts";
+
+export { AppError, NetworkError, messageOf };
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function readBody(res: Response): Promise<{ error?: string; paths?: string[] } & Record<string, unknown>> {
+  const text = await res.text();
+  if (!text) return {};
+  try {
+    const value: unknown = JSON.parse(text);
+    return value && typeof value === "object" ? (value as { error?: string } & Record<string, unknown>) : {};
+  } catch (e) {
+    logProblem("read reply", e, { status: res.status });
+    return { error: friendlyStatus(res.status) };
+  }
+}
+
+function fail(res: Response, body: { error?: string }, fallback: string): AppError {
+  const message = (typeof body.error === "string" && body.error.trim()) || friendlyStatus(res.status) || fallback;
+  return new AppError(message, { status: res.status, retryable: res.status === 429 || res.status >= 500 });
+}
+
+async function request(method: string, path: string, init: RequestInit, tries: number): Promise<Response> {
+  let last: unknown;
+  for (let n = 0; n < tries; n++) {
+    try {
+      return await fetch(path, init);
+    } catch (e) {
+      last = e;
+      logProblem("reach the app", e, { method, path, try: n + 1 });
+      if (n + 1 < tries) await wait(250 * 2 ** n);
+    }
+  }
+  throw new NetworkError(lostTouch(), last);
+}
 
 /** Talks to the app's own server. Errors come back as sentences worth showing. */
 export async function call<T = { ok: true }>(method: string, path: string, data?: unknown): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(path, {
+  // A look can be asked again. A change is sent once, so it isn't done twice.
+  const tries = method === "GET" || method === "HEAD" ? 3 : 1;
+  const res = await request(
+    method,
+    path,
+    {
       method,
       headers: { "x-bubbles": "1", ...(data === undefined ? {} : { "content-type": "application/json" }) },
       body: data === undefined ? undefined : JSON.stringify(data),
-    });
-  } catch {
-    throw new Error(lostTouch());
+    },
+    tries,
+  );
+  const result = await readBody(res);
+  if (!res.ok) {
+    const error = fail(res, result, "Something went wrong.");
+    logProblem("app request", error, { method, path, status: res.status });
+    throw error;
   }
-  const result = await res.json().catch(() => ({ error: `The app answered with an error (${res.status}).` }));
-  if (!res.ok) throw new Error(result.error ?? "Something went wrong.");
   return result as T;
 }
 
@@ -23,13 +65,15 @@ export async function call<T = { ok: true }>(method: string, path: string, data?
 export async function upload(projectId: string, files: File[]): Promise<string[]> {
   const form = new FormData();
   for (const f of files) form.append("files", f);
-  const res = await fetch(`/api/files?project=${encodeURIComponent(projectId)}`, {
-    method: "POST",
-    headers: { "x-bubbles": "1" },
-    body: form,
-  });
-  const result = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(result.error ?? "Those files couldn't be added.");
+  const path = `/api/files?project=${encodeURIComponent(projectId)}`;
+  const res = await request("POST", path, { method: "POST", headers: { "x-bubbles": "1" }, body: form }, 1);
+  const result = await readBody(res);
+  if (!res.ok) {
+    const error = fail(res, result, "Those files couldn't be added.");
+    logProblem("add files", error, { path, status: res.status, count: files.length });
+    throw error;
+  }
+  if (!Array.isArray(result.paths)) throw new AppError("Those files couldn't be added.");
   return result.paths;
 }
 
@@ -88,14 +132,17 @@ export const remembered = {
     try {
       const text = localStorage.getItem(`bubbles:${key}`);
       return text === null ? fallback : (JSON.parse(text) as T);
-    } catch {
+    } catch (e) {
+      logProblem("read a remembered choice", e, { key });
       return fallback;
     }
   },
   set(key: string, value: unknown): void {
     try {
       localStorage.setItem(`bubbles:${key}`, JSON.stringify(value));
-    } catch {}
+    } catch (e) {
+      logProblem("remember a choice", e, { key });
+    }
   },
 };
 
@@ -103,7 +150,8 @@ export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;
-  } catch {
+  } catch (e) {
+    logProblem("copy", e);
     return false;
   }
 }

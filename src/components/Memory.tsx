@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { MemoryFile, Project } from "@/shared/types";
 import { ImportMemory } from "./ImportMemory";
-import { call, copyText } from "./client";
+import { call, copyText, messageOf } from "./client";
 
 interface View {
   files: MemoryFile[];
@@ -90,7 +90,7 @@ export function Memory({ project, changed, bringing, onBring }: Props) {
       setView(await call<View>("GET", `/api/memory?project=${project.id}`));
       setProblem("");
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
     }
   }, [project.id]);
   useEffect(() => void load(), [load, changed]);
@@ -100,7 +100,7 @@ export function Memory({ project, changed, bringing, onBring }: Props) {
       setView(await call<View>("PUT", "/api/memory", { project: project.id, scope: file.scope, file: file.file, text }));
       return true;
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
       return false;
     }
   };
@@ -133,7 +133,11 @@ export function Memory({ project, changed, bringing, onBring }: Props) {
           {news}
         </p>
       )}
-      {problem && <p className="problem">{problem}</p>}
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
       {view && shown.length === 0 && (
         <section className="sheet">
           <p>

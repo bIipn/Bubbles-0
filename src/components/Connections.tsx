@@ -6,6 +6,7 @@ import { PROVIDER_NAME } from "@/shared/types";
 import { GOOGLE, GOOGLE_SETUP } from "@/shared/google";
 import { nameList } from "@/shared/words";
 import { call, pageSoon } from "./client";
+import { moveRadio } from "./a11y";
 
 const KNOWN = [
   { name: "Notion", url: "https://mcp.notion.com/mcp" },
@@ -103,7 +104,11 @@ export function Connections({ accounts, onProblem }: { accounts: ProviderStatus[
             </div>
             <p className="quiet">One browser that every model shares, along with the sites it&apos;s signed in to.</p>
             {browser.enabled && <Place browser={browser} busy={busy === browser.id} onPatch={(d) => patch(browser.id, d)} />}
-            {browser.state === "error" && <p className="problem">{browser.error}</p>}
+            {browser.state === "error" && (
+              <p className="problem" role="alert">
+                {browser.error}
+              </p>
+            )}
           </section>
         </div>
       )}
@@ -127,7 +132,11 @@ export function Connections({ accounts, onProblem }: { accounts: ProviderStatus[
                   <span className="state">{word(c)}</span>
                   <input type="checkbox" role="switch" className="switch push" aria-label={c.name} checked={c.enabled} disabled={busy === c.id} onChange={(e) => patch(c.id, { enabled: e.target.checked })} />
                 </div>
-                {c.state === "error" && <p className="problem">{c.error}</p>}
+                {c.state === "error" && (
+                  <p className="problem" role="alert">
+                    {c.error}
+                  </p>
+                )}
                 <div className="row">
                   {c.enabled && c.state !== "ready" && (
                     <button className={`button small ${c.state === "needs_signin" ? "main" : ""}`} disabled={busy === c.id} onClick={() => signIn(c.id)}>
@@ -178,12 +187,14 @@ function Place({ browser, busy, onPatch }: { browser: ConnectionStatus; busy: bo
 
   return (
     <div className="stack">
-      <div className="choices" role="radiogroup" aria-label="Where the browser runs">
+      <div className="choices" role="radiogroup" aria-label="Where the browser runs" onKeyDown={moveRadio}>
         {PLACES.map((p) => (
           <button
             key={p.id}
+            type="button"
             role="radio"
             aria-checked={picked === p.id}
+            tabIndex={picked === p.id ? 0 : -1}
             disabled={busy}
             onClick={() => {
               setPicked(p.id);
@@ -322,7 +333,8 @@ function Google({ google, busy, onSignIn, onSwitch, onRemove }: GoogleProps) {
               <input
                 type="file"
                 accept=".json,application/json"
-                hidden
+                className="hidden-label"
+                tabIndex={-1}
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (f) setKey({ json: await f.text(), name: f.name });
@@ -350,11 +362,11 @@ function Google({ google, busy, onSignIn, onSwitch, onRemove }: GoogleProps) {
           </label>
         ))}
       </fieldset>
-      <div className="choices" role="radiogroup" aria-label="How much they may do there">
-        <button role="radio" aria-checked={access === "look"} onClick={() => setAccess("look")}>
+      <div className="choices" role="radiogroup" aria-label="How much they may do there" onKeyDown={moveRadio}>
+        <button type="button" role="radio" aria-checked={access === "look"} tabIndex={access === "look" ? 0 : -1} onClick={() => setAccess("look")}>
           Look only
         </button>
-        <button role="radio" aria-checked={access === "change"} onClick={() => setAccess("change")}>
+        <button type="button" role="radio" aria-checked={access === "change"} tabIndex={access === "change" ? 0 : -1} onClick={() => setAccess("change")}>
           Look and change
         </button>
       </div>
@@ -411,9 +423,13 @@ function Google({ google, busy, onSignIn, onSwitch, onRemove }: GoogleProps) {
           <input type="checkbox" role="switch" className="switch push" aria-label="Google" checked={google.enabled} disabled={busy} onChange={(e) => onSwitch(e.target.checked)} />
         </div>
         {!open && <p className="quiet">{nameList(names)}. {google.access === "look" ? "Look only." : "Look and change."}</p>}
-        {google.state === "error" && <p className="problem">{google.error}</p>}
+        {google.state === "error" && (
+          <p className="problem" role="alert">
+            {google.error}
+          </p>
+        )}
         {missing.length > 0 && !open && (
-          <p className="problem">
+          <p className="problem" role="alert">
             Google didn&apos;t get your yes for {nameList(missing.map((p) => p.name))}. Sign in again and leave {missing.length > 1 ? "them" : "it"} ticked on Google&apos;s
             page.
           </p>

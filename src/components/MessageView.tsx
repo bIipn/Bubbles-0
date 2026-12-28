@@ -8,6 +8,7 @@ import remarkGfm from "remark-gfm";
 import type { Message, Part, ToolPart } from "@/shared/types";
 import { PROVIDER_NAME } from "@/shared/types";
 import { asRequest } from "@/shared/words";
+import { safeHref } from "./a11y";
 import { copyText } from "./client";
 import { Book, Dot, File, Globe, Link, Screen, Terminal } from "./icons";
 
@@ -24,7 +25,7 @@ function CodeBlock({ language, text }: { language: string; text: string }) {
             setTimeout(() => setCopied(false), 1500);
           }}
         >
-          {copied ? "Copied" : "Copy"}
+          <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
         </button>
       </header>
       <pre>
@@ -42,18 +43,28 @@ const COMPONENTS: Components = {
     const name = (code.properties.className as string[] | undefined)?.find((c) => c.startsWith("language-"));
     return <CodeBlock language={name?.slice(9) ?? ""} text={text.replace(/\n$/, "")} />;
   },
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
+  a: ({ href, children }) => {
+    const safe = safeHref(typeof href === "string" ? href : undefined);
+    if (!safe) return <span>{children}</span>;
+    return (
+      <a href={safe} target="_blank" rel="noopener noreferrer">
+        {children}
+        <span className="hidden-label"> (opens in a new tab)</span>
+      </a>
+    );
+  },
   // A picture on another site loads by itself, and its address could carry off
   // something private. Show where it is and let the person decide.
-  img: ({ src, alt }) => (
-    <a href={typeof src === "string" ? src : undefined} target="_blank" rel="noopener noreferrer">
-      {alt || "Picture"} (opens in a new tab)
-    </a>
-  ),
+  img: ({ src, alt }) => {
+    const safe = safeHref(typeof src === "string" ? src : undefined);
+    const label = alt || "Picture";
+    if (!safe) return <span>{label}</span>;
+    return (
+      <a href={safe} target="_blank" rel="noopener noreferrer">
+        {label} (opens in a new tab)
+      </a>
+    );
+  },
 };
 
 const Prose = memo(function Prose({ text }: { text: string }) {

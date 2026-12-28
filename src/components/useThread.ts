@@ -2,6 +2,7 @@
 
 import { useEffect, useReducer, useRef } from "react";
 import type { Approval, Message, Part, Thread, ThreadEvent } from "@/shared/types";
+import { logProblem } from "@/shared/errors";
 
 export interface Talk {
   id?: string;
@@ -111,7 +112,13 @@ export function useThread(id: string | undefined, onEvent: (e: ThreadEvent) => v
       source?.close();
       source = new EventSource(`/api/threads/${id}/events`);
       source.onmessage = (e) => {
-        const event = JSON.parse(e.data) as ThreadEvent;
+        let event: ThreadEvent;
+        try {
+          event = JSON.parse(e.data) as ThreadEvent;
+        } catch (err) {
+          logProblem("chat update", err, { thread: id });
+          return;
+        }
         add(event);
         listener.current(event);
       };

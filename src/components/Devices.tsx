@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { encode } from "uqr";
 import type { PhoneStatus } from "@/shared/types";
-import { call, copyText } from "./client";
+import { call, copyText, messageOf } from "./client";
+import { moveRadio } from "./a11y";
 
 function Code({ text }: { text: string }) {
   const path = useMemo(() => {
@@ -38,7 +39,7 @@ export function Devices() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const load = useCallback(() => call<PhoneStatus>("GET", "/api/phone").then(setStatus, (e: Error) => setProblem(e.message)), []);
+  const load = useCallback(() => call<PhoneStatus>("GET", "/api/phone").then(setStatus, (e) => setProblem(messageOf(e))), []);
   useEffect(() => {
     void load();
     // So it says so when the phone has made it.
@@ -52,12 +53,12 @@ export function Devices() {
     try {
       setStatus(await call<PhoneStatus>("POST", "/api/phone", data));
     } catch (e) {
-      setProblem((e as Error).message);
+      setProblem(messageOf(e));
     }
     setBusy(false);
   };
 
-  if (!status) return <p className="quiet">{problem || "One moment."}</p>;
+  if (!status) return <p className={problem ? "problem" : "quiet"} role={problem ? "alert" : undefined}>{problem || "One moment."}</p>;
   if (status.me) return <p className="quiet">You&apos;re on {status.me.name}. Devices are added and removed on the computer itself.</p>;
 
   const machine = MACHINE[status.system] ?? "computer";
@@ -80,13 +81,17 @@ export function Devices() {
         </p>
       )}
 
-      {status.on && !url && <p className="problem">This {machine} isn&apos;t on a network your other devices can reach. Join the same Wi-Fi as they are on.</p>}
+      {status.on && !url && (
+        <p className="problem" role="alert">
+          This {machine} isn&apos;t on a network your other devices can reach. Join the same Wi-Fi as they are on.
+        </p>
+      )}
       {status.on && url && (
         <div className="sheet stack">
           {both && (
-            <div className="choices" role="radiogroup" aria-label="Where the other device is">
+            <div className="choices" role="radiogroup" aria-label="Where the other device is" onKeyDown={moveRadio}>
               {(["home", "tailscale"] as const).map((w) => (
-                <button key={w} role="radio" aria-checked={place === w} onClick={() => setPlace(w)}>
+                <button key={w} type="button" role="radio" aria-checked={place === w} tabIndex={place === w ? 0 : -1} onClick={() => setPlace(w)}>
                   {w === "home" ? "On the same Wi-Fi" : "Anywhere, with Tailscale"}
                 </button>
               ))}

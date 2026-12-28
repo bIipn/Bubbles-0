@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from "react";
 import type { BrowserView, ComputerView, HandAction, Hands, MachineInfo } from "@/shared/types";
 import { PROVIDER_NAME } from "@/shared/types";
-import { call } from "./client";
+import { call, messageOf } from "./client";
+import { moveRadio } from "./a11y";
+import { logProblem } from "@/shared/errors";
 import { Back, Keyboard, Plus, Reload } from "./icons";
 
 // The Screen panel: the shared browser, or the whole computer, live. The models
@@ -44,7 +46,10 @@ function useScreen(what: Hands, most: number) {
       clearTimeout(timer);
       if (!document.hidden && !working.current) {
         asking = true;
-        const v = await call<View>("GET", `${path}?live&most=${most}&seen=${mark.current}`).catch(() => undefined);
+        const v = await call<View>("GET", `${path}?live&most=${most}&seen=${mark.current}`).catch((e) => {
+          logProblem("screen picture", e, { path });
+          return undefined;
+        });
         asking = false;
         if (stopped) return;
         if (v && !working.current) take(v);
@@ -75,7 +80,7 @@ function useScreen(what: Hands, most: number) {
         for (let next = line.current.shift(); next; next = line.current.shift()) take(await call<View>("POST", `${path}?seen=${mark.current}`, next));
       } catch (e) {
         line.current = [];
-        setProblem((e as Error).message);
+        setProblem(messageOf(e));
       }
       working.current = false;
       touched.current = Date.now();
@@ -84,7 +89,7 @@ function useScreen(what: Hands, most: number) {
     [path, take],
   );
   /** Doesn't wait in line. */
-  const stop = useCallback(() => void call<View>("POST", `${path}?stop`).then(take, (e: Error) => setProblem(e.message)), [path, take]);
+  const stop = useCallback(() => void call<View>("POST", `${path}?stop`).then(take, (e) => setProblem(messageOf(e))), [path, take]);
   return { view, problem, act, stop };
 }
 
@@ -257,6 +262,7 @@ function Live({ view, act, drag, children, label }: { view: View; act: (a: HandA
       tabIndex={view.picture ? 0 : -1}
       role="application"
       aria-label={label}
+      aria-describedby="screen-help"
       onPointerDown={view.picture ? down : undefined}
       onPointerMove={moved}
       onPointerUp={up}
@@ -269,7 +275,7 @@ function Live({ view, act, drag, children, label }: { view: View; act: (a: HandA
       }}
       onKeyDown={view.picture ? key : undefined}
     >
-      {view.picture ? <img ref={image} src={view.picture} alt="" draggable={false} style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.k})` }} /> : children}
+      {view.picture ? <img ref={image} src={view.picture} alt={label} draggable={false} style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.k})` }} /> : children}
     </div>
   );
 }
@@ -448,7 +454,7 @@ function AddComputer({ onDone, onCancel }: { onDone: () => void; onCancel: () =>
           await call("POST", "/api/computer/machines", { address, code, name });
           onDone();
         } catch (error) {
-          setProblem((error as Error).message);
+          setProblem(messageOf(error));
         }
         setBusy(false);
       }}
@@ -527,28 +533,34 @@ export function Screen(p: Props) {
       }
       p.onWhat("computer");
     } catch (e) {
-      setTrouble((e as Error).message);
+      setTrouble(messageOf(e));
     }
   };
 
   return (
     <>
-      <div className="choices screens" role="radiogroup" aria-label="Which screen">
-        <button role="radio" aria-checked={what === "browser"} onClick={() => p.onWhat("browser")}>
-          Browser
-        </button>
-        {[{ id: "", name: COMPUTER_NAME[p.system] ?? "This computer" }, ...p.machines].map((m) => (
-          <button key={m.id} role="radio" aria-checked={what === "computer" && p.machine === m.id} disabled={p.noComputer} onClick={() => pick(m.id)}>
-            {m.name}
+      <div className="row">
+        <div className="choices screens" role="radiogroup" aria-label="Which screen" onKeyDown={moveRadio}>
+          <button type="button" role="radio" aria-checked={what === "browser"} tabIndex={what === "browser" ? 0 : -1} onClick={() => p.onWhat("browser")}>
+            Browser
           </button>
-        ))}
+          {[{ id: "", name: COMPUTER_NAME[p.system] ?? "This computer" }, ...p.machines].map((m) => (
+            <button key={m.id} type="button" role="radio" aria-checked={what === "computer" && p.machine === m.id} tabIndex={what === "computer" && p.machine === m.id ? 0 : -1} disabled={p.noComputer} onClick={() => pick(m.id)}>
+              {m.name}
+            </button>
+          ))}
+        </div>
         {!p.onDevice && (
-          <button aria-label="Add another computer" title="Add another computer of yours" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+          <button type="button" className="button square" aria-label="Add another computer" title="Add another computer of yours" aria-expanded={adding} onClick={() => setAdding(!adding)}>
             <Plus />
           </button>
         )}
       </div>
-      {trouble && <p className="problem">{trouble}</p>}
+      {trouble && (
+        <p className="problem" role="alert">
+          {trouble}
+        </p>
+      )}
       {adding && (
         <AddComputer
           onCancel={() => setAdding(false)}
@@ -656,7 +668,11 @@ export function Screen(p: Props) {
           </p>
         </Live>
       </div>
-      {problem && <p className="problem">{problem}</p>}
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
 
       {what === "computer" && Boolean(view.missing?.length) && (
         <div className="sheet stack">
@@ -686,9 +702,9 @@ export function Screen(p: Props) {
       {what === "computer" && !other && system === "linux" && (
         <div className="group">
           <h3>Which desktop</h3>
-          <div className="choices" role="radiogroup" aria-label="Which desktop">
+          <div className="choices" role="radiogroup" aria-label="Which desktop" onKeyDown={moveRadio}>
             {(["screen", "own"] as const).map((w) => (
-              <button key={w} role="radio" aria-checked={(view.place ?? "screen") === w} onClick={() => act({ do: "place", place: w })}>
+              <button key={w} type="button" role="radio" aria-checked={(view.place ?? "screen") === w} tabIndex={(view.place ?? "screen") === w ? 0 : -1} onClick={() => act({ do: "place", place: w })}>
                 {w === "screen" ? "Yours" : "A separate one"}
               </button>
             ))}
@@ -697,7 +713,7 @@ export function Screen(p: Props) {
         </div>
       )}
 
-      <p className="quiet">
+      <p className="quiet" id="screen-help">
         {view.picture && "Click, drag and scroll on the picture. On a phone, hold for a right-click and pinch to zoom. "}
         {what === "browser" ? (
           <>
@@ -717,7 +733,7 @@ export function Screen(p: Props) {
           className="plain"
           style={{ justifySelf: "start", marginLeft: -6 }}
           onClick={async () => {
-            await call("DELETE", "/api/computer/machines", { id: other.id }).catch((e: Error) => setTrouble(e.message));
+            await call("DELETE", "/api/computer/machines", { id: other.id }).catch((e) => setTrouble(messageOf(e)));
             await p.onMachines();
           }}
         >

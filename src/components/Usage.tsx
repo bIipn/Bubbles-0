@@ -5,7 +5,7 @@ import type { ProviderStatus, ProviderUsage, UsageReport, UsageRow } from "@/sha
 import { PROVIDER_NAME } from "@/shared/types";
 import { countWords, timeWords } from "@/shared/words";
 import { standing } from "./Accounts";
-import { call } from "./client";
+import { call, messageOf } from "./client";
 
 // What each model has done from this app on this computer, and how much of its
 // plan is used. Counted here, as answers end. The companies' own numbers are the
@@ -56,7 +56,7 @@ function Model({ u, account }: { u: ProviderUsage; account?: ProviderStatus }) {
           <span>
             {l.label}: {l.usedPercent}% used{l.resetsAt && `, resets ${when(l.resetsAt)}`}
           </span>
-          <div>
+          <div role="meter" aria-label={l.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(l.usedPercent))}>
             <i style={{ width: `${Math.min(100, l.usedPercent)}%` }} />
           </div>
         </div>
@@ -128,20 +128,35 @@ function Model({ u, account }: { u: ProviderUsage; account?: ProviderStatus }) {
 export function Usage({ accounts }: { accounts: ProviderStatus[] }) {
   const [report, setReport] = useState<UsageReport>();
   const [problem, setProblem] = useState("");
-  const load = useCallback(() => call<UsageReport>("GET", "/api/usage").then(setReport, (e: Error) => setProblem(e.message)), []);
+  const load = useCallback(
+    () =>
+      call<UsageReport>("GET", "/api/usage").then(
+        (next) => {
+          setReport(next);
+          setProblem("");
+        },
+        (e) => setProblem(messageOf(e)),
+      ),
+    [],
+  );
   useEffect(() => {
     void load();
     const t = setInterval(() => !document.hidden && void load(), 10_000);
     return () => clearInterval(t);
   }, [load]);
 
-  if (!report) return <p className="quiet">{problem || "One moment."}</p>;
+  if (!report) return <p className={problem ? "problem" : "quiet"} role={problem ? "alert" : undefined}>{problem || "One moment."}</p>;
   const since = report.since && new Date(report.since);
   const young = since && Date.now() - since.getTime() < 30 * 86_400_000;
   const of = (u: ProviderUsage) => accounts.find((a) => a.id === u.id);
   const bars = report.providers.some((u) => (u.limits ?? of(u)?.limits)?.length);
   return (
     <>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
       <p className="quiet">
         What each model has done from this app, on this computer
         {young && `, counted since ${since.toLocaleDateString([], { day: "numeric", month: "long" })}`}.

@@ -10,6 +10,7 @@ import type { Picks } from "./App";
 import { CommandMenu, matching, whatHappens } from "./Commands";
 import type { Entry } from "./Commands";
 import { remembered } from "./client";
+import { moveRadio } from "./a11y";
 import { Chevron, Clip, Close, Globe, Screen, Slash, Up } from "./icons";
 
 const WAYS: { id: How; name: string; about: string }[] = [
@@ -203,6 +204,10 @@ export function Composer(p: Props) {
           rows={1}
           value={text}
           placeholder={placeholder(how, on, !needsSetUp)}
+          role="combobox"
+          aria-expanded={menu.length > 0}
+          aria-autocomplete="list"
+          aria-haspopup="listbox"
           aria-controls={menu.length ? "commands" : undefined}
           aria-activedescendant={menu.length ? `command-${picked}` : undefined}
           onChange={(e) => write(e.target.value)}
@@ -210,7 +215,10 @@ export function Composer(p: Props) {
             if (menu.length && !e.nativeEvent.isComposing) {
               const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
               if (by) setAt((picked + by + menu.length) % menu.length);
-              else if (e.key === "Escape") setShut(true);
+              else if (e.key === "Escape") {
+                e.stopPropagation();
+                setShut(true);
+              }
               // With its whole name written, Enter uses it as it is. Tab leaves room to write something after it.
               else if (e.key === "Enter" && text.slice(1).toLowerCase() === menu[picked]!.name.toLowerCase() && !reading.short) void send();
               else if (e.key === "Enter" || e.key === "Tab") pick(menu[picked]!);
@@ -235,6 +243,8 @@ export function Composer(p: Props) {
             type="button"
             className="plain icon"
             aria-label="Commands"
+            aria-expanded={menu.length > 0}
+            aria-controls={menu.length ? "commands" : undefined}
             title="Everything you can type"
             onClick={() => {
               write("/");
@@ -245,9 +255,12 @@ export function Composer(p: Props) {
           </button>
           <input
             ref={picker}
+            id="add-files"
+            className="hidden-label"
             type="file"
             multiple
-            hidden
+            tabIndex={-1}
+            aria-label="Files to add"
             onChange={(e) => {
               setFiles((f) => [...f, ...(e.target.files ?? [])]);
               e.target.value = "";
@@ -294,6 +307,24 @@ export function Composer(p: Props) {
 /** Whether whoever answers works in the browser, or on the whole computer. */
 function HandSwitches({ hands, computer, how, on, noComputer, onHand }: Props) {
   const [asking, setAsking] = useState(false);
+  const dialog = useRef<HTMLDivElement>(null);
+  const computerButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!asking) return;
+    const first = dialog.current?.querySelector<HTMLElement>("button");
+    first?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setAsking(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      computerButton.current?.focus();
+    };
+  }, [asking]);
   // "This Mac" in the middle of a sentence is "this Mac". Another one goes by its own name.
   const name = computer.replace(/^This /, "this ");
   const isOn = (h: Hands) => hands.includes(h);
@@ -306,6 +337,7 @@ function HandSwitches({ hands, computer, how, on, noComputer, onHand }: Props) {
       </button>
       {!noComputer && (
         <button
+          ref={computerButton}
           type="button"
           className="hand"
           aria-label="Computer"
@@ -318,8 +350,8 @@ function HandSwitches({ hands, computer, how, on, noComputer, onHand }: Props) {
         </button>
       )}
       {asking && (
-        <div className="popup consent" role="alertdialog" aria-label={`Let them work ${name}?`}>
-          <b>Let them work {name}?</b>
+        <div ref={dialog} className="popup consent" role="alertdialog" aria-modal="true" aria-labelledby="computer-ask">
+          <b id="computer-ask">Let them work {name}?</b>
           <p>
             In this chat, whoever answers sees the whole screen and has the mouse and keyboard. What&apos;s on the screen goes to that model&apos;s
             company, so close anything private first.
@@ -551,6 +583,7 @@ function Jacks({ accounts, how, on, running, plugged, onHow, onModel }: Props) {
   }, [hasMore]);
 
   const tuckedOn = tucked.filter((id) => on.includes(id));
+  const focusJack = shown.find((id) => on.includes(id)) ?? shown[0];
   const jack = (id: ProviderId, tuckedAway = false) => {
     const state = stateOf(id);
     const isOn = on.includes(id);
@@ -564,6 +597,7 @@ function Jacks({ accounts, how, on, running, plugged, onHow, onModel }: Props) {
         data-model={id}
         role={isOne ? "radio" : "checkbox"}
         aria-checked={isOn}
+        tabIndex={isOne ? (tuckedAway ? (isOn ? 0 : -1) : id === focusJack ? 0 : -1) : undefined}
         disabled={running && !isOn}
         title={isOff ? "Not set up yet" : `Option or Alt + ${PROVIDERS.indexOf(id) + 1}`}
         onClick={() => {
@@ -606,7 +640,7 @@ function Jacks({ accounts, how, on, running, plugged, onHow, onModel }: Props) {
           More
         </span>
       </div>
-      <div className="jacks" role={isOne ? "radiogroup" : "group"} aria-label={isOne ? "Who answers next" : "Who is on"}>
+      <div className="jacks" role={isOne ? "radiogroup" : "group"} aria-label={isOne ? "Who answers next" : "Who is on"} onKeyDown={isOne ? moveRadio : undefined}>
         {shown.map((id) => jack(id))}
         {hasMore && (
           <span className="more" ref={more}>
@@ -624,9 +658,9 @@ function Jacks({ accounts, how, on, running, plugged, onHow, onModel }: Props) {
           </span>
         )}
       </div>
-      <div className="ways" role="radiogroup" aria-label="How they answer">
+      <div className="ways" role="radiogroup" aria-label="How they answer" onKeyDown={moveRadio}>
         {WAYS.map((w) => (
-          <button key={w.id} type="button" role="radio" aria-checked={how === w.id} title={w.about} disabled={running} onClick={() => onHow(w.id)}>
+          <button key={w.id} type="button" role="radio" aria-checked={how === w.id} tabIndex={how === w.id ? 0 : -1} title={w.about} disabled={running} onClick={() => onHow(w.id)}>
             {w.name}
           </button>
         ))}
