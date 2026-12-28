@@ -265,7 +265,7 @@ function begin(thread: Thread, round: Round, asked: Asked, where: Where): void {
     seat: provider,
     origin: where.origin,
     signal: stop.signal,
-    // Four models hearing the same fact would write it down four times.
+    // Several models hearing the same fact would each write it down.
     rules: { onlyLooks, savesMemory: !onlyLooks || where.names[0] === provider },
     job: (account) => {
       const project = getProject(thread.projectId);

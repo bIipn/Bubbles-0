@@ -43,6 +43,7 @@ const WORD: Record<ProviderStatus["state"], string> = {
   signed_out: "Sign in",
   missing: "Set up",
   needs_key: "Add a key",
+  needs_model: "Get a model",
   error: "Needs a look",
 };
 

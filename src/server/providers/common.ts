@@ -119,11 +119,17 @@ export function step(tool: Tool, what: What, account = inUse(tool)): Step {
   return { id: stepId(tool, what, account), label: aboutAccount(what) ? LABEL[what] : `${LABEL[what]} ${TOOL_NAME[tool]}`, command: commandFor(tool, what, account) };
 }
 
+/** Ollama's own way to install it, word for word, from ollama.com/download. It runs the models that live on this computer. */
+export const OLLAMA_INSTALL = WINDOWS ? "irm https://ollama.com/install.ps1 | iex" : "curl -fsSL https://ollama.com/install.sh | sh";
+
 /** Every command the desktop app may run for the person, by id. Nothing else can be run that way. */
 export function allSteps(): Record<string, string> {
   const tools = Object.keys(COMMANDS) as Tool[];
   const whats = Object.keys(LABEL) as What[];
-  return Object.fromEntries(tools.flatMap((t) => accountsOf(t).flatMap((a) => whats.map((w) => [stepId(t, w, a.id), commandFor(t, w, a.id)]))));
+  return {
+    ...Object.fromEntries(tools.flatMap((t) => accountsOf(t).flatMap((a) => whats.map((w) => [stepId(t, w, a.id), commandFor(t, w, a.id)])))),
+    "local:install": OLLAMA_INSTALL,
+  };
 }
 
 /** Signs an account out with its tool's own command, so that nothing of it stays behind, not even in a Mac's keychain. */
@@ -142,6 +148,8 @@ const BILLS_SEPARATELY: Record<ProviderId, string[]> = {
   chatgpt: ["OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_API_KEY"],
   grok: ["XAI_API_KEY", "GROK_CODE_XAI_API_KEY"],
   gemini: [],
+  // Ollama's servers bill for what they use. This app only uses Ollama on the person's own computers.
+  local: ["OLLAMA_API_KEY"],
 };
 const EVERY_KEY = Object.values(BILLS_SEPARATELY).flat();
 

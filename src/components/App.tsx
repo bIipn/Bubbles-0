@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { OwnCommand, Reading } from "@/shared/commands";
 import { deepest } from "@/shared/commands";
 import type { AppState, Choice, Hands, How, Mode, Project, ProviderId, ProviderStatus, Thread, UpdateState } from "@/shared/types";
-import { PROVIDERS } from "@/shared/types";
+import { BY_HAND, PROVIDERS } from "@/shared/types";
 import { Accounts } from "./Accounts";
 import { Chat } from "./Chat";
 import { Checkup } from "./Checkup";
@@ -253,9 +253,10 @@ export function App() {
       setPanel("accounts");
       return setProblem(`Set up ${ready.length ? "one more model" : "two models"} to have them answer together.`);
     }
-    // Coming from one model, turn on every one that's ready. It goes first.
+    // Coming from one model, turn on every one that's ready. It goes first. A local model only joins when it's turned on by hand.
     const still = on.filter((id) => ready.includes(id));
-    turnOn(h, how === "one" ? [...still, ...ready.filter((id) => !still.includes(id))] : still.length ? still : ready);
+    const others = ready.filter((id) => !still.includes(id) && !BY_HAND.includes(id));
+    turnOn(h, how === "one" ? [...still, ...others] : still.length ? still : others.length ? others : ready);
   };
   /** One at a time, a click switches to that model. Otherwise it turns the model on or off. */
   const pickModel = (id: ProviderId) => {
@@ -275,8 +276,10 @@ export function App() {
   };
 
   const choiceOf = (provider: ProviderId): Choice & { modelName?: string } => {
-    const c = { provider, model: "", ...picks[provider] };
+    const picked = { provider, model: "", ...picks[provider] };
     const models = accounts.find((a) => a.id === provider)?.models ?? [];
+    // A version that was picked once may be gone by now, such as a local model that was removed. Then its usual one answers.
+    const c = models.length === 0 || models.some((x) => x.id === picked.model) ? picked : { provider, model: "" };
     const m = models.find((x) => x.id === c.model) ?? models.find((x) => x.isDefault) ?? models[0];
     return { ...c, modelName: m?.name.replace(/^Default, /, "") };
   };
@@ -578,7 +581,7 @@ export function App() {
             {panel === "connections" && <Connections accounts={accounts} onProblem={complain} />}
             {panel === "files" && <Files key={`${project.id} ${project.folder ?? ""}`} project={project} changed={filesChanged} onProject={refresh} />}
             {panel === "accounts" && (
-              <Accounts accounts={accounts} checking={checking} onCheck={() => checkAccounts(true)} onAccounts={setAccounts} />
+              <Accounts accounts={accounts} checking={checking} onCheck={() => checkAccounts(true)} onLocal={() => checkAccounts(false)} onAccounts={setAccounts} />
             )}
           </div>
         </aside>

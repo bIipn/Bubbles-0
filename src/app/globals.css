@@ -18,6 +18,7 @@
   --chatgpt: light-dark(#0a7358, #4acba4);
   --grok: light-dark(#6b3aa6, #c09bef);
   --gemini: light-dark(#1d5bbe, #84b0f8);
+  --local: light-dark(#86610a, #e0bd4a);
   --on-cord: light-dark(#ffffff, #0e1813);
 
   --text: "Barlow", system-ui, sans-serif;
@@ -34,6 +35,7 @@
 [data-model="chatgpt"] { --cord: var(--chatgpt); }
 [data-model="grok"] { --cord: var(--grok); }
 [data-model="gemini"] { --cord: var(--gemini); }
+[data-model="local"] { --cord: var(--local); }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -441,7 +443,7 @@ kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid
 .patch path { fill: none; stroke: var(--cord); stroke-width: 4; stroke-linecap: round; transition: d 0.42s cubic-bezier(0.3, 1.25, 0.5, 1), stroke 0.35s; }
 .patch path.strand { stroke-width: 3; }
 .jacks { position: absolute; left: calc(var(--cord-x) + 24px); right: 0; bottom: 10px; display: flex; gap: 6px; }
-.jack { display: flex; align-items: center; gap: 9px; padding: 6px 12px 6px 6px; border: 0; background: none; border-radius: 20px; font: 600 16px/1 var(--label); color: var(--soft); }
+.jack { display: flex; flex: none; align-items: center; gap: 9px; padding: 6px 12px 6px 6px; border: 0; background: none; border-radius: 20px; font: 600 16px/1 var(--label); color: var(--soft); white-space: nowrap; }
 .jack .socket { width: 24px; height: 24px; border-width: 3px; background: var(--paper); z-index: 1; }
 .jack .socket::after { inset: 3px; }
 .jack:hover { color: var(--ink); }
@@ -455,6 +457,21 @@ kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid
 .ways button:hover:not(:disabled) { color: var(--ink); }
 .ways button[aria-checked="true"] { background: var(--raised); color: var(--ink); }
 .ways button:disabled { opacity: 1; }
+/* Never seen: it only tells how wide each socket is. */
+.jacks.ruler { visibility: hidden; pointer-events: none; right: auto; width: max-content; justify-content: flex-start; }
+/* The socket that holds whichever models there is no room for. */
+.more { position: relative; display: flex; flex: none; }
+.jack .socket.rest { --cord: var(--ink); }
+.jack .socket.rest i { color: var(--soft); font-size: 15px; }
+.jack .socket.rest.in i { color: var(--paper); font-size: 13px; }
+.jack[aria-expanded="true"] { color: var(--ink); }
+.popup.rest-list { left: auto; right: 0; gap: 2px; padding: 6px; min-width: 180px; }
+.rest-list .jack { width: 100%; padding-right: 14px; }
+.rest-list .jack:hover { background: var(--raised); }
+/* With more than four models, the sockets take the whole line and the switch goes below. */
+.patch.tall { height: 114px; }
+:where(.patch.tall) .jacks { bottom: 48px; }
+:where(.patch.tall) .ways { right: auto; left: calc(var(--cord-x) + 22px); bottom: 7px; }
 /* With a panel open beside the chat, the sockets and the switch don't fit on one line. The switch goes below, where no cord runs across it. */
 @container desk (max-width: 690px) {
   .patch { height: 114px; }
@@ -654,6 +671,20 @@ kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid
 .key[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
 /* ── Accounts and phones ────────────────────────────────────────────────── */
+
+/* Models that run on this computer: the ones that are here, and the ones worth getting. */
+.local { display: grid; gap: 8px; }
+.local h3 { margin-top: 4px; font: 600 15px/1.3 var(--label); }
+.local ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.local li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 5px 0; }
+.local li > span:first-child { display: grid; gap: 1px; }
+.local li code { font: 500 14.5px/1.4 var(--code); overflow-wrap: anywhere; }
+.local li small { font: 500 14px/1.35 var(--label); color: var(--soft); }
+.local li .meter { grid-column: 1 / -1; padding-top: 6px; }
+.local li .row { gap: 2px; }
+.local form .field { flex: 1 1 180px; min-width: 0; }
+.local > .plain { justify-self: start; margin-left: -6px; }
+.local a { color: inherit; text-underline-offset: 3px; }
 
 .several-accounts { display: grid; gap: 6px; }
 .several-accounts ul { list-style: none; padding: 0; margin: 0 0 2px; display: grid; gap: 2px; }

@@ -81,7 +81,7 @@ export async function gemini(job: Job): Promise<void> {
       const pictures: { inlineData: { mimeType: string; data: string } }[] = [];
       if (LOCAL_TOOLS.some((t) => t.name === name)) {
         try {
-          output = await useLocalTool(name, args, { thread, mode, folder, own: job.own, look: job.look, answer: out.message.id, signal });
+          output = await useLocalTool(name, args, { thread, provider: "gemini", mode, folder, own: job.own, look: job.look, answer: out.message.id, signal });
         } catch (e) {
           output = (e as Error).message;
           failed = true;

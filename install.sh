@@ -124,7 +124,7 @@ install_linux() {
       rm -rf "$to" && mv "$to.new" "$to"
       ln -sf "$to/bubbles" "$HOME/.local/bin/bubbles"
       program="$to/bubbles"
-      printf '[Desktop Entry]\nType=Application\nName=Bubbles\nComment=One chat, four AI models, on the plans you already have\nExec=%s %%U\nIcon=bubbles\nTerminal=false\nCategories=Development;\nStartupWMClass=Bubbles\n' "$to/bubbles" > "$HOME/.local/share/applications/bubbles.desktop"
+      printf '[Desktop Entry]\nType=Application\nName=Bubbles\nComment=One chat for every AI model you use, on the plans you already have\nExec=%s %%U\nIcon=bubbles\nTerminal=false\nCategories=Development;\nStartupWMClass=Bubbles\n' "$to/bubbles" > "$HOME/.local/share/applications/bubbles.desktop"
       say "It's in $to, and it starts with: bubbles"
       say "If it doesn't open, your system keeps apps in a home folder from using their sandbox."
       say "Then run this again without BUBBLES_PLAIN, which installs the package."

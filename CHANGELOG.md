@@ -3,6 +3,18 @@
 What's written under a version's heading is what the app shows when it offers
 that version, and what its page on GitHub says. Plain sentences, newest first.
 
+## 0.5.0
+
+Local: a fifth line, for AI models that run on your own computer. No account, no key and no bill, nothing you write leaves the computer, and they work without the internet.
+
+Open Accounts and look under Local. One press installs Ollama, the free program that runs them. Then pick a model from the list and press Download: the list shows the ones that fit this computer's memory, with the one to start with first. Any other model can be had by its name. Remove one again there too.
+
+A local model answers in a chat like the others. It reads and writes the project's files, asks before it runs a command, and uses the shared memory. It gets the browser when you turn Browser on. They are much smaller than Claude, ChatGPT, Grok and Gemini, so expect simpler answers, and in a long chat they only read the newest part.
+
+Local only joins At once, In turns and a swarm when you turn it on yourself. Models on Ollama's own servers bill for what they use, so they are never listed, downloaded or asked.
+
+On a phone, where the row of sockets has no room for five, the ones that don't fit are behind More at its end. Option or Alt and 5 switches to Local.
+
 ## 0.4.1
 
 On Windows, a letter typed twice in a row now arrives twice. A model typing "Hello" into a program used to leave "Helo" behind. A real PC caught it.

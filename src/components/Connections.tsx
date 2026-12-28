@@ -101,7 +101,7 @@ export function Connections({ accounts, onProblem }: { accounts: ProviderStatus[
               <span className="state">{word(browser)}</span>
               <input type="checkbox" role="switch" className="switch push" aria-label="Browser" checked={browser.enabled} disabled={busy === browser.id} onChange={(e) => patch(browser.id, { enabled: e.target.checked })} />
             </div>
-            <p className="quiet">One browser that all four models share, along with the sites it&apos;s signed in to.</p>
+            <p className="quiet">One browser that every model shares, along with the sites it&apos;s signed in to.</p>
             {browser.enabled && <Place browser={browser} busy={busy === browser.id} onPatch={(d) => patch(browser.id, d)} />}
             {browser.state === "error" && <p className="problem">{browser.error}</p>}
           </section>

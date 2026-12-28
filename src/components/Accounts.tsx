@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { AccountInfo, ProviderId, ProviderStatus, Step } from "@/shared/types";
 import { PROVIDER_NAME } from "@/shared/types";
+import { LocalModels } from "./Local";
 import { call, copyText, desktop } from "./client";
 
 /** A command from the company that makes the tool. The desktop app runs it at a press. In a browser it's copied. */
@@ -146,10 +147,19 @@ interface Props {
   accounts: ProviderStatus[];
   checking: boolean;
   onCheck: () => void;
+  /** A local model was added or removed. Nothing else needs looking at again. */
+  onLocal: () => void;
   onAccounts: (a: ProviderStatus[]) => void;
 }
 
-export function Accounts({ accounts, checking, onCheck, onAccounts }: Props) {
+/** In a word or two, where an account stands. Models on this computer are an extra, so not having them isn't "not ready". */
+function standing(a: ProviderStatus): string {
+  if (a.state === "ready") return a.plan ?? "Ready";
+  if (a.state === "needs_model") return "No model yet";
+  return a.id === "local" && a.state === "missing" ? "Not set up" : "Not ready";
+}
+
+export function Accounts({ accounts, checking, onCheck, onLocal, onAccounts }: Props) {
   const [key, setKey] = useState("");
   const [problem, setProblem] = useState("");
 
@@ -187,7 +197,7 @@ export function Accounts({ accounts, checking, onCheck, onAccounts }: Props) {
     <>
       <p className="quiet">
         You sign in on each company&apos;s own page, however you joined it: Google, X, Apple or email. This app never sees your passwords. Every
-        account keeps its own sign-in, so switching never signs you out.
+        account keeps its own sign-in, so switching never signs you out. Local models need no account at all.
       </p>
       {problem && (
         <p className="problem" role="alert">
@@ -200,7 +210,7 @@ export function Accounts({ accounts, checking, onCheck, onAccounts }: Props) {
             <div className="row">
               <span className={`socket ${a.state === "ready" ? "in" : "off"}`} />
               <b>{PROVIDER_NAME[a.id]}</b>
-              <span className="state push">{a.state === "ready" ? (a.plan ?? "Ready") : "Not ready"}</span>
+              <span className="state push">{standing(a)}</span>
             </div>
             {a.account && (a.accounts?.length ?? 1) < 2 && <p className="state">Signed in as {a.account}</p>}
             {a.limits?.map((l) => (
@@ -213,7 +223,8 @@ export function Accounts({ accounts, checking, onCheck, onAccounts }: Props) {
                 </div>
               </div>
             ))}
-            {a.help && <p className="quiet">{a.help}</p>}
+            {/* With Ollama there and no model yet, the list below says what to do. */}
+            {a.help && a.state !== "needs_model" && <p className="quiet">{a.help}</p>}
             {a.commands?.map((c) => <Command key={c.id} step={c} onRan={onCheck} />)}
             {a.billed && (
               <button className="button small" style={{ justifySelf: "start" }} onClick={() => pay(a.id, true)}>
@@ -249,7 +260,12 @@ export function Accounts({ accounts, checking, onCheck, onAccounts }: Props) {
                   </div>
                 </form>
               ))}
-            <Several status={a} change={(method, data) => change(a.id, method, data)} />
+            {a.id === "local" && a.link && (
+              <a className="state" href={a.link.url} target="_blank" rel="noopener noreferrer">
+                {a.link.label}
+              </a>
+            )}
+            {a.id === "local" ? <LocalModels checked={`${a.state} ${a.models.length} ${checking}`} onChanged={onLocal} /> : <Several status={a} change={(method, data) => change(a.id, method, data)} />}
           </section>
         ))}
       </div>

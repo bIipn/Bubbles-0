@@ -8,7 +8,7 @@ import { test } from "node:test";
 
 process.env.BUBBLES_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bubbles-swarm-"));
 
-const { orderFor, rank, readBlock, readLeft, readPlan, readScores, readVerdict, shuffled, unsigned, withoutBlock } = await import("../src/shared/swarm.ts");
+const { isBig, orderFor, rank, readBlock, readLeft, readPlan, readScores, readVerdict, shuffled, unsigned, withoutBlock } = await import("../src/shared/swarm.ts");
 const { bringOver, copyFiles, differences, keepOnly, listing, pick } = await import("../src/server/benches.ts");
 const { checkJob, compareJob, helperInstructions, opinions } = await import("../src/server/swarmprompts.ts");
 const store = await import("../src/server/store.ts");
@@ -81,6 +81,10 @@ test("judges don't get to read who made it", () => {
   const signed = "As Claude, I'd keep it simple.\n\nThe page is ready.\n\n— Grok\n🤖 Generated with Claude Code\nCo-Authored-By: Claude <x@example.com>";
   assert.equal(unsigned(signed), "I'd keep it simple.\n\nThe page is ready.");
   assert.equal(unsigned("I compared Claude and Grok for you."), "I compared Claude and Grok for you.", "a text about them is left alone");
+  // A model on this computer goes by "Local", or signs with its own name.
+  assert.equal(unsigned("Hi, I'm Local and here it is.\n\n— Local"), "Hi, Here it is.");
+  assert.equal(unsigned("I am Qwen, here is the page.\n\n-- Qwen"), "Here is the page.");
+  assert.equal(unsigned("Where it runs:\n- Local\n- Staging\n\nLocal first."), "Where it runs:\n- Local\n- Staging\n\nLocal first.", "the plain word is left alone");
   const piece = (letter: string, text: string) => ({ letter, text, files: [], gone: [] });
   const job = compareJob({ finish: ["It's short"], pieces: [piece("B", "Hello, I'm ChatGPT and here it is"), piece("A", "Hi")] });
   assert.doesNotMatch(job, /ChatGPT|Claude|Grok|Gemini/);
@@ -146,4 +150,12 @@ test("only the end of a swarm counts as the talk", () => {
     m("welcome", "assistant", { provider: "grok", status: "done" }),
   ];
   assert.deepEqual(store.heard(messages).map((x) => x.id), ["question", "second try", "thanks", "welcome"]);
+});
+
+test("everyone makes one version each, however many models are on, unless a bigger swarm is asked for", () => {
+  // The usual size is two helpers for every model. Five models used to count as "bigger than usual", and made ten versions.
+  for (const models of [2, 3, 4, 5, 6, 9]) assert.equal(isBig(models * 2, models), false, `${models} models`);
+  assert.equal(isBig(24, 4), true, "zerg");
+  assert.equal(isBig(24, 9), true);
+  assert.equal(isBig(9, 2), true);
 });

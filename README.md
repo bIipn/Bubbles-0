@@ -1,6 +1,6 @@
 # Bubbles
 
-One chat, four models: Claude, ChatGPT, Grok and Gemini. Use one at a time and switch whenever you like, turn several on and have them answer together, or say "swarm it" and they make it together until they all agree it's done. They share one memory, one browser, one Google sign-in and one set of connections.
+One chat for Claude, ChatGPT, Grok and Gemini, and for models that run on your own computer. Use one at a time and switch whenever you like, turn several on and have them answer together, or say "swarm it" and they make it together until they all agree it's done. They share one memory, one browser, one Google sign-in and one set of connections.
 
 It runs on your computer, on the plans you already have, and you can use it from your phone.
 
@@ -54,6 +54,7 @@ Each model runs through the tool its own company makes, signed in by you. The ap
 | ChatGPT | Codex | Your ChatGPT plan. Free works |
 | Grok | Grok Build | Your Grok or X plan. Free works, with a small allowance |
 | Gemini | Nothing to install | A [free key](https://aistudio.google.com/apikey) pasted into the app. Google doesn't allow Gemini subscriptions in other apps |
+| Local | [Ollama](https://ollama.com) | Your own computer. No account and no bill. See [Models on your own computer](#models-on-your-own-computer) |
 
 In the desktop app, Accounts has an Install and a Sign in button for each. They open a terminal window and run that company's own command, which is shown next to the button. Run from Node, the same commands are there to copy.
 
@@ -63,17 +64,37 @@ Switching is always your own pick. Nothing here moves on to another account by i
 
 **No surprise bills.** If a key that bills for every message is on your computer, it is kept away from the tools, so they use your plan. A tool that is itself signed in with such a key isn't used until you press "Use the key, and pay for every message" in Accounts.
 
+### Models on your own computer
+
+**Local** is a fifth line, for models that are downloaded once and then run on your computer. There's no account, no key and no bill, nothing you write leaves the computer, and they work without the internet.
+
+They run through [Ollama](https://ollama.com), a free program. In Accounts, under Local:
+
+1. Press **Install Ollama**. It runs Ollama's own install line, which is shown next to the button.
+2. Pick a model and press **Download**. The list shows the ones that fit this computer's memory, with the one to start with first. Small ones are a download of 1 to 3 GB. Any other model can be had by typing its name, as Ollama lists them at [ollama.com/library](https://ollama.com/library).
+3. Local now has a socket next to the others. Pick which model answers under the message box, as with any of them.
+
+What to expect:
+
+- **They are much smaller than the big four**, so their answers are simpler and they make more mistakes. They are good for quick questions, private notes, and work with no connection.
+- **They can do things, within limits.** A model that can use tools reads and writes the project's files, runs commands after asking, and uses the shared memory. It gets the browser when you turn Browser on, and the computer's screen only if it can see pictures. A model listed as "only chats" can do none of that.
+- **How much fits depends on memory.** The app works out how much of a chat a model can read at once from this computer's memory. In a long chat, the oldest part is left out, and the answer says nothing of it: ask one of the others when the whole chat matters.
+- **They only join in when you turn them on.** "At once", "In turns" and "Swarm" turn on everyone else that's ready, and leave Local out unless you click it.
+- **Nothing here can bill you.** Ollama can also pass questions to models on its own servers, which cost money. Those are never listed, downloaded or asked.
+
+If Ollama is installed but not running, the app starts it, and stops it again when the app closes. One you started yourself is left alone.
+
 ## Using it
 
 **One, At once, In turns, Swarm.** These sit to the right of the model names.
 
-- **One:** one model answers. Click another to switch, or press Option (Alt on Windows and Linux) and 1 to 4. The next model reads what it missed.
+- **One:** one model answers. Click another to switch, or press Option (Alt on Windows and Linux) and 1 to 5. The next model reads what it missed.
 - **At once:** every model that is on answers the same message, side by side. They can look but not change anything, so four of them can't edit the same file or send the same email four times.
 - **In turns:** every model that is on answers one after another, and each reads the answers before its own. The numbers show the order. Here they can do things, within what you allow below.
 
 - **Swarm:** the super chat, described next.
 
-In the last three, clicking a name turns that model on or off.
+In the last three, clicking a name turns that model on or off. Where the row has no room for every model, as on a phone, the ones that don't fit are behind **More** at its end.
 
 **When a plan runs out,** the chat says so and offers the question to the others.
 
@@ -128,7 +149,7 @@ This is set under the message box:
 
 ## Memory
 
-All four models read and write the same memory. It is plain Markdown, one fact per line, in a folder you can open. Edit it in the Memory panel or in any editor.
+Every model reads and writes the same memory. It is plain Markdown, one fact per line, in a folder you can open. Edit it in the Memory panel or in any editor.
 
 **Bring in what another AI knows about you.** Open Memory and press "Bring in memory". There are three ways:
 
@@ -176,7 +197,7 @@ With Computer on, a model sees the screen of this Mac, PC or Linux computer, and
 
 ### The shared browser
 
-One browser for all four, along with the sites it is signed in to. It uses Google Chrome, or Microsoft Edge if Chrome isn't there. When several models want it at once, they take turns. Choose where it runs in Connections:
+One browser for all of them, along with the sites it is signed in to. It uses Google Chrome, or Microsoft Edge if Chrome isn't there. When several models want it at once, they take turns. Choose where it runs in Connections:
 
 - **In a window:** its own window on this computer. Sites you sign in to there stay signed in.
 - **Hidden:** the same, without a window. Watch it in the Screen panel.
@@ -227,7 +248,8 @@ Removing the app leaves this folder alone. To start over, close the app and move
 - **Pages can lie.** A web page or file can contain text written to trick a model into doing something you didn't ask for. In Ask first, you see each change before it happens.
 - **Folders can too.** Claude Code, Codex and Grok follow settings kept inside a project's folder. Only pick folders you trust.
 - **Gemini's free key.** Google may use what you send on it to improve its products. Keep private work off it.
-- **What it talks to.** The companies whose models you use, the services you connect, the pages the shared browser opens, and GitHub, where the desktop app looks for a newer version of itself. That look sends nothing about you, and Check-up has the switch for it. The app has no server of its own and sends nothing anywhere else.
+- **Local models and long chats.** A model on your own computer reads only so much at once. When a chat is longer than that, it gets the newest part.
+- **What it talks to.** The companies whose models you use, the services you connect, the pages the shared browser opens, Ollama's library when you download a local model, and GitHub, where the desktop app looks for a newer version of itself. That look sends nothing about you, and Check-up has the switch for it. The app has no server of its own and sends nothing anywhere else.
 
 ## Giving it to other people
 
@@ -249,6 +271,9 @@ Open **Check-up**, at the bottom of the sidebar. It looks this device over and s
 | An update "needs a fresh install" | The app around the screen changed too. Paste the install line from Check-up. Your chats and sign-ins stay |
 | After a fresh install, a model can't see or work your Mac's screen any more | macOS ties its permission to the app as it was installed. Open System Settings, Privacy & Security, and turn Bubbles on again under Screen & System Audio Recording and under Accessibility. Updates from inside the app don't do this |
 | A model says "Set up" or "Sign in" | Press it. The app notices when you come back from the terminal window |
+| Local says "Get a model" | Ollama is there, but nothing is downloaded yet. Open Accounts and pick one under Local |
+| A local model says it "needs more memory than this computer has free" | Close other apps, or pick a smaller model. Accounts shows which ones fit |
+| A local model is slow, or forgets the start of a chat | That's its size. Pick "Quickest" under the message box to skip its thinking, a smaller model for speed, or one of the others for long chats |
 | ChatGPT won't start on Windows and mentions the sandbox | Run `codex` once in PowerShell and choose the sandbox it recommends |
 | "The shared browser needs Google Chrome or Microsoft Edge" | Install one, or choose "In the cloud" |
 | Google says the app isn't allowed, or `invalid token` | Make the key again from the app's link, with "Use this client for an AI-powered agent" left on |
@@ -286,7 +311,7 @@ src/server/
   phone.ts        the second door, for paired phones and computers
   machines.ts     the way to the person's other computers
   prompt.ts       what a model is told, and how it catches up
-  hub.ts          memory, browser and connections, offered to all four as one MCP server
+  hub.ts          memory, browser and connections, offered to every model as one MCP server
   connections.ts  sign-ins and live connections, the browser included
   google.ts       the one Google sign-in
   privacy.ts      blanks out private boxes before a model reads a page
@@ -305,7 +330,8 @@ install.ps1       the install line for Windows
 | --- | --- |
 | `npm run dev` | Runs it and reloads as you edit |
 | `npm test` | Checks the app's own rules, in a few seconds |
-| `npm run test:models` | Runs the built app with the real Claude Code, Codex and Grok Build you have installed, against stand-ins for the companies' servers and for Google. No accounts, no usage. `BUNDLE=1` tests the server the desktop app carries |
+| `npm run test:models` | Runs the built app with the real Claude Code, Codex and Grok Build you have installed, against stand-ins for the companies' servers, for Google and for Ollama. No accounts, no usage, nothing downloaded. `BUNDLE=1` tests the server the desktop app carries |
+| `npm run test:local` | Downloads a small real model through the app and has it answer. It needs Ollama and about 1 GB. GitHub runs it on a Mac, a Windows and a Linux machine |
 | `npm run test:computer` | Tries the part that works the screen, on a separate desktop. For Linux, with Xvfb, a window manager, xterm and Chrome |
 | `npm run test:hands` | The same on a Mac or a Windows computer's real screen. It moves the mouse and types, so run it when you aren't using the computer |
 | `npm run bundle` | Builds that server into `.next/standalone` |
@@ -315,7 +341,7 @@ install.ps1       the install line for Windows
 | `npm run smoke` | Opens the packed app as a person would and checks it comes up. `-- --update --bad` also has it update itself, and take back two updates that don't work |
 | `npm run release -- patch` | Writes the next version number everywhere. Pushed to main, GitHub builds and releases it |
 
-To add a model, write a file in `providers/` that takes a `Job` and writes to its `Answer`, then list it in `runs.ts`, `status.ts` and `types.ts`.
+To add a model, write a file in `providers/` that takes a `Job` and writes to its `Answer`, and add it to `PROVIDERS` in `types.ts`. TypeScript then points at every table that needs a line for it. `providers/local.ts` is the newest, and the simplest to read.
 
 `BUBBLES_HOME` moves everything it keeps. `BUBBLES_HOSTS` names extra addresses the browser version may be opened at, such as `my-mac.tail1234.ts.net` through Tailscale Serve. Anyone who can open that address can use your accounts and your computer, so keep it to a network that is only yours.
 

@@ -109,16 +109,25 @@ export function readLeft(text: string): string[] {
 
 // ── Keeping it fair ─────────────────────────────────────────────────────────
 
-/** Lines and phrases that give away who wrote something. Judges get to see the work without them. */
+/**
+ * Lines and phrases that give away who wrote something. Judges get to see the work without them.
+ * A model on this computer goes by "Local" here, and may sign with its own name, so the best
+ * known of those are taken out too.
+ */
 export function unsigned(text: string): string {
-  const who = "(?:Claude|ChatGPT|Codex|Grok|Gemini)(?: Code| Build)?";
+  const who = "(?:Claude|ChatGPT|Codex|Grok|Gemini|Qwen|Gemma|Llama|Mistral|DeepSeek)(?: Code| Build)?";
+  // "Local" is also an ordinary word, so it only counts where it can't be anything but a name.
+  const any = `(?:${who}|Local)`;
   return text
     .split("\n")
-    .filter((l) => !new RegExp(`^\\s*(?:[-–—*_]+\\s*${who}[*_]*\\s*$|(?:.{0,3}\\s*)?Generated (?:with|by) .*${who}|Co-Authored-By:)`, "i").test(l))
+    .filter((l) => !new RegExp(`^\\s*(?:[-–—*_]+\\s*${who}[*_]*\\s*$|(?:[–—]|--)\\s*Local\\s*$|(?:.{0,3}\\s*)?Generated (?:with|by) .*${who}|Co-Authored-By:)`, "i").test(l))
     .join("\n")
-    .replace(new RegExp(`\\b(?:As|I'm|I am) ${who}(?:,| here[,.]?| and)\\s*(\\w)`, "g"), (_, next: string) => next.toUpperCase())
+    .replace(new RegExp(`\\b(?:As|I'm|I am) ${any}(?:,| here[,.]?| and)\\s*(\\w)`, "g"), (_, next: string) => next.toUpperCase())
     .trim();
 }
+
+/** A swarm that was asked to be bigger than usual makes more versions than one each. Usual is two helpers for every model. */
+export const isBig = (size: number, models: number): boolean => size > Math.max(8, models * 2);
 
 /** Each judge reads the versions in another order, so that being first helps nobody. */
 export const orderFor = (letters: string[], judge: number): string[] => letters.map((_, i) => letters[(i + judge) % letters.length]!);

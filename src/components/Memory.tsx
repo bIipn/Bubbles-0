@@ -123,7 +123,7 @@ export function Memory({ project, changed, bringing, onBring }: Props) {
   return (
     <>
       <p className="quiet">
-        All four models read and write these. They are plain files on this computer, so you can open and change them yourself.
+        Every model reads and writes these. They are plain files on this computer, so you can open and change them yourself.
       </p>
       <button className="button" style={{ justifySelf: "start" }} onClick={() => onBring(true)}>
         Bring in memory

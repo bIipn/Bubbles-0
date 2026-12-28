@@ -10,6 +10,7 @@ import { claude } from "./providers/claude.ts";
 import { codex } from "./providers/codex.ts";
 import { gemini } from "./providers/gemini.ts";
 import { grok } from "./providers/grok.ts";
+import { local } from "./providers/local.ts";
 import { statusOf } from "./status.ts";
 import { saveThreadSoon } from "./store.ts";
 
@@ -61,7 +62,7 @@ export interface Job {
 
 export type Adapter = (job: Job) => Promise<void>;
 
-const ADAPTERS: Record<ProviderId, Adapter> = { claude, chatgpt: codex, grok, gemini };
+const ADAPTERS: Record<ProviderId, Adapter> = { claude, chatgpt: codex, grok, gemini, local };
 
 /** Collects an answer as it arrives, and shows it as it grows. */
 export class Answer {

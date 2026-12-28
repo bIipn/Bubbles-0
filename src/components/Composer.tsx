@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { OwnCommand, Reading } from "@/shared/commands";
 import { readMessage } from "@/shared/commands";
 import type { Choice, Hands, How, Mode, ProviderId, ProviderStatus } from "@/shared/types";
-import { PROVIDERS, PROVIDER_NAME } from "@/shared/types";
+import { BY_HAND, PROVIDERS, PROVIDER_NAME } from "@/shared/types";
 import { nameList } from "@/shared/words";
 import type { Picks } from "./App";
 import { CommandMenu, matching, whatHappens } from "./Commands";
@@ -65,14 +65,18 @@ interface Props {
   onSetUp: () => void;
 }
 
+const COUNT = ["", "", "both", "all three", "all four", "all five", "all six", "all seven", "all eight", "all nine"];
+
 function placeholder(how: How, on: ProviderId[], setUp: boolean): string {
   const names = on.map((id) => PROVIDER_NAME[id]);
   if (!setUp) return `${names[0]} isn't set up yet`;
-  if (how === "swarm") return on.length === 1 ? `What should ${names[0]} make?` : `What should ${on.length === PROVIDERS.length ? "all four" : nameList(names)} make together?`;
+  // Past three, a list of names no longer fits in the box.
+  const everyone = on.length > 3 ? (COUNT[on.length] ?? `all ${on.length}`) : nameList(names);
+  if (how === "swarm") return on.length === 1 ? `What should ${names[0]} make?` : `What should ${everyone} make together?`;
   if (on.length === 1) return `Message ${names[0]}`;
   // The numbers on the sockets say the rest.
   if (how === "turns") return `Message ${names[0]}, then ${names.length > 2 ? "the others" : names[1]}`;
-  return on.length === PROVIDERS.length ? "Message all four" : `Message ${nameList(names)}`;
+  return `Message ${everyone}`;
 }
 
 export function Composer(p: Props) {
@@ -251,7 +255,7 @@ export function Composer(p: Props) {
           />
           {on.length === 1 ? <Version id={first} {...p} /> : <Versions {...p} />}
           {how === "once" && on.length > 1 ? (
-            <span className="fixed" title="So four models can't change the same file, or send the same email four times. In turns, they can do things.">
+            <span className="fixed" title="So several models can't change the same file, or send the same email more than once. In turns, they can do things.">
               Read only
             </span>
           ) : (
@@ -429,9 +433,53 @@ interface Cord {
 /** The row of sockets, and the cords that run down from the chat into them. */
 function Jacks({ accounts, how, on, running, plugged, onHow, onModel }: Props) {
   const area = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLSpanElement>(null);
   const [cords, setCords] = useState<Cord[]>([]);
+  /** Which sockets there is room for. The rest are kept behind one more socket. */
+  const [room, setRoom] = useState<ProviderId[]>();
+  const [open, setOpen] = useState(false);
   const isOne = how === "one";
   const key = on.join();
+
+  const stateOf = (id: ProviderId) => accounts.find((a) => a.id === id)?.state;
+  // Claude, ChatGPT, Grok and Gemini always have a socket. The rest get one once they're set up, or on:
+  // until then they are in the list at the side and under Accounts.
+  const inRow = PROVIDERS.filter((id) => !BY_HAND.includes(id) || on.includes(id) || stateOf(id) === "ready");
+  const rowKey = inRow.join();
+  const shown = room ? inRow.filter((id) => room.includes(id)) : inRow;
+  const tucked = inRow.filter((id) => !shown.includes(id));
+  const hasMore = tucked.length > 0;
+  const shownKey = shown.join();
+
+  // How many sockets fit. A phone has room for about four, and there can be more models than that.
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    const measure = () => {
+      const row = el.querySelector<HTMLElement>(".jacks:not(.ruler)");
+      const ways = el.querySelector<HTMLElement>(".ways");
+      if (!row || !ways) return;
+      const width = (name: string) => el.querySelector<HTMLElement>(`.ruler [data-rule="${name}"]`)?.getBoundingClientRect().width ?? 0;
+      const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
+      // On a wide screen the switch sits on the same line, to the right.
+      const beside = ways.getBoundingClientRect().top < row.getBoundingClientRect().bottom - 4;
+      const space = row.getBoundingClientRect().width - (beside ? ways.getBoundingClientRect().width + 14 : 0);
+      const need = (ids: ProviderId[], withMore: boolean) => ids.reduce((n, id) => n + width(id), 0) + gap * Math.max(0, ids.length - 1) + (withMore ? width("more") + gap : 0);
+      let ids = inRow;
+      if (need(inRow, false) > space) {
+        // Whoever is on stays in sight. The others take what room is left, in their usual order.
+        ids = inRow.filter((id) => on.includes(id));
+        while (ids.length > 1 && need(ids, true) > space) ids = ids.slice(0, -1);
+        for (const id of inRow) if (!ids.includes(id) && need([...ids, id], true) <= space) ids = [...ids, id];
+      }
+      setRoom((now) => (now?.join() === ids.join() ? now : ids));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    void document.fonts?.ready.then(measure);
+    return () => watch.disconnect();
+  }, [rowKey, key]);
 
   useLayoutEffect(() => {
     const el = area.current;
@@ -439,9 +487,10 @@ function Jacks({ accounts, how, on, running, plugged, onHow, onModel }: Props) {
     const draw = () => {
       const a = el.getBoundingClientRect();
       const left = Number.parseFloat(getComputedStyle(el).getPropertyValue("--cord-x"));
+      // A model without a socket of its own is plugged in where the rest are kept.
       const spot = (id: ProviderId) => {
-        const s = el.querySelector(`[data-jack="${id}"] .socket`)!.getBoundingClientRect();
-        return { x: s.left - a.left + s.width / 2, y: s.top - a.top + s.height / 2 };
+        const s = (el.querySelector(`[data-jack="${id}"] .socket`) ?? el.querySelector('[data-jack="more"] .socket'))?.getBoundingClientRect();
+        return s ? { x: s.left - a.left + s.width / 2, y: s.top - a.top + s.height / 2 } : { x: left, y: 60 };
       };
       /** Down from the chat, along at its own height, and into the socket. */
       const down = (id: ProviderId, from: number, level: number) => {
@@ -471,21 +520,66 @@ function Jacks({ accounts, how, on, running, plugged, onHow, onModel }: Props) {
     watch.observe(el);
     void document.fonts?.ready.then(draw);
     return () => watch.disconnect();
-  }, [how, key, accounts]);
+  }, [how, key, accounts, shownKey]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const n = e.code.match(/^Digit([1-4])$/)?.[1];
-      if (!e.altKey || !n || running) return;
+      const id = PROVIDERS[Number(e.code.match(/^Digit([1-9])$/)?.[1]) - 1];
+      if (!e.altKey || !id || running) return;
       e.preventDefault();
-      onModel(PROVIDERS[Number(n) - 1]!);
+      onModel(id);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onModel, running]);
 
+  // The list of the rest closes when something else is touched.
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !more.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("pointerdown", away);
+    window.addEventListener("keydown", away);
+    return () => {
+      window.removeEventListener("pointerdown", away);
+      window.removeEventListener("keydown", away);
+    };
+  }, [open]);
+  useEffect(() => {
+    if (!hasMore) setOpen(false);
+  }, [hasMore]);
+
+  const tuckedOn = tucked.filter((id) => on.includes(id));
+  const jack = (id: ProviderId, tuckedAway = false) => {
+    const state = stateOf(id);
+    const isOn = on.includes(id);
+    const isOff = Boolean(state && state !== "ready");
+    return (
+      <button
+        key={id}
+        type="button"
+        className="jack"
+        data-jack={tuckedAway ? undefined : id}
+        data-model={id}
+        role={isOne ? "radio" : "checkbox"}
+        aria-checked={isOn}
+        disabled={running && !isOn}
+        title={isOff ? "Not set up yet" : `Option or Alt + ${PROVIDERS.indexOf(id) + 1}`}
+        onClick={() => {
+          if (running) return;
+          onModel(id);
+          if (tuckedAway && isOne) setOpen(false);
+        }}
+      >
+        <span className={`socket ${isOn ? "in" : ""} ${isOff ? "off" : ""}`}>{how === "turns" && isOn && on.length > 1 && <i>{on.indexOf(id) + 1}</i>}</span>
+        {PROVIDER_NAME[id]}
+      </button>
+    );
+  };
+
   return (
-    <div className="patch" ref={area}>
+    <div className={`patch ${inRow.length > 4 ? "tall" : ""}`} ref={area}>
       <svg aria-hidden="true">
         {cords
           .filter((c) => plugged || c.key !== "first")
@@ -499,31 +593,36 @@ function Jacks({ accounts, how, on, running, plugged, onHow, onModel }: Props) {
             />
           ))}
       </svg>
+      {/* Never seen: every socket at its full size, to tell how many of them fit. */}
+      <div className="jacks ruler" aria-hidden="true">
+        {PROVIDERS.map((id) => (
+          <span key={id} className="jack" data-rule={id}>
+            <span className="socket" />
+            {PROVIDER_NAME[id]}
+          </span>
+        ))}
+        <span className="jack" data-rule="more">
+          <span className="socket" />
+          More
+        </span>
+      </div>
       <div className="jacks" role={isOne ? "radiogroup" : "group"} aria-label={isOne ? "Who answers next" : "Who is on"}>
-        {PROVIDERS.map((id, i) => {
-          const state = accounts.find((a) => a.id === id)?.state;
-          const isOn = on.includes(id);
-          const isOff = Boolean(state && state !== "ready");
-          return (
-            <button
-              key={id}
-              type="button"
-              className="jack"
-              data-jack={id}
-              data-model={id}
-              role={isOne ? "radio" : "checkbox"}
-              aria-checked={isOn}
-              disabled={running && !isOn}
-              title={isOff ? "Not set up yet" : `Option or Alt + ${i + 1}`}
-              onClick={() => !running && onModel(id)}
-            >
-              <span className={`socket ${isOn ? "in" : ""} ${isOff ? "off" : ""}`}>
-                {how === "turns" && isOn && on.length > 1 && <i>{on.indexOf(id) + 1}</i>}
+        {shown.map((id) => jack(id))}
+        {hasMore && (
+          <span className="more" ref={more}>
+            <button type="button" className="jack" data-jack="more" aria-expanded={open} aria-label={tuckedOn.length ? `More models. ${nameList(tuckedOn.map((id) => PROVIDER_NAME[id]))} ${tuckedOn.length > 1 ? "are" : "is"} on.` : "More models"} title="More models" onClick={() => setOpen(!open)}>
+              <span className={`socket rest ${tuckedOn.length ? "in" : ""}`}>
+                <i>{tuckedOn.length || "+"}</i>
               </span>
-              {PROVIDER_NAME[id]}
+              More
             </button>
-          );
-        })}
+            {open && (
+              <div className="popup rest-list" role="group" aria-label="More models">
+                {tucked.map((id) => jack(id, true))}
+              </div>
+            )}
+          </span>
+        )}
       </div>
       <div className="ways" role="radiogroup" aria-label="How they answer">
         {WAYS.map((w) => (

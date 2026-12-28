@@ -240,7 +240,10 @@ export function Chat(p: Props) {
           <div className="start">
             {p.face}
             <h1>First, sign in to one of them</h1>
-            <p>Each model runs on the account you already have with that company. One is enough to start, and you can add the rest any time.</p>
+            <p>
+              Each model runs on the account you already have with that company. One is enough to start, and you can add the rest any time. Or
+              run one on this computer with no account at all: that&apos;s under Local.
+            </p>
             <button className="button main" onClick={p.onSetUp}>
               Set up accounts
             </button>

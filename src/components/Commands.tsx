@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import type { Command, OwnCommand, Reading } from "@/shared/commands";
 import { COMMANDS, runsFor } from "@/shared/commands";
 import type { ProviderId } from "@/shared/types";
-import { PROVIDER_NAME } from "@/shared/types";
+import { BY_HAND, PROVIDER_NAME } from "@/shared/types";
 import { nameList } from "@/shared/words";
 
 export interface Entry {
@@ -58,7 +58,9 @@ export function CommandMenu({ list, at, onAt, onPick }: { list: Entry[]; at: num
 /** The models a command that needs several works with: the ones that are on, or everyone who's ready. */
 export function crewFor(on: ProviderId[], ready: ProviderId[]): ProviderId[] {
   const still = on.filter((id) => ready.includes(id));
-  return still.length > 1 ? still : [...still, ...ready.filter((id) => !still.includes(id))];
+  // "Everyone" doesn't take in a model that only joins by hand, such as one that runs on this computer. Unless there is nobody else.
+  const others = ready.filter((id) => !still.includes(id) && !BY_HAND.includes(id));
+  return still.length > 1 ? still : still.length + others.length ? [...still, ...others] : ready;
 }
 
 /** What sending this will do, in a sentence. */
@@ -115,7 +117,7 @@ export function CommandList({ own, onUse }: { own: OwnCommand[]; onUse: (text: s
         <h3>Make your own</h3>
         <p className="quiet">
           Put a Markdown file in the <code>commands</code> folder of your Bubbles folder. Its name is the command, and <code>$ARGUMENTS</code> in it
-          is what you write after it. Commands and skills you made for Claude Code show up here too, and work with all four models.
+          is what you write after it. Commands and skills you made for Claude Code show up here too, and work with every model.
         </p>
       </div>
     </>

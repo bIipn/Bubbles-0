@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Bubbles",
     short_name: "Bubbles",
-    description: "One chat, four AI models, on the plans you already have.",
+    description: "One chat for Claude, ChatGPT, Grok, Gemini and models on your own computer, on the plans you already have.",
     start_url: "/",
     display: "standalone",
     background_color: "#d3ddd6",

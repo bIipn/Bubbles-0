@@ -18,7 +18,7 @@ import { PersonError, once } from "./files.ts";
 import { changeFact, forgetFact, saveFact, searchMemory } from "./memory.ts";
 import { getThread, heard, plainText } from "./store.ts";
 
-// The hub is the one place all four models reach for shared tools: memory, the
+// The hub is the one place every model reaches for shared tools: memory, the
 // browser and every connection. Each command-line tool is pointed at it, so the
 // person sets a thing up once and says yes or no in one place.
 

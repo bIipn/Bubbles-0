@@ -12,7 +12,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   // The eyes are more than decoration here: helpers/computer knows this app's own window by them, and keeps a model out of it.
   title: "👀 Bubbles",
-  description: "One chat, four AI models, on the plans you already have.",
+  description: "One chat for Claude, ChatGPT, Grok, Gemini and models on your own computer, on the plans you already have.",
   applicationName: "Bubbles",
   appleWebApp: { capable: true, title: "Bubbles", statusBarStyle: "default" },
 };

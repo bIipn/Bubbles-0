@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import type { Mode, Thread } from "../shared/types.ts";
+import type { Mode, ProviderId, Thread } from "../shared/types.ts";
 import { describe } from "./describe.ts";
 import { asRequest } from "../shared/words.ts";
 import { askPerson, editKey } from "./events.ts";
@@ -10,8 +10,8 @@ import { toolEnv } from "./providers/common.ts";
 import { WINDOWS } from "./system.ts";
 
 // Claude, ChatGPT and Grok bring their own tools for files and commands. Gemini
-// comes as a bare model, so these are its hands. They only reach inside the
-// project's folder.
+// and the models that run on this computer come as bare models, so these are
+// their hands. They only reach inside the project's folder.
 
 const text = (description: string) => ({ type: "string", description });
 const number = (description: string) => ({ type: "number", description });
@@ -82,6 +82,8 @@ const SKIP = new Set(["node_modules", ".git", ".next", "dist", "build", ".venv",
 
 interface Where {
   thread: Thread;
+  /** Whose hands these are this time. */
+  provider: ProviderId;
   mode: Mode;
   folder: string;
   /** The folder is a copy made for this answer, so files in it can change without a yes. */
@@ -108,12 +110,12 @@ export async function useLocalTool(name: string, args: Record<string, unknown>, 
   const target = typeof args.path === "string" || name === "list_files" ? await reach(o, args.path, tool.changes) : "";
 
   const isCommand = name === "run_command";
-  // Gemini has no safety check of its own, so commands always go past the person.
+  // A bare model has no safety check of its own, so commands always go past the person.
   if (tool.changes && (isCommand || (o.mode === "ask" && !o.own))) {
     const d = describe(name, args, o.folder);
     const yes = await askPerson({
       thread: o.thread,
-      provider: "gemini",
+      provider: o.provider,
       answer: o.answer,
       title: asRequest(d.title),
       detail: d.detail,
@@ -154,7 +156,7 @@ export async function useLocalTool(name: string, args: Record<string, unknown>, 
       return "Edited.";
     }
     default:
-      return run(String(args.command ?? ""), o.folder, o.signal);
+      return run(String(args.command ?? ""), o.folder, o.provider, o.signal);
   }
 }
 
@@ -196,10 +198,10 @@ async function search(dir: string, query: string, root: string): Promise<string>
   return hits.join("\n") || "Nothing found.";
 }
 
-function run(command: string, cwd: string, signal: AbortSignal): Promise<string> {
+function run(command: string, cwd: string, provider: ProviderId, signal: AbortSignal): Promise<string> {
   return new Promise((resolve) => {
     const shell = WINDOWS ? "powershell.exe" : true;
-    const child = spawn(command, { cwd, shell, env: toolEnv("gemini") as NodeJS.ProcessEnv, signal, timeout: 5 * 60_000, windowsHide: true });
+    const child = spawn(command, { cwd, shell, env: toolEnv(provider) as NodeJS.ProcessEnv, signal, timeout: 5 * 60_000, windowsHide: true });
     let out = "";
     const keep = (d: Buffer) => (out = (out + d.toString()).slice(-20_000));
     child.stdout.on("data", keep);

@@ -35,17 +35,19 @@ export function scrub(text: string, home = os.homedir(), host = os.hostname()): 
 async function systemName(): Promise<string> {
   const chips: Record<string, string> = { arm64: MAC ? "Apple chip" : "ARM chip", x64: MAC ? "Intel chip" : "x64 chip" };
   const chip = chips[os.arch()] ?? os.arch();
+  // Which local models fit goes by this.
+  const memory = `${Math.round(os.totalmem() / 2 ** 30)} GB of memory`;
   if (MAC) {
     const version = await run("/usr/bin/sw_vers", ["-productVersion"], { timeout: 5000 }).then((r) => r.stdout.trim(), () => "");
-    return `macOS ${version || `(Darwin ${os.release()})`}, ${chip}`;
+    return `macOS ${version || `(Darwin ${os.release()})`}, ${chip}, ${memory}`;
   }
-  if (WINDOWS) return `${os.version()} (${os.release()}), ${chip}`;
+  if (WINDOWS) return `${os.version()} (${os.release()}), ${chip}, ${memory}`;
   let name = "Linux";
   try {
     name = /^PRETTY_NAME="?([^"\n]+)"?$/m.exec(fs.readFileSync("/etc/os-release", "utf8"))?.[1] ?? name;
   } catch {}
   const session = [process.env.XDG_SESSION_TYPE, process.env.ORIGINAL_XDG_CURRENT_DESKTOP ?? process.env.XDG_CURRENT_DESKTOP].filter(Boolean).join(", ");
-  return `${name}, ${chip}${session ? `, ${session}` : ""}`;
+  return `${name}, ${chip}, ${memory}${session ? `, ${session}` : ""}`;
 }
 
 function folderLine(): CheckLine {
@@ -70,8 +72,12 @@ function folderLine(): CheckLine {
 async function modelLines(): Promise<CheckLine[]> {
   const list = await allStatuses(true);
   return list.map((a): CheckLine => {
-    const name = PROVIDER_NAME[a.id];
+    const name = a.id === "local" ? "Local models" : PROVIDER_NAME[a.id];
     const first = a.commands?.[0]?.command;
+    // Models on this computer are an extra. Not having them isn't something to fix.
+    if (a.id === "local" && a.state === "ready") return { name, state: "good", says: `Ready: ${a.models.map((m) => m.id).join(", ")}.` };
+    if (a.id === "local" && a.state === "missing") return { name, state: "off", says: "Not set up. They need Ollama, which you can install under Accounts." };
+    if (a.state === "needs_model") return { name, state: "off", says: "Ollama is here, but no model has been downloaded yet. Pick one under Accounts." };
     const more = (a.accounts?.length ?? 0) > 1 ? `, ${a.accounts!.length} accounts` : "";
     if (a.state === "ready") return { name, state: "good", says: `Ready${a.plan ? `, ${a.plan}` : ""}${more}${a.paying ? ", paying per message" : ""}.` };
     if (a.state === "missing") return { name, state: "fix", says: "Its tool isn't installed.", fix: first ? `Under Accounts, press Install. Or run: ${first}` : "Under Accounts, press Install." };

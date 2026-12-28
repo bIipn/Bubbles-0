@@ -7,13 +7,18 @@ import { codexStatus } from "./providers/codex.ts";
 import { limits } from "./providers/common.ts";
 import { geminiStatus } from "./providers/gemini.ts";
 import { grokStatus } from "./providers/grok.ts";
+import { localStatus } from "./providers/local.ts";
 
 const CHECK: Record<ProviderId, (account: string) => Promise<ProviderStatus>> = {
   claude: claudeStatus,
   chatgpt: codexStatus,
   grok: grokStatus,
   gemini: geminiStatus,
+  local: localStatus,
 };
+
+/** How long a check is good for. A local model can be downloaded or removed at any moment, and asking again costs nothing. */
+const GOOD_FOR = (id: ProviderId): number => (id === "local" ? 2000 : 10 * 60_000);
 
 const known = once("status", () => new Map<string, { at: number; status: Promise<ProviderStatus> }>());
 
@@ -21,7 +26,7 @@ const known = once("status", () => new Map<string, { at: number; status: Promise
 export function statusOf(id: ProviderId, account = inUse(id), fresh = false): Promise<ProviderStatus> {
   const key = accountKey(id, account);
   const last = known.get(key);
-  if (last && !fresh && Date.now() - last.at < 10 * 60_000) return last.status;
+  if (last && !fresh && Date.now() - last.at < GOOD_FOR(id)) return last.status;
   const status = CHECK[id](account).catch(
     (e): ProviderStatus => ({ id, state: "error", models: [], help: (e as Error).message }),
   );

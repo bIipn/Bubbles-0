@@ -1,5 +1,6 @@
 import type { Hands, How, Mode, ProviderId, SwarmWish } from "./types.ts";
 import { PROVIDERS, PROVIDER_NAME } from "./types.ts";
+import { isBig } from "./swarm.ts";
 
 // What can be typed after a slash, and the sayings that do the same thing. The
 // screen reads a message with this before it's sent, and shows what will happen.
@@ -128,7 +129,7 @@ export function readMessage(typed: string, own: string[] = []): Reading {
 /** How many answers a swarm takes when it's right the first time, to weigh against the plans it runs on. */
 export function runsFor(models: number, wish: SwarmWish = {}): number {
   if (models === 1) return 8;
-  const make = (wish.size ?? 0) > 8 ? 12 : models;
+  const make = isBig(wish.size ?? 0, models) ? 12 : models;
   return 1 + make + models + 1 + (models - 1);
 }
 

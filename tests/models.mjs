@@ -1,5 +1,6 @@
 // npm run test:models: the whole app, with the real Claude Code, Codex and Grok
-// Build, talking to stand-ins for the companies' servers. No accounts, no usage.
+// Build, talking to stand-ins for the companies' servers and for Ollama. No
+// accounts, no usage, nothing downloaded.
 // Needs "npm run build" first. Tools that aren't installed are skipped.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -9,14 +10,19 @@ import os from "node:os";
 import path from "node:path";
 import { setUp } from "./setup.mjs";
 import { startGoogle } from "./fake-google.mjs";
-import { googleKeys, log, start } from "./stand-ins.mjs";
+import { googleKeys, log, ollama, start } from "./stand-ins.mjs";
 
 const PORT = 4199;
 const APP = `http://127.0.0.1:${PORT}`;
 const PROGRAM = { claude: "claude", chatgpt: "codex", grok: "grok" };
 const dirs = (process.env.PATH ?? "").split(path.delimiter);
 const installed = (name) => dirs.map((d) => path.join(d, name)).find((f) => fs.existsSync(f));
-const ids = ["claude", "chatgpt", "grok", "gemini"].filter((id) => !PROGRAM[id] || installed(PROGRAM[id]));
+const ids = ["claude", "chatgpt", "grok", "gemini", "local"].filter((id) => !PROGRAM[id] || installed(PROGRAM[id]));
+const NAME = { claude: "Claude", chatgpt: "ChatGPT", grok: "Grok", gemini: "Gemini", local: "Local" };
+/** These keep no copy of a chat, so they are given all of it each time, in their own form. */
+const WHOLE_CHAT = ["gemini", "local"];
+/** Models on this computer have no account, and no plan to run out of. */
+const withAccounts = ids.filter((id) => id !== "local");
 
 // ── Everything it needs, in a folder of its own ─────────────────────────────
 const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "bubbles-models-")));
@@ -73,8 +79,9 @@ const call = async (method, url, body) => {
 };
 
 /** Sends one message to one or more models and waits for every answer, saying yes or no along the way. */
-async function sayAll(providers, text, { how = "one", mode = "ask", thread, yes = true, again, goOn, wish, hands, during, values } = {}) {
-  const choices = providers.map((provider) => ({ provider, model: "" }));
+async function sayAll(providers, text, { how = "one", mode = "ask", thread, yes = true, again, goOn, wish, hands, during, values, model = "" } = {}) {
+  // `model` picks which local model answers. The others use whatever their account does.
+  const choices = providers.map((provider) => ({ provider, model: provider === "local" ? model : "" }));
   thread ??= (await call("POST", "/api/threads", { projectId: "general", how, choices, mode })).id;
   const watching = new AbortController();
   const events = await fetch(`${APP}/api/threads/${thread}/events`, { signal: watching.signal });
@@ -157,10 +164,12 @@ const CHECKS = {
   "shares the browser, without the passwords": async (id) => {
     await call("POST", "/api/browser", { do: "go", what: page });
     await call("POST", "/api/browser", { do: "type", text: SECRETS[0] });
-    const seen = (await say(id, "use browser_snapshot {}")).tools[0].output;
+    // A local model only gets the browser when it's turned on under the message box.
+    if (id === "local") assert.match((await say(id, "use browser_snapshot {}")).tools[0].output, /You have no tool called browser_snapshot here/);
+    const seen = (await say(id, "use browser_snapshot {}", { hands: ["browser"] })).tools[0].output;
     assert.match(seen, /Lodi/);
     for (const s of SECRETS) assert.ok(!seen.includes(s), s);
-    const r = await say(id, "click Place order");
+    const r = await say(id, "click Place order", { hands: ["browser"] });
     assert.deepEqual(r.asked, ["Click Place order"]);
     assert.match(r.tools.at(-1).output, /Placed/);
   },
@@ -185,7 +194,7 @@ const report = async (name, fn) => {
     console.log(`  ok    ${name}`);
   } catch (e) {
     failures++;
-    console.log(`  FAIL  ${name}\n        ${e.message.split("\n").slice(0, 4).join("\n        ")}`);
+    console.log(`  FAIL  ${name}\n        ${e.message.split("\n").slice(0, process.env.MORE ? 40 : 4).join("\n        ")}`);
   }
 };
 try {
@@ -207,10 +216,48 @@ try {
   });
   await report("a used-up plan is named, and the next model takes the question", async () => {
     const [first, second] = ids;
-    const r = await say(first, `limit ${{ claude: "Claude", chatgpt: "ChatGPT", grok: "Grok", gemini: "Gemini" }[first]}`);
+    const r = await say(first, `limit ${NAME[first]}`);
     assert.equal(r.limitReached, true);
     assert.equal((await say(second, undefined, { thread: r.thread, again: true })).status, "done");
   });
+
+  if (ids.includes("local")) {
+    section("models on this computer");
+    await report("it is ready with what Ollama has, and never lists one that would bill", async () => {
+      const a = (await call("GET", "/api/accounts")).find((x) => x.id === "local");
+      assert.equal(a.state, "ready");
+      assert.equal(a.plan, "On this computer");
+      assert.deepEqual(a.models.map((m) => m.id), ["qwen3:4b", "tiny:1b"]);
+      assert.equal(a.limits, undefined, "there is no plan to use up");
+    });
+    await report("a model is downloaded and removed from inside the app", async () => {
+      const first = await call("GET", "/api/local");
+      assert.deepEqual([first.ollama, first.memory], ["running", 16]);
+      assert.equal(first.offers[0].id, "qwen3:8b", "the pick for a computer with 16 GB");
+      await call("POST", "/api/local", { do: "download", model: "qwen3:0.6b" });
+      const state = await until(async () => {
+        const s = await call("GET", "/api/local");
+        return s.downloads.every((d) => d.state !== "going") && s;
+      }, "the download");
+      assert.deepEqual(state.downloads.map((d) => [d.model, d.state]), [["qwen3:0.6b", "done"]]);
+      assert.equal((await say("local", "hello", { model: "qwen3:0.6b" })).words, "Hello from Local. You said: hello");
+      assert.equal(log.findLast((l) => l.api === "ollama").body.model, "qwen3:0.6b");
+      await call("POST", "/api/local", { do: "remove", model: "qwen3:0.6b" });
+      assert.ok(!(await call("GET", "/api/local")).models.some((m) => m.id === "qwen3:0.6b"));
+      assert.match((await say("local", "hello", { model: "qwen3:0.6b" })).error, /isn't on this computer any more/);
+      await assert.rejects(call("POST", "/api/local", { do: "download", model: "gpt-oss:120b-cloud" }), /bills for what it uses/);
+    });
+    await report("when it has too little memory, it says so, and another model can take the question", async () => {
+      const r = await say("local", "limit Local");
+      assert.equal(r.status, "failed");
+      assert.match(r.error, /needs more memory than this computer has free/);
+      assert.ok(!r.limitReached, "it isn't a plan that ran out");
+      assert.equal((await say(ids[0], undefined, { thread: r.thread, again: true })).status, "done");
+    });
+    await report("nothing was ever asked of a model on Ollama's servers", async () => {
+      assert.deepEqual(ollama.asked.filter((a) => /cloud/.test(a)), []);
+    });
+  }
 
   section("one Google sign-in");
   await report("signing in once is enough for every model", async () => {
@@ -250,30 +297,40 @@ try {
   if (!X11) console.log("  (skipped: it needs Xvfb and xterm)");
   /** Pictures a model's server was sent since a moment, however its company wraps them. */
   const pictures = (since) => log.slice(since).flatMap(({ body }) => JSON.stringify(body).match(/\/9j\/[A-Za-z0-9+/]{2000,}/g) ?? []).length;
+  // The screen comes back as a picture, so on this computer it takes a model that can see.
+  const eyes = { model: "eyes:2b" };
+  if (X11 && ids.includes("local")) {
+    await report("a local model that can't see pictures isn't given the screen", async () => {
+      const r = await say("local", "use computer_look {}", { hands: ["computer"] });
+      assert.match(r.tools[0].output, /You have no tool called computer_look here/);
+      await call("POST", "/api/local", { do: "download", model: eyes.model });
+      await until(async () => (await call("GET", "/api/local")).models.some((m) => m.id === eyes.model && m.sees), "the model that can see");
+    });
+  }
   for (const id of X11 ? ids : []) {
     await report(`${id} doesn't get it unless it's turned on in that chat`, async () => {
-      const r = await say(id, "use computer_look {}");
+      const r = await say(id, "use computer_look {}", eyes);
       assert.doesNotMatch(JSON.stringify(r.tools), /The picture is \d+ by \d+/);
       if (id === ids[0]) assert.ok((await call("GET", "/api/computer")).picture === undefined, "nobody has looked at the screen");
     });
     await report(`${id} sees the screen, asks before it touches anything, and works it`, async () => {
       const before = log.length;
-      const r = await say(id, "use computer_look {}", { hands: ["computer"] });
+      const r = await say(id, "use computer_look {}", { hands: ["computer"], ...eyes });
       assert.match(r.tools.at(-1).output, /The picture is 1280 by 800/);
       assert.ok(pictures(before) > 0, "the model itself was sent the picture");
-      const opened = await say(id, 'use computer_open {"name":"xterm"}', { hands: ["computer"], thread: r.thread });
+      const opened = await say(id, 'use computer_open {"name":"xterm"}', { hands: ["computer"], thread: r.thread, ...eyes });
       assert.deepEqual(opened.asked, ["Open xterm"]);
-      const clicked = await say(id, 'use computer_click {"x":640,"y":400,"what":"the terminal"}', { hands: ["computer"], thread: r.thread });
+      const clicked = await say(id, 'use computer_click {"x":640,"y":400,"what":"the terminal"}', { hands: ["computer"], thread: r.thread, ...eyes });
       assert.deepEqual(clicked.asked, ["Click the terminal"]);
       assert.match(clicked.tools.at(-1).output, /Done/);
-      const no = await say(id, 'use computer_type {"text":"x","what":"the terminal"}', { hands: ["computer"], thread: r.thread, yes: false });
+      const no = await say(id, 'use computer_type {"text":"x","what":"the terminal"}', { hands: ["computer"], thread: r.thread, yes: false, ...eyes });
       assert.match(JSON.stringify(no.tools), /said no|denied/);
     });
     await report(`${id} types into it without asking in Hands-free, and only looks in Read only`, async () => {
       const file = path.join(home, `typed-${id}`);
-      const { thread } = await say(id, `use computer_type {"text":"echo ${id} > ${file}\\n","what":"the terminal"}`, { hands: ["computer"], mode: "auto" });
+      const { thread } = await say(id, `use computer_type {"text":"echo ${id} > ${file}\\n","what":"the terminal"}`, { hands: ["computer"], mode: "auto", ...eyes });
       await until(() => fs.existsSync(file), "the typed command to run", 5000);
-      const r = await say(id, 'use computer_key {"keys":"Enter"}', { hands: ["computer"], mode: "read", thread });
+      const r = await say(id, 'use computer_key {"keys":"Enter"}', { hands: ["computer"], mode: "read", thread, ...eyes });
       assert.deepEqual(r.asked, []);
       assert.doesNotMatch(JSON.stringify(r.tools), /Done\./);
     });
@@ -289,7 +346,7 @@ try {
       assert.match(r.tools.at(-1).output, /took over for a while, so what you asked for wasn't done/);
     });
     await report("side by side, nobody gets the mouse", async () => {
-      const r = await sayAll(ids, "use computer_look {}", { how: "once", hands: ["computer"] });
+      const r = await sayAll(ids, "use computer_look {}", { how: "once", hands: ["computer"], ...eyes });
       for (const a of r.answers) assert.doesNotMatch(JSON.stringify(a.tools), /The picture is/, a.provider);
     });
   }
@@ -299,7 +356,12 @@ try {
   const switchTo = (id, use) => call("PUT", `/api/accounts/${id}`, { use });
   /** Something each tool leaves in the folder of the account it worked for. */
   const LEAVES = { claude: "projects", chatgpt: "sessions", grok: "sessions" };
-  for (const id of ids) {
+  if (ids.includes("local")) {
+    await report("models on this computer have no accounts to add", async () => {
+      await assert.rejects(call("POST", "/api/accounts/local", { name: "Second one" }), /Local models have no accounts/);
+    });
+  }
+  for (const id of withAccounts) {
     await report(`${id} answers from whichever account is picked, and both stay signed in`, async () => {
       const first = await say(id, "hello from the first account");
       await call("POST", `/api/accounts/${id}`, { name: "Second one" });
@@ -370,18 +432,17 @@ try {
     const { thread } = await sayAll(ids, "hello to all", { how: "once" });
     const r = await sayAll(ids, "what do you know", { how: "once", thread });
     for (const a of r.answers) {
-      if (a.provider === "gemini") continue; // It is given the whole chat in another form.
+      if (WHOLE_CHAT.includes(a.provider)) continue; // They are given the whole chat in another form.
       const told = a.words.split("and this much of the chat:")[1];
-      for (const id of ids) assert.equal(told.includes(`Hello from ${{ claude: "Claude", chatgpt: "ChatGPT", grok: "Grok", gemini: "Gemini" }[id]}`), id !== a.provider, `${a.provider} about ${id}`);
+      for (const id of ids) assert.equal(told.includes(`Hello from ${NAME[id]}`), id !== a.provider, `${a.provider} about ${id}`);
     }
   });
   await report("they take turns with the browser", async () => {
-    const r = await sayAll(ids, `open ${page}`, { how: "once" });
+    const r = await sayAll(ids, `open ${page}`, { how: "once", hands: ["browser"] });
     for (const a of r.answers) assert.match(a.tools[0].output, /Orders/, a.provider);
   });
   await report("one is used up, the rest carry on, and it can be asked again in place", async () => {
-    const name = { claude: "Claude", chatgpt: "ChatGPT", grok: "Grok", gemini: "Gemini" }[ids[1]];
-    const r = await sayAll(ids, `limit ${name}`, { how: "once" });
+    const r = await sayAll(ids, `limit ${NAME[ids[1]]}`, { how: "once" });
     assert.deepEqual(r.answers.filter((a) => a.status !== "done").map((a) => a.provider), [ids[1]]);
     const before = r.of(ids[1]);
     const next = await sayAll([ids[1]], undefined, { again: true, how: "once", thread: r.thread });
@@ -403,7 +464,7 @@ try {
     const r = await sayAll(order, "what do you know", { how: "turns" });
     assert.deepEqual(r.answers.map((a) => a.provider), order);
     for (const [i, a] of r.answers.entries()) {
-      if (a.provider === "gemini") continue;
+      if (WHOLE_CHAT.includes(a.provider)) continue;
       const told = a.words.split("and these answers:")[1] ?? "";
       assert.equal(told.includes("was given this memory"), i > 0, a.provider);
     }
@@ -414,7 +475,7 @@ try {
     assert.ok(made("turns.txt"));
   });
   await report("a used-up plan doesn't end the round", async () => {
-    const r = await sayAll(ids, `limit ${{ claude: "Claude", chatgpt: "ChatGPT", grok: "Grok", gemini: "Gemini" }[ids[0]]}`, { how: "turns" });
+    const r = await sayAll(ids, `limit ${NAME[ids[0]]}`, { how: "turns" });
     assert.deepEqual(r.answers.map((a) => a.status), ["failed", ...ids.slice(1).map(() => "done")]);
   });
   await report("Stop ends the round", async () => {
@@ -423,7 +484,6 @@ try {
   });
 
   section("a swarm");
-  const NAME = { claude: "Claude", chatgpt: "ChatGPT", grok: "Grok", gemini: "Gemini" };
   const read = (name) => fs.readFileSync(path.join(root, "projects/general/files", name), "utf8").trim();
   const jobs = (api, says) => log.filter((x) => x.api === api).map((x) => JSON.stringify(x.body)).filter((b) => b.includes(says));
   await report("they make, compare, combine and check, and go round until everyone is happy", async () => {
@@ -454,7 +514,7 @@ try {
     for (const b of bodies) {
       const job = b.slice(b.lastIndexOf("<your_job>"), b.lastIndexOf("</your_job>"));
       assert.ok(job.length > 500);
-      assert.doesNotMatch(job, /Claude|ChatGPT|Codex|Grok|Gemini/);
+      assert.doesNotMatch(job, /Claude|ChatGPT|Codex|Grok|Gemini|\bLocal\b|qwen|Ollama/);
     }
   });
   await report("a big job is split up, and the parts are put together", async () => {
@@ -517,7 +577,7 @@ try {
   });
   await report("afterwards, any model knows what came out of it", async () => {
     const { thread } = await sayAll(ids, "build known.html", { how: "swarm", mode: "auto" });
-    const id = ids.find((x) => x !== "gemini");
+    const id = ids.find((x) => !WHOLE_CHAT.includes(x));
     const r = await say(id, "what do you know", { thread });
     const told = r.words.split("and this much of the chat:")[1];
     assert.match(told, /build known\.html[\s\S]*ready, with a title/);

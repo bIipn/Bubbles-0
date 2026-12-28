@@ -41,6 +41,8 @@ export function setUp({ home, clis, standins, google, browserArgs = [] }) {
           },
           grok: { ownServer: true, path: path.join(clis, "grok"), env: { GROK_HOME: grokHome } },
           gemini: { env: { GEMINI_BASE_URL: base } },
+          // A stand-in for Ollama, on a computer that claims 16 GB.
+          local: { env: { OLLAMA_HOST: `127.0.0.1:${standins}` }, config: { memory: 16 } },
         },
       },
       null,

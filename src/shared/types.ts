@@ -1,6 +1,6 @@
 // Types used by both the screen and the server.
 
-export const PROVIDERS = ["claude", "chatgpt", "grok", "gemini"] as const;
+export const PROVIDERS = ["claude", "chatgpt", "grok", "gemini", "local"] as const;
 export type ProviderId = (typeof PROVIDERS)[number];
 
 export const PROVIDER_NAME: Record<ProviderId, string> = {
@@ -8,7 +8,16 @@ export const PROVIDER_NAME: Record<ProviderId, string> = {
   chatgpt: "ChatGPT",
   grok: "Grok",
   gemini: "Gemini",
+  local: "Local",
 };
+
+/**
+ * Models that only join in when the person turns them on themselves. "Everyone
+ * who's ready" doesn't include them, and the row of sockets only shows them once
+ * they're set up. Local models are small and slow next to the others, so they
+ * shouldn't end up in a swarm by surprise.
+ */
+export const BY_HAND: readonly ProviderId[] = ["local"];
 
 /** How much a model may do without asking. */
 export type Mode = "read" | "ask" | "auto";
@@ -386,7 +395,8 @@ export interface AccountInfo {
 
 export interface ProviderStatus {
   id: ProviderId;
-  state: "ready" | "signed_out" | "missing" | "needs_key" | "error";
+  /** needs_model: the program that runs local models is there, but no model has been downloaded yet. */
+  state: "ready" | "signed_out" | "missing" | "needs_key" | "needs_model" | "error";
   account?: string;
   plan?: string;
   models: ModelInfo[];
@@ -404,6 +414,71 @@ export interface ProviderStatus {
   accountConnections?: { name: string; ready: boolean }[];
   /** Every account the person has added. The rest of this is about the one in use. */
   accounts?: AccountInfo[];
+}
+
+// ── Models that run on this computer ────────────────────────────────────────
+
+/** good: runs well here. slow: runs, but slowly, and other apps will feel it. no: too big for this computer's memory. */
+export type Fit = "good" | "slow" | "no";
+
+/** A model that has been downloaded. */
+export interface LocalModel {
+  /** Its name in Ollama, such as qwen3:4b. */
+  id: string;
+  /** How much disk it takes, in bytes. */
+  size: number;
+  /** How big the model itself is, such as "4.0B". */
+  params?: string;
+  /** It can use files, memory and connections. Without this it only chats. */
+  tools: boolean;
+  /** It thinks before it answers. */
+  thinks: boolean;
+  /** It can look at pictures. */
+  sees: boolean;
+  /** The most it can read at once, in tokens, when that's known. */
+  context?: number;
+  fit: Fit;
+}
+
+/** A model from the short list, worth downloading. */
+export interface LocalOffer {
+  id: string;
+  /** Who made it. */
+  maker: string;
+  /** The size of the download, in GB. */
+  gb: number;
+  tools: boolean;
+  thinks: boolean;
+  sees: boolean;
+  fit: Fit;
+  /** The one to start with on this computer. */
+  best?: boolean;
+  /** Already downloaded. */
+  have: boolean;
+}
+
+export interface LocalDownload {
+  model: string;
+  state: "going" | "done" | "failed" | "stopped";
+  /** 0 to 100. */
+  percent: number;
+  /** Where it is, such as "1.2 of 2.5 GB". */
+  says: string;
+  problem?: string;
+}
+
+/** Everything the Local part of the Accounts panel shows. */
+export interface LocalState {
+  /** missing: Ollama isn't installed. stopped: it is, but isn't running. */
+  ollama: "missing" | "stopped" | "running";
+  version?: string;
+  /** This computer's memory, in GB. It decides which models fit. */
+  memory: number;
+  /** Free disk space where models are kept, in GB, when that's known. */
+  free?: number;
+  models: LocalModel[];
+  offers: LocalOffer[];
+  downloads: LocalDownload[];
 }
 
 export interface MemoryFile {

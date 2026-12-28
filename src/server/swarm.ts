@@ -1,6 +1,6 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { orderFor, rank, readLeft, readPlan, readScores, readVerdict, shuffled, unsigned, withoutBlock } from "../shared/swarm.ts";
+import { isBig, orderFor, rank, readLeft, readPlan, readScores, readVerdict, shuffled, unsigned, withoutBlock } from "../shared/swarm.ts";
 import type { Message, Mode, ProviderId, Stage, Swarm, SwarmWish, Thread, Work } from "../shared/types.ts";
 import { PROVIDER_NAME } from "../shared/types.ts";
 import { perform } from "./answers.ts";
@@ -36,7 +36,7 @@ export const MOST_HELPERS = 24;
 /** Past this there is more to compare than a model can hold in its head. */
 const MOST_VERSIONS = 12;
 /** How many helpers one model can be at the same moment, over all chats. The rest wait in line. */
-const AT_ONCE: Record<ProviderId, number> = { claude: 3, chatgpt: 4, grok: 3, gemini: 2 };
+const AT_ONCE: Record<ProviderId, number> = { claude: 3, chatgpt: 4, grok: 3, gemini: 2, local: 1 };
 
 export interface Going {
   provider: ProviderId;
@@ -303,9 +303,9 @@ async function make(r: Run): Promise<Stage> {
     return "combine";
   }
 
-  // Everyone makes as many versions as it takes. With four models that is one each.
+  // Everyone makes as many versions as it takes. That is one each, unless a bigger swarm was asked for.
   const crew = able(r);
-  const total = s.size > 8 ? Math.min(s.size, MOST_VERSIONS) : crew.length === 1 ? Math.max(2, Math.min(s.size, 3)) : crew.length;
+  const total = isBig(s.size, s.crew.length) ? Math.min(s.size, MOST_VERSIONS) : crew.length === 1 ? Math.max(2, Math.min(s.size, 3)) : crew.length;
   const each = Math.ceil(total / Math.max(1, crew.length));
   const makers = crew.flatMap((c) => Array.from({ length: Math.max(0, each - have.filter((m) => m.provider === c.provider).length) }, () => c));
   const free = LETTERS.filter((l) => !have.some((m) => m.work.version === l));

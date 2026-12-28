@@ -36,6 +36,22 @@ If the app doesn't open at all, say which device, and what the screen showed.
 - [ ] Close the app and open it again. The chat is still there.
 - [ ] After the next release: the sidebar offers it, Switch works, the chat is still there.
 
+## A model on the computer itself
+
+On each computer, not on a phone. It needs a few GB of disk, and the first download takes a while.
+
+- [ ] Accounts, Local: "Install Ollama" opens a terminal window and finishes. Back in the app, press Check again. The list of models appears.
+- [ ] The memory it shows is this computer's, and the first model on the list is marked as a good one to start with.
+- [ ] Download that one. The percent moves, and Stop and Go on work. When it's in, Local's line in the sidebar says Ready and it has a socket next to the others.
+- [ ] Click Local and send "hello". It answers. Say how long the first answer took: the first one loads the model, the next is faster.
+- [ ] Ask it to "write a file called test.txt that says hi". It asks first, and the file is in Files.
+- [ ] Tell it your favourite colour, then ask Claude what it is. Memory is shared.
+- [ ] Pick "Quickest" under the message box. It answers without thinking first.
+- [ ] Turn off Wi-Fi and send it another message. It still answers.
+- [ ] Press At once. Local stays off until you click it.
+- [ ] Remove the model under Accounts. Its socket goes away again.
+- [ ] On a phone paired with this computer: with Local set up, the row of sockets ends in More, and Local can be picked there.
+
 ## Mac
 
 - [ ] Screen, "This Mac": macOS asks for Screen & System Audio Recording and for Accessibility. After turning both on and reopening Bubbles, the picture of the screen shows.

@@ -25,7 +25,11 @@ export interface ToolSetup {
   /** Full path, when the tool isn't somewhere the app looks. */
   path?: string;
   env?: Record<string, string>;
-  /** Extra settings passed to Codex for each chat. */
+  /**
+   * For Codex: extra settings passed to it for each chat. For local models:
+   * `memory`, how many GB to count on when this computer has more to give than
+   * it says, and `context`, how many tokens a model reads at once.
+   */
   config?: Record<string, unknown>;
   /** Skips the sign-in check, for someone who runs their own model server. */
   ownServer?: boolean;

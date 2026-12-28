@@ -3,7 +3,7 @@
   "version": "0.4.1",
   "private": true,
   "type": "module",
-  "description": "One chat, four AI models, on the plans you already have.",
+  "description": "One chat for Claude, ChatGPT, Grok, Gemini and models on your own computer, on the plans you already have.",
   "homepage": "https://github.com/bIipn/Bubbles-0#readme",
   "bugs": "https://github.com/bIipn/Bubbles-0/issues",
   "repository": {
@@ -26,6 +26,7 @@
     "test:models": "node tests/models.mjs",
     "test:computer": "node tests/computer.mjs",
     "test:hands": "node tests/hands.mjs",
+    "test:local": "node tests/real-local.mjs",
     "bundle": "node scripts/bundle.mjs",
     "app": "npm run bundle && electron desktop",
     "dist": "npm run bundle && node scripts/pack-app.mjs",

@@ -1,6 +1,7 @@
-// Stand-ins for the four companies' model servers, for testing without accounts.
-// The real Claude Code, Codex and Grok Build talk to these as if they were real,
-// so everything between the screen and the model gets exercised.
+// Stand-ins for the four companies' model servers and for Ollama, for testing
+// without accounts and without downloading a model. The real Claude Code, Codex
+// and Grok Build talk to these as if they were real, so everything between the
+// screen and the model gets exercised.
 //
 // Each one follows orders written in the message:
 //   remember <fact>      saves a memory
@@ -54,7 +55,7 @@ function order(text) {
   return m ? { do: m[1].toLowerCase(), rest: m[2].trim(), last } : { do: "talk", rest: last, last };
 }
 
-const NUMBER = { Claude: 1, ChatGPT: 2, Grok: 3, Gemini: 4 };
+const NUMBER = { Claude: 1, ChatGPT: 2, Grok: 3, Gemini: 4, Local: 5 };
 const asBlock = (name, value) => `\n\n\`\`\`${name}\n${JSON.stringify(value)}\n\`\`\``;
 
 function work(name, { kind, job, last }, { done, files }) {
@@ -363,6 +364,142 @@ async function google(req, res, body, url) {
   res.end();
 }
 
+// ── Ollama: models on this computer ─────────────────────────────────────────
+// What it has "downloaded", and what it would say about each. Tests change this list.
+//   tiny:1b       can chat, and nothing else
+//   old:1b        says nothing about what it can do, and refuses tools when given them
+//   inline:1b     writes its thinking into the answer, between <think> tags
+//   nomic-embed…  only turns text into numbers, so it isn't a chat model
+//   …-cloud       runs on Ollama's servers, which bill, so it must never be listed or asked
+// Downloading: nope:1b doesn't exist, slow:1b takes long enough to stop, rented:1b turns out to be a cloud model.
+const GB = 1e9;
+export const ollama = {
+  version: "0.40.20",
+  /** Every request made of it, in order: "POST /api/chat qwen3:4b". */
+  asked: [],
+  models: [
+    { name: "qwen3:4b", size: 2.5 * GB, family: "qwen3", params: "4.0B", can: ["completion", "tools", "thinking"], context: 40960 },
+    { name: "tiny:1b", size: 0.8 * GB, family: "tiny", params: "1.0B", can: ["completion"], context: 8192 },
+    { name: "nomic-embed-text:latest", size: 0.27 * GB, family: "nomic-bert", params: "137M", can: ["embedding"], context: 2048 },
+    { name: "gpt-oss:20b-cloud", size: 380, family: "gptoss", params: "20B", can: ["completion", "tools", "thinking"], remote: true },
+  ],
+};
+const sizes = { "qwen3:0.6b": 0.52 * GB, "bonsai-2:2b": 0.91 * GB, "slow:1b": 1 * GB, "old:1b": 0.7 * GB, "inline:1b": 0.7 * GB, "eyes:2b": 0.9 * GB };
+const sameName = (a, b) => (a.includes(":") ? a : `${a}:latest`) === (b.includes(":") ? b : `${b}:latest`);
+
+async function ollamaServer(req, res, body, url) {
+  const json = (status, value) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(value));
+  };
+  const name = String(body.model ?? body.name ?? "");
+  const has = ollama.models.find((m) => sameName(m.name, name));
+  ollama.asked.push(`${req.method} ${url.pathname}${name ? ` ${name}` : ""}`);
+  if (url.pathname === "/api/version") return json(200, { version: ollama.version });
+  if (url.pathname === "/api/tags") {
+    return json(200, {
+      models: ollama.models.map((m) => ({
+        name: m.name,
+        model: m.name,
+        modified_at: "2026-12-01T00:00:00Z",
+        size: m.size,
+        digest: `sha256-of-${m.name}`,
+        details: { format: "gguf", family: m.family, parameter_size: m.params, quantization_level: "Q4_K_M" },
+        ...(m.remote ? { remote_model: m.name.replace(/-cloud$/, ""), remote_host: "https://ollama.com:443" } : {}),
+      })),
+    });
+  }
+  if (url.pathname === "/api/show") {
+    if (!has) return json(404, { error: `model '${name}' not found` });
+    return json(200, {
+      details: { family: has.family, parameter_size: has.params },
+      // An old Ollama didn't say what a model can do.
+      ...(has.can ? { capabilities: has.can } : {}),
+      model_info: { "general.architecture": has.family, ...(has.context ? { [`${has.family}.context_length`]: has.context } : {}) },
+      ...(has.remote ? { remote_model: has.name, remote_host: "https://ollama.com:443" } : {}),
+    });
+  }
+  if (url.pathname === "/api/delete") {
+    if (!has) return json(404, { error: `model '${name}' not found` });
+    ollama.models = ollama.models.filter((m) => m !== has);
+    return json(200, {});
+  }
+  const ndjson = () => {
+    res.writeHead(200, { "content-type": "application/x-ndjson" });
+    return (line) => !res.destroyed && res.write(`${JSON.stringify(line)}\n`);
+  };
+  if (url.pathname === "/api/pull") {
+    if (name.startsWith("nope")) return json(500, { error: "pull model manifest: file does not exist" });
+    const send = ndjson();
+    const total = sizes[name] ?? 1 * GB;
+    send({ status: "pulling manifest" });
+    const steps = name.startsWith("slow") ? 400 : 5;
+    for (let i = 0; i <= steps; i++) {
+      if (res.destroyed) return;
+      send({ status: "pulling 6e4c38e1172f", digest: "sha256:6e4c38e1172f", total, completed: Math.round((total * i) / steps) });
+      await wait(20);
+    }
+    send({ status: "pulling a small one", digest: "sha256:small", total: 1200, completed: 1200 });
+    send({ status: "verifying sha256 digest" });
+    send({ status: "writing manifest" });
+    if (!has) {
+      ollama.models.push({
+        name,
+        size: total,
+        family: name.split(":")[0],
+        params: "1.0B",
+        ...(name.startsWith("old") ? {} : { can: name.startsWith("eyes") ? ["completion", "tools", "vision"] : ["completion", "tools", "thinking"] }),
+        context: 32768,
+        ...(name.startsWith("rented") ? { remote: true } : {}),
+      });
+    }
+    send({ status: "success" });
+    return res.end();
+  }
+  // /api/chat
+  record("ollama", body);
+  if (!has) return json(404, { error: `model '${name}' not found, try pulling it first` });
+  if (has.remote) return json(401, { error: "unauthorized" });
+  if (body.tools?.length && (has.can ? !has.can.includes("tools") : true)) return json(400, { error: `registry.ollama.ai/library/${name} does not support tools` });
+  if (body.think !== undefined && !has.can?.includes("thinking")) return json(400, { error: `registry.ollama.ai/library/${name} does not support thinking` });
+  const system = body.messages.find((m) => m.role === "system")?.content ?? "";
+  const at = body.messages.findLastIndex((m) => m.role === "user" && !m.images);
+  const after = body.messages.slice(at + 1).filter((m) => m.role === "tool");
+  const o = order(body.messages[at]?.content ?? "");
+  const plan = think("Local", o, {
+    given: `${system}\n<chat_so_far>\n${body.messages.slice(1, at).map((m) => `${m.role}: ${m.content}`).join("\n")}\n</chat_so_far>\n${body.messages[at]?.content ?? ""}`.replace("<chat_so_far>\n\n</chat_so_far>", ""),
+    done: after.length,
+    result: after.map((m) => m.content).join("\n"),
+    files: {
+      write: (f, t) => ({ tool: "write_file", args: { path: f, content: t } }),
+      run: (c) => ({ tool: "run_command", args: { command: c } }),
+      read: (f) => ({ tool: "read_file", args: { path: f } }),
+    },
+  });
+  // It has no plan to run out of. What it runs out of is memory.
+  if (plan.limit) return json(500, { error: "model requires more system memory (9.9 GiB) than is available (1.0 GiB)" });
+  const send = ndjson();
+  const piece = (message, more = {}) => ({ model: name, created_at: new Date().toISOString(), message: { role: "assistant", content: "", ...message }, done: false, ...more });
+  if (body.think) send(piece({ thinking: "Let me think about that. " }));
+  if (name.startsWith("inline")) {
+    // Split in the middle of the tag, as a real one would be.
+    send(piece({ content: "<thi" }));
+    send(piece({ content: "nk>Hmm, what do they want?</th" }));
+    send(piece({ content: "ink>\n\n" }));
+  }
+  if (plan.say) {
+    for (const text of plan.say) {
+      if (res.destroyed) return;
+      send(piece({ content: text }));
+      await wait(plan.slow ? 50 : 15);
+    }
+  } else {
+    send(piece({ tool_calls: [{ function: { name: plan.shared ?? plan.tool, arguments: plan.args } }] }));
+  }
+  send({ model: name, created_at: new Date().toISOString(), message: { role: "assistant", content: "" }, done: true, done_reason: "stop", total_duration: 1e9, prompt_eval_count: 12, eval_count: 5 });
+  res.end();
+}
+
 const cwdOf = (system, text) => (system + text).match(/Working folder: (.+)/)?.[1] ?? "/tmp";
 
 export function start(port = 0) {
@@ -375,7 +512,9 @@ export function start(port = 0) {
       try {
         body = raw ? JSON.parse(raw) : {};
       } catch {}
-      const go = url.pathname.endsWith("/messages")
+      const go = /^\/api\/(version|tags|show|delete|pull|chat)$/.test(url.pathname)
+        ? ollamaServer
+        : url.pathname.endsWith("/messages")
         ? anthropic
         : url.pathname.endsWith("/responses")
           ? responses

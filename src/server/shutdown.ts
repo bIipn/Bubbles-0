@@ -2,6 +2,7 @@ import { closeComputer } from "./computer.ts";
 import { closeConnections } from "./connections.ts";
 import { closePhone } from "./phone.ts";
 import { closePrograms } from "./providers/common.ts";
+import { stopOllama } from "./providers/local.ts";
 import { stopEverything } from "./runs.ts";
 
 /**
@@ -13,6 +14,7 @@ export function closeProperly(): void {
     const late = new Promise((r) => setTimeout(r, 2500));
     await Promise.race([stopEverything(), late]);
     closePrograms();
+    stopOllama();
     closeComputer();
     closePhone();
     await Promise.race([closeConnections(), late]);

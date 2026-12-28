@@ -14,9 +14,11 @@ export const dynamic = "force-dynamic";
 // More than one account with the same company. Which one answers is always the
 // person's pick: nothing here moves on to another account by itself.
 
-function known(provider: string | undefined): ProviderId {
+function known(provider: string | undefined): Exclude<ProviderId, "local"> {
   if (!PROVIDERS.includes(provider as ProviderId)) throw new PersonError("That isn't one of the models.", 404);
-  return provider as ProviderId;
+  // Models on this computer belong to nobody's account.
+  if (provider === "local") throw new PersonError("Local models have no accounts. They run on this computer.");
+  return provider as Exclude<ProviderId, "local">;
 }
 
 /** Closes copies of the tools that nobody is using, such as the one for the account that was just put aside. */

@@ -134,9 +134,10 @@ test("the shared browser uses what's installed", () => {
 
 test("only the companies' own commands can be run for the person", () => {
   const steps = allSteps();
-  assert.deepEqual(Object.keys(steps).sort(), ["chatgpt", "claude", "grok"].flatMap((t) => ["install", "signIn", "signOut", "update"].map((w) => `${t}:${w}`)).sort());
+  // Ollama, which runs the models that live on this computer, has an install line and nothing to sign in to.
+  assert.deepEqual(Object.keys(steps).sort(), [...["chatgpt", "claude", "grok"].flatMap((t) => ["install", "signIn", "signOut", "update"].map((w) => `${t}:${w}`)), "local:install"].sort());
   assert.equal(steps["claude:signIn"], "claude auth login");
-  for (const command of Object.values(steps)) assert.match(command, /^(claude|codex|grok) \w+( \w+)?$|https:\/\/(claude\.ai|chatgpt\.com\/codex|x\.ai\/cli)\/install\.(sh|ps1)/);
+  for (const command of Object.values(steps)) assert.match(command, /^(claude|codex|grok) \w+( \w+)?$|https:\/\/(claude\.ai|chatgpt\.com\/codex|x\.ai\/cli|ollama\.com)\/install\.(sh|ps1)/);
 });
 
 test("the version is the same everywhere", () => {

@@ -74,7 +74,7 @@ module.exports = {
     // One picture for each size a Linux desktop may ask for.
     icon: "build/icons",
     category: "Development",
-    synopsis: "One chat, four AI models, on the plans you already have",
+    synopsis: "One chat for every AI model you use, on the plans you already have",
     // No contact address exists yet. Put a real one here, and in desktop/package.json, before giving these to anyone.
     maintainer: "Bubbles <nobody@bubbles.invalid>",
     vendor: "Bubbles",

@@ -4,6 +4,7 @@
 #
 #   check     types, tests and a full build, on six kinds of machine
 #   hands     the mouse and keyboard on a real Mac and PC screen
+#   local     a real small model, downloaded through the app with the real Ollama, on a Mac, a PC and Linux
 #   server    builds the app's server once, so every download carries the very same one
 #   app       packs the downloads for each system, opens the app, and has it update itself
 #   install   runs the one-line install on each kind of machine, against this build
@@ -83,6 +84,41 @@ jobs:
       - name: Click, type, scroll and drag in a real window
         shell: bash
         run: node tests/hands.mjs || (node scripts/note.mjs warning "Working the screen needed a second go" "The first go failed on this machine. Its note says where." && node tests/hands.mjs)
+
+  local:
+    name: A real local model on ${{ matrix.name }}
+    # Every other check uses a stand-in for Ollama. Here the real one is installed with its own install line, the one
+    # the app's Install button runs, and the app downloads a small real model through it, has it answer and use a
+    # tool, and removes it again. It finds out when Ollama starts speaking differently from the stand-in.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Mac, os: macos-latest }
+          - { name: Windows, os: windows-latest }
+          - { name: Linux, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: node scripts/ci.mjs "Install" npm ci
+      - run: node scripts/ci.mjs "Build" npm run bundle
+      - name: Install Ollama with its own install line (Mac, Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: node scripts/ci.mjs "Installing Ollama" bash -c "curl -fsSL https://ollama.com/install.sh | sh"
+      - name: Install Ollama with its own install line (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: irm https://ollama.com/install.ps1 | iex
+      # A download from someone else's servers can hiccup, so one failed go gets a second. Two in a row is a real fault.
+      - name: Download a small model through the app, and have it answer
+        shell: bash
+        run: node tests/real-local.mjs || (node scripts/note.mjs warning "The real local model needed a second go" "The first go failed on this machine. Its note says where." && node tests/real-local.mjs)
 
   server:
     name: The app's server
@@ -233,7 +269,7 @@ jobs:
 
   release:
     name: Release
-    needs: [check, hands, app, install]
+    needs: [check, hands, local, app, install]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
