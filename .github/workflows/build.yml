@@ -3,6 +3,7 @@
 # installed app offers it as an update. docs/ARCHITECTURE.md has the picture.
 #
 #   check     types, tests and a full build, on six kinds of machine
+#   hands     the mouse and keyboard on a real Mac and PC screen
 #   server    builds the app's server once, so every download carries the very same one
 #   app       packs the downloads for each system, opens the app, and has it update itself
 #   install   runs the one-line install on each kind of machine, against this build
@@ -58,6 +59,29 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q xvfb openbox xterm
           node scripts/ci.mjs "Screen" node tests/computer.mjs
 
+  hands:
+    name: Working the screen on ${{ matrix.name }}
+    # What a real Mac and a real PC do with the mouse and keyboard: a real browser window is clicked, typed in,
+    # scrolled and dragged. It reports what works, and doesn't hold a release back yet.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Mac (Apple chip), os: macos-latest }
+          - { name: Mac (Intel chip), os: macos-15-intel }
+          - { name: Windows, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: node scripts/ci.mjs "Install" npm ci
+      - run: node tests/hands.mjs
+
   server:
     name: The app's server
     runs-on: ubuntu-latest
@@ -95,7 +119,7 @@ jobs:
           - { name: Windows, os: windows-latest, flags: --win }
           - { name: Linux, os: ubuntu-latest, flags: --linux }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -115,8 +139,13 @@ jobs:
       - name: What the Linux packages are built and tried with
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -y -q rpm xvfb
+      # First only the app itself, which takes seconds, so a version that doesn't open is found before the long packing.
+      - name: Pack the app, as a folder
+        run: node scripts/ci.mjs "Packing the app" node scripts/pack-app.mjs ${{ matrix.flags }} dir
+      - name: Open it, update it, and give it two updates that don't work
+        run: node scripts/smoke.mjs --update --bad
       - name: Pack the downloads
-        run: node scripts/ci.mjs "Packing the app" npx electron-builder --config electron-builder.config.cjs --publish never ${{ matrix.flags }}
+        run: node scripts/ci.mjs "Packing the downloads" node scripts/pack-app.mjs ${{ matrix.flags }}
         env:
           # Without these secrets the apps are built unsigned: they work, but Mac and Windows warn when one is downloaded by hand.
           CSC_LINK: ${{ runner.os == 'Windows' && secrets.WIN_CSC_LINK || secrets.CSC_LINK }}
@@ -124,8 +153,6 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      - name: Open it, update it, and give it two updates that don't work
-        run: node scripts/smoke.mjs --update --bad
       - uses: actions/upload-artifact@v6
         with:
           name: app-${{ runner.os }}

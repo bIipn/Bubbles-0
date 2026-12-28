@@ -110,7 +110,9 @@ async function screenLine(): Promise<CheckLine> {
   const r = await checkScreen().catch((e: Error) => ({ place: "screen" as const, screen: undefined, missing: [] as string[], problem: e.message, needs: undefined }));
   if (!r.screen) {
     if (r.needs === "own-desktop") return { name, state: "off", says: `This desktop doesn't let apps see or work it${sessionKind() === "wayland" ? ", because it runs Wayland" : ""}. A separate desktop for the AI still works.`, fix: "In the Screen panel, pick a desktop of its own." };
-    return { name, state: "fix", says: r.problem ?? "It can't be seen or worked.", fix: WINDOWS && os.arch() !== "x64" ? "On Windows with an ARM chip, only the browser can be worked for now." : undefined };
+    // Not something the person can fix: that part isn't made yet for Windows on an ARM chip.
+    if (WINDOWS && os.arch() !== "x64") return { name, state: "off", says: r.problem ?? "It can't be worked on Windows with an ARM chip yet. The browser can." };
+    return { name, state: "fix", says: r.problem ?? "It can't be seen or worked." };
   }
   const size = `${r.screen.width} by ${r.screen.height}`;
   if (r.missing.length) {

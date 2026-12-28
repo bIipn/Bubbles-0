@@ -307,6 +307,7 @@ install.ps1       the install line for Windows
 | `npm test` | Checks the app's own rules, in a few seconds |
 | `npm run test:models` | Runs the built app with the real Claude Code, Codex and Grok Build you have installed, against stand-ins for the companies' servers and for Google. No accounts, no usage. `BUNDLE=1` tests the server the desktop app carries |
 | `npm run test:computer` | Tries the part that works the screen, on a separate desktop. For Linux, with Xvfb, a window manager, xterm and Chrome |
+| `npm run test:hands` | The same on a Mac or a Windows computer's real screen. It moves the mouse and types, so run it when you aren't using the computer |
 | `npm run bundle` | Builds that server into `.next/standalone` |
 | `npm run dist` | Packs the desktop app for the system you run it on, into `dist/` |
 | `npm run pack:npm` | Makes the `.tgz` that installs the `bubbles` command |
