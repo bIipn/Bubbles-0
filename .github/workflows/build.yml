@@ -62,8 +62,7 @@ jobs:
   hands:
     name: Working the screen on ${{ matrix.name }}
     # What a real Mac and a real PC do with the mouse and keyboard: a real browser window is clicked, typed in,
-    # scrolled and dragged. It reports what works, and doesn't hold a release back yet.
-    continue-on-error: true
+    # scrolled and dragged, and this app's own window has to refuse a model's clicks.
     strategy:
       fail-fast: false
       matrix:
@@ -80,7 +79,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: node scripts/ci.mjs "Install" npm ci
-      - run: node tests/hands.mjs
+      # A shared machine's screen can be slow to draw, so one failed go gets a second. Two in a row is a real fault.
+      - name: Click, type, scroll and drag in a real window
+        shell: bash
+        run: node tests/hands.mjs || (node scripts/note.mjs warning "Working the screen needed a second go" "The first go failed on this machine. Its note says where." && node tests/hands.mjs)
 
   server:
     name: The app's server
@@ -231,7 +233,7 @@ jobs:
 
   release:
     name: Release
-    needs: [check, app, install]
+    needs: [check, hands, app, install]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20

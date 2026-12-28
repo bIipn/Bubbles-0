@@ -81,7 +81,7 @@ What the feed is trusted for: it comes from this repository's releases over HTTP
 | The app's server | Linux | Builds the server once, and from it the update file and the command-line package |
 | App | Mac, Windows, Linux | Packs every download for that system, around that same server. Opens the packed app, has it find, fetch and switch to a stand-in update, opens it again, then feeds it an update that doesn't start and one that shows nothing, and checks both are taken back |
 | Install | All six | Lays this build out as a release, served from the machine itself, runs the install line against it, opens what was installed, has it update itself, and installs over it once more |
-| Release | Linux | On main, when `package.json` has a version with no release: writes `latest.json` and `SHA256SUMS.txt` and puts everything out |
+| Release | Linux | Only when every job above passed. On main, when `package.json` has a version with no release: writes `latest.json` and `SHA256SUMS.txt` and puts everything out |
 | From GitHub | Mac, Windows, Linux | Installs the release before this one the way a person would have, and has it update itself to the new one from GitHub. Then runs the install line as written in the README |
 
 A `try/…` branch is checked, built and installed like main, and never released. To release, see "Building the downloads" in the README.
