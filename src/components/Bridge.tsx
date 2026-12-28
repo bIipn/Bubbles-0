@@ -64,11 +64,13 @@ export function Bridge({ system, onDevice }: { system: string; onDevice: boolean
 
   const load = useCallback(() => call<BridgeState>("GET", "/api/bridge/state").then(setState, (e) => setProblem(messageOf(e))), []);
   useEffect(() => {
+    // A phone has nothing to set up here, and isn't let in to ask.
+    if (onDevice) return;
     void load();
     // Who is at their limit, and which app asked last, change while the panel is open.
     const t = setInterval(load, 8000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, onDevice]);
 
   const change = async (patch: Partial<Pick<BridgeState, "on" | "order" | "passOn" | "memory">>) => {
     setBusy(true);
@@ -82,8 +84,8 @@ export function Bridge({ system, onDevice }: { system: string; onDevice: boolean
     }
   };
 
-  if (!state) return <p className={problem ? "problem" : "quiet"} role={problem ? "alert" : undefined}>{problem || "One moment."}</p>;
   if (onDevice) return <p className="quiet">The bridge connects apps on the computer itself, so it is set up there.</p>;
+  if (!state) return <p className={problem ? "problem" : "quiet"} role={problem ? "alert" : undefined}>{problem || "One moment."}</p>;
 
   const move = (id: ProviderId, by: -1 | 1) => {
     const order = [...state.order];

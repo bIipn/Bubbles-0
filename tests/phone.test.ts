@@ -150,6 +150,9 @@ test("a paired phone can't do what isn't its business", { skip: !outside }, asyn
   const post = (where: string, more: Record<string, string> = {}) => ask(where, { method: "POST", headers: { cookie, "x-bubbles": "1", ...more }, body: "{}" });
   assert.equal((await post("/api/phone")).status, 403, "let in others");
   assert.equal((await post("/api/mcp")).status, 404, "pretend to be a model");
+  // The bridge is for apps on the computer itself: not its door, and not its settings.
+  for (const where of ["/api/bridge", "/api/bridge/state"]) assert.equal((await post(where)).status, 404, where);
+  assert.equal((await ask("/api/bridge/extension", { headers: { cookie } })).status, 404);
   assert.match((await post("/api/computer")).body, /may not see the computer's screen/);
   assert.equal((await ask("/api/computer?live", { headers: { cookie } })).status, 403);
   assert.equal((await post("/api/threads", { origin: "https://evil.example" })).status, 403, "another website");
@@ -165,7 +168,7 @@ test("a paired computer gets the screen, and nothing else", { skip: !outside }, 
   const cookie = paired(true, true);
   heard.length = 0;
   const post = (where: string) => ask(where, { method: "POST", headers: { cookie, "x-bubbles": "1" }, body: "{}" });
-  for (const where of ["/api/threads", "/api/computer", "/api/browser", "/api/mcp"]) assert.equal((await post(where)).status, 404, where);
+  for (const where of ["/api/threads", "/api/computer", "/api/browser", "/api/mcp", "/api/bridge", "/api/bridge/state"]) assert.equal((await post(where)).status, 404, where);
   for (const where of ["/", "/api/state", "/api/threads", "/api/computer?live"]) assert.equal((await ask(where, { headers: { cookie } })).status, 404, where);
   assert.equal(heard.length, 0);
   assert.equal((await post("/api/computer/remote")).status, 200);

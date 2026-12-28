@@ -150,7 +150,7 @@ function bridgeLine(): CheckLine {
   const name = "Bridge";
   const b = bridgeHealth();
   if (!b.on) return { name, state: "off", says: "Turned off. Other AI apps can't ask the models here." };
-  if (!b.inPlace) return { name, state: "fix", says: "On, but the small program other apps start isn't in place.", fix: "Quit Bubbles and open it again. It puts the program back when it starts." };
+  if (!b.inPlace) return { name, state: "fix", says: "On, but the small program other apps start couldn't be put in its place.", fix: `It goes in ${path.join(APP, "bridge")}. Check that the folder can be written to.` };
   return { name, state: "good", says: `On. ${b.apps === 0 ? "No app has asked through it yet" : b.apps === 1 ? "One app has asked through it" : `${b.apps} apps have asked through it`}.` };
 }
 

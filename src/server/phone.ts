@@ -184,7 +184,8 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
     return void res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": page.policy, "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" }).end(page.html);
   }
 
-  if (/^\/api\/mcp\b/.test(where) || (device.screenOnly && where !== "/api/computer/remote")) return void say(404, "That isn't for this device.");
+  // The tools hub and the bridge are for programs on this computer. Neither is reached through this door, key or no key.
+  if (/^\/api\/(mcp|bridge)\b/.test(where) || (device.screenOnly && where !== "/api/computer/remote")) return void say(404, "That isn't for this device.");
   if (/^\/api\/phone\b/.test(where) && changes) return void say(403, "That can only be changed on the computer itself.");
   if (/^\/api\/computer\b/.test(where) && !device.computer) return void say(403, "This device may not see the computer's screen. Allow it under Devices in Bubbles on that computer.");
   seenNow(device);

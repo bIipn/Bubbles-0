@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -12,7 +13,7 @@ import { VERSION } from "../shared/version.ts";
 import { nameList } from "../shared/words.ts";
 import { accountKey, inUse } from "./accounts.ts";
 import { listen, pendingApprovals } from "./events.ts";
-import { APP, PersonError, ensureDir, once, readJson, writeJson } from "./files.ts";
+import { APP, PersonError, ROOT, ensureDir, once, readJson, writeJson } from "./files.ts";
 import { forSending, pictureFile } from "./pictures.ts";
 import { keepProblem } from "./problems.ts";
 import { limits, resetText } from "./providers/common.ts";
@@ -64,20 +65,37 @@ const PROGRAM = path.join(APP, "bridge");
 const PARTS = ["main.mjs", "tools.json"];
 const shipped = (name: string): string => path.join(process.cwd(), "helpers", "bridge", name);
 
-/** Run when the app starts: says where it listens, and puts the program other apps start where they can find it. */
-export function startBridge(): void {
+/** Puts the program other apps start where they look for it, when it isn't there or isn't this version's. Says whether it is there now. */
+function putProgram(): boolean {
   try {
-    keep({ url: `http://127.0.0.1:${process.env.PORT ?? 4141}` });
     ensureDir(PROGRAM);
     for (const name of PARTS) {
       const fresh = fs.readFileSync(shipped(name));
       const there = path.join(PROGRAM, name);
       if (!fs.existsSync(there) || !fs.readFileSync(there).equals(fresh)) fs.writeFileSync(there, fresh);
     }
+    return true;
   } catch (e) {
-    console.error("The bridge couldn't be set up:", e);
+    console.error("The bridge's program couldn't be put in place:", e);
+    return false;
   }
 }
+
+/** Run when the app starts: says where it listens, and puts the program in place. */
+export function startBridge(): void {
+  try {
+    keep({ url: `http://127.0.0.1:${process.env.PORT ?? 4141}` });
+  } catch (e) {
+    console.error("The bridge couldn't write down where the app listens:", e);
+  }
+  putProgram();
+}
+
+/**
+ * The small program looks for the app's folder in the usual place. When this app keeps
+ * its things somewhere else, the program has to be told where, or it finds nobody home.
+ */
+const elsewhere = (): Record<string, string> => (process.env.BUBBLES_HOME && ROOT !== path.join(os.homedir(), "Bubbles") ? { BUBBLES_HOME: ROOT } : {});
 
 function sameKey(given: string): boolean {
   const a = Buffer.from(given);
@@ -428,9 +446,10 @@ export async function serveBridge(req: Request, origin: string): Promise<Respons
  * it is. Claude runs it with a Node of its own, so nothing else has to be installed.
  */
 export function bridgeExtension(): Buffer {
-  const manifest = JSON.parse(fs.readFileSync(shipped("manifest.json"), "utf8")) as Record<string, unknown>;
+  const manifest = JSON.parse(fs.readFileSync(shipped("manifest.json"), "utf8")) as { version: string; tools: unknown; icon?: string; server: { mcp_config: { env?: Record<string, string> } } };
   manifest.version = VERSION;
   manifest.tools = bridgeTools().map((t) => ({ name: t.name, description: t.description }));
+  if (Object.keys(elsewhere()).length) manifest.server.mcp_config.env = elsewhere();
   const files: ZipFile[] = PARTS.map((name) => ({ name: `server/${name}`, data: fs.readFileSync(shipped(name)) }));
   try {
     files.push({ name: "icon.png", data: fs.readFileSync(path.join(process.cwd(), "public", "icon-512.png")) });
@@ -442,16 +461,12 @@ export function bridgeExtension(): Buffer {
 
 // ── For the check-up ────────────────────────────────────────────────────────
 
-/** Whether the bridge is on, whether the program other apps start is where they look for it, and how many apps have used it. */
+/**
+ * Whether the bridge is on, whether the program other apps start is where they look for it, and how many apps
+ * have used it. Looking puts the program back if it had gone, so the check-up only complains when that can't be done.
+ */
 export function bridgeHealth(): { on: boolean; inPlace: boolean; apps: number } {
-  const inPlace = PARTS.every((name) => {
-    try {
-      return fs.readFileSync(path.join(PROGRAM, name)).equals(fs.readFileSync(shipped(name)));
-    } catch {
-      return false;
-    }
-  });
-  return { on: bridgeSettings().on, inPlace, apps: Object.keys(kept().apps ?? {}).length };
+  return { on: bridgeSettings().on, inPlace: putProgram(), apps: Object.keys(kept().apps ?? {}).length };
 }
 
 // ── For the Bridge panel ────────────────────────────────────────────────────
@@ -478,6 +493,7 @@ export async function bridgeState(): Promise<BridgeState> {
     .map(([name, a]) => ({ name, asked: a.asked, lastAt: a.lastAt }))
     .sort((a, b) => b.lastAt.localeCompare(a.lastAt));
   const node = nodeProgram();
+  const env = { ...node.env, ...elsewhere() };
   return {
     on: set.on,
     order: set.order,
@@ -485,6 +501,6 @@ export async function bridgeState(): Promise<BridgeState> {
     memory: set.memory,
     models: list,
     apps,
-    run: { command: node.command, args: [path.join(PROGRAM, "main.mjs")], ...(Object.keys(node.env).length ? { env: node.env } : {}) },
+    run: { command: node.command, args: [path.join(PROGRAM, "main.mjs")], ...(Object.keys(env).length ? { env } : {}) },
   };
 }

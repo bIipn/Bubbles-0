@@ -346,6 +346,16 @@ try {
   await report("nothing went wrong that the app had no sentence for", async () => {
     const found = await call("GET", "/api/checkup");
     assert.deepEqual(found.problems, []);
+    assert.match(found.report, /ok  Bridge: On\. \d+ apps have asked through it\./);
+  });
+
+  await report("once Bubbles is closed, an app that is still connected is told to open it", async () => {
+    app.kill();
+    await until(() => fetch(`${APP}/api/state`).then(() => false, () => true), "the app to close");
+    assert.deepEqual((await claude.listTools()).tools.map((t) => t.name), ["ask", "answer", "models"]);
+    const r = await use(claude, "ask", { message: "hello" });
+    assert.equal(r.isError, true);
+    assert.match(words(r), /Bubbles isn't open on this computer\. Open Bubbles, then ask again\./);
   });
 } finally {
   await Promise.allSettled(clients.map((c) => c.close()));

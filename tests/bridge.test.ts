@@ -161,15 +161,22 @@ test("the extension for Claude's desktop app holds the program, its tools and a 
   assert.match(m.version, /^\d+\.\d+\.\d+$/);
   assert.equal(m.name, "bubbles");
   assert.equal(m.author.name, "Bubbles");
-  assert.deepEqual(m.server, { type: "node", entry_point: "server/main.mjs", mcp_config: { command: "node", args: ["${__dirname}/server/main.mjs"] } });
+  // This test keeps the app's things in a folder of its own, so the program is told where. In the usual folder it is told nothing.
+  assert.deepEqual(m.server, { type: "node", entry_point: "server/main.mjs", mcp_config: { command: "node", args: ["${__dirname}/server/main.mjs"], env: { BUBBLES_HOME: home } } });
+  assert.equal(JSON.parse(fs.readFileSync("helpers/bridge/manifest.json", "utf8")).server.mcp_config.env, undefined);
   assert.ok(files[m.server.entry_point], "The manifest starts a file that isn't in the zip");
   assert.ok(files[m.icon], "The manifest names an icon that isn't in the zip");
   assert.deepEqual(m.tools.map((t: { name: string }) => t.name), ["ask", "answer", "models"]);
   assert.deepEqual(m.compatibility.platforms, ["darwin", "win32", "linux"]);
-  // Nothing in it is a key, a sign-in or anything of this computer's.
+  // Nothing in it is a key or a sign-in.
   const all = Object.values(files).map((f) => f.toString("latin1")).join("\n");
-  assert.ok(!all.includes(home));
   assert.doesNotMatch(all, /[0-9a-f]{64}/);
+  // The key is made the first time anything asks about the bridge, and looking it over puts the program in its place.
+  assert.deepEqual(bridge.bridgeHealth(), { on: true, inPlace: true, apps: 0 });
+  for (const name of ["main.mjs", "tools.json"]) assert.ok(fs.readFileSync(path.join(home, ".app", "bridge", name)).equals(fs.readFileSync(path.join("helpers/bridge", name))), name);
+  const key = JSON.parse(fs.readFileSync(path.join(home, ".app", "bridge.json"), "utf8")).key;
+  assert.match(key, /^[0-9a-f]{64}$/);
+  assert.ok(!all.includes(key));
 });
 
 // ── Pictures ────────────────────────────────────────────────────────────────
