@@ -306,11 +306,14 @@ The address comes from a small free program that you install and run under your 
 
 Then give the address to the app. The panel has the steps for each one, in that app's own words:
 
-- **ChatGPT**: Settings, Apps, Advanced settings, Developer mode. Then Create app, paste the address, pick OAuth.
-- **Claude**: Customize, Connectors, +, Add custom connector. It then works on the web, on your phone and in the desktop app. Claude's free plan takes one custom connector.
-- **Gemini**: on gemini.google.com, Settings, Connected Apps, Add a custom app. Google has this for personal accounts in the US, for people of 18 and over, with History on. It then works on your phone too.
-- **Grok**: grok.com/connectors, New Connector, Custom.
-- **Le Chat, and any other app that takes a connector by its address**: add one of your own, paste the address, pick OAuth.
+- **ChatGPT**: on chatgpt.com, Plugins, the plus, Add custom MCP server. Paste the address, pick OAuth, press Create as a plugin, and install the plugin it made. ChatGPT has this on its website only, and not on every plan: if the plus has no Add custom MCP server, yours doesn't have it. ChatGPT's Codex on the computer is the other way in, and doesn't need it.
+- **Claude**: Customize, Connectors, Add, Add custom connector. It then works on the web, on your phone and in the desktop app. Claude's free plan takes one custom connector. Claude takes only an address with no port number in it, which is what the three programs above give.
+- **Gemini**: on gemini.google.com, Settings, Connected Apps, Add a custom app. Google has this for personal accounts in the US, for people of 18 and over, in English, with History on. It then works on your phone too.
+- **Grok**: grok.com/connectors, New Connector, Custom. Its page says every Grok user has connectors.
+- **Le Chat**: Intelligence, Connectors, Add Connector, Custom MCP Connector. In a team, only its administrator can add one.
+- **Any other app that takes a connector by its address**: add one of your own, paste the address, pick OAuth.
+
+These menus are each company's own, and they move. ChatGPT's was under "Developer mode" earlier in 2026, and is under Plugins now. If a step doesn't match what you see, look for where that app adds a connector, a plugin or an MCP server of your own: the address and the yes in Bubbles stay the same.
 
 **Nobody gets in by knowing the address.** The app sends you to a page that shows a code and waits. The same code shows up in Bubbles on your computer, with the app's name, the site you will be sent back to, and an Allow button. An app is called by the site it sends you back to, not by what it says it is, because only the site can't be made up. Until you press Allow, the app gets nothing. An app you allowed stays on a list in the panel, and "Take off" shuts it out at once.
 

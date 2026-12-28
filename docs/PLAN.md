@@ -104,11 +104,11 @@ How each chat app takes a connector of the person's own, read on 28 December 202
 
 | App | Where a connector is added | What its pages say about who has it |
 | --- | --- | --- |
-| ChatGPT | Settings, Apps, Advanced settings, Developer mode, then "Create app" for a remote MCP server | Developer mode. It takes sign-in by OAuth, or none. Tools not marked read-only ask for a yes first |
-| Claude | Customize, Connectors, "Add custom connector" | Every plan. The free plan takes one. The call comes from Anthropic's servers, also for the desktop app |
+| ChatGPT | chatgpt.com, Plugins, the plus, "Add custom MCP server", then "Create as a plugin" and install it. Earlier in 2026 this was under Settings, Apps, "Developer mode" | On the website only. Its developer page names no plan; its help page names Business, Enterprise and Edu, and other people's write-ups disagree about Plus, Pro and Free. It takes sign-in by OAuth, or none. Tools not marked read-only ask for a yes first. It also offers a "Secure MCP Tunnel" of OpenAI's own for a server with no web address, which hasn't been looked into yet |
+| Claude | Customize, Connectors, "Add", "Add custom connector" | Every plan. The free plan takes one. The call comes from Anthropic's servers, also for the desktop app, and only to an address without a port number |
 | Gemini | gemini.google.com, Settings, Connected Apps, "Add a custom app" | Personal accounts in the US, 18 and over, with History on. Then on the phone too |
-| Grok | grok.com/connectors, New Connector, Custom | Its page sends people with a server on their own computer to a tunnel: ngrok or Cloudflare |
-| Le Chat | Connectors, a custom one by its address | Free, Pro and Student accounts |
+| Grok | grok.com/connectors, New Connector, Custom | Every Grok user, its page says. It sends people with a server on their own computer to a tunnel: ngrok or Cloudflare |
+| Le Chat | Intelligence, Connectors, "Add Connector", "Custom MCP Connector" | An administrator adds it. On Free, Pro and Student accounts that is the account's owner |
 
 What was left out on purpose: a door that makes the models look like one company's programming interface, which many tools could use without knowing about connectors. That would turn people's plans into something to be called by any program at any rate, which is the use the companies' terms rule out and act against. A connector is the way in that each of them offers and documents.
 
@@ -120,6 +120,8 @@ Next, in this order:
 4. **The same passing on inside Bubbles' own chats.** Today a used-up plan there offers the question to the others with a button.
 5. **Which version of a model answers,** and how hard it thinks, as a choice for the app that asks.
 6. **Signing the extension,** so Claude's desktop app doesn't warn about it.
+7. **ChatGPT's own tunnel.** ChatGPT's page offers a "Secure MCP Tunnel" where it asks for a connector's address, for a server that has none. If a person can set one up for nothing, ChatGPT wouldn't need Tailscale, ngrok or Cloudflare. Read its guide, and say in the panel which of the two is less work.
+8. **Keeping the steps right.** Each app's menus are its own and they move. ChatGPT's had moved from "Developer mode" to Plugins before 0.9.0, and 0.9.0 still gave the old path, because it was written from an out-of-date copy of ChatGPT's page. The steps are text in one file (`shared/bridge.ts`), so a correction is a small update. Before a release that touches the bridge, read each company's page itself again, in full, and not a search result's line from it.
 
 ## What was asked for on 27 December, and where it stands
 
