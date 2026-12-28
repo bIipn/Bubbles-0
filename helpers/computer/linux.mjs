@@ -35,7 +35,7 @@ export async function open(name = process.env.DISPLAY, { paint } = {}) {
     X.ClearArea(root, 0, 0, 0, 0, 0);
   }
   const Test = await ask((done) => X.require("xtest", done));
-  const atom = Object.fromEntries(await Promise.all(["_NET_ACTIVE_WINDOW", "_NET_CLIENT_LIST_STACKING", "_NET_WM_NAME"].map(async (n) => [n, await ask((done) => X.InternAtom(false, n, done))])));
+  const atom = Object.fromEntries(await Promise.all(["_NET_ACTIVE_WINDOW", "_NET_CLIENT_LIST_STACKING", "_NET_WM_NAME", "_NET_SUPPORTING_WM_CHECK"].map(async (n) => [n, await ask((done) => X.InternAtom(false, n, done))])));
   const { min_keycode: first, max_keycode: last } = display;
 
   const property = (window, name, most = 1024) => ask((done) => X.GetProperty(0, window, name, 0, 0, most, done)).then((p) => p.data, () => Buffer.alloc(0));
@@ -176,6 +176,16 @@ export async function open(name = process.env.DISPLAY, { paint } = {}) {
         }
         at = end;
       }
+    },
+    /**
+     * Waits until a window manager has taken charge of the screen, which it says by leaving this mark on it.
+     * A window that shows up before then is never put in front, and what is typed after that goes nowhere.
+     */
+    async managed(ms = 5000) {
+      for (const end = Date.now() + ms; Date.now() < end; await wait(50)) {
+        if ((await property(root, atom._NET_SUPPORTING_WM_CHECK)).length >= 4) return true;
+      }
+      return false;
     },
     async active() {
       const data = await property(root, atom._NET_ACTIVE_WINDOW);

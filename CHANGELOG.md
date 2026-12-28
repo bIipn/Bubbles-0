@@ -15,6 +15,8 @@ When something fails, the screen says so in a sentence. A lost connection is tri
 
 A link a model wrote opens only when it is a web or mail address. Any other is shown as plain words.
 
+Fixed, on Linux: a program opened on the separate desktop in the first moment after that desktop started could be left without the keyboard, so what a model typed went nowhere until it clicked. The desktop is ready before anything is opened on it now.
+
 ## 0.8.0
 
 A swarm now picks who makes which part. When a job is split up, the planner is told who is in the swarm and what each tends to be good at, and gives every part to the one that suits it. The swarm shows who got what under Parts, with a few words on why.

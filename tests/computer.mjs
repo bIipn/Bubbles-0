@@ -83,7 +83,6 @@ await report("it sees the screen, at a size a model can take", async () => {
     const spot = (x, y) => [...data.subarray((Math.round((y * 640) / 800) * 1024 + Math.round((x * 1024) / 1280)) * 4).subarray(0, 3)];
     [red, green] = [spot(at.x + 840, at.y + 160), spot(at.x + 300, at.y + 450)];
     // The picture can be there a moment before the window is the one in front, and until it is, there is no name to read.
-    // (On a machine where Chrome had already been opened once, it drew that fast.)
     if (red[0] > 200 && red[1] < 60 && green[1] > 70 && green[0] < 60 && /Trial page/.test(r.title ?? "")) break;
     await new Promise((ok) => setTimeout(ok, 250));
   }

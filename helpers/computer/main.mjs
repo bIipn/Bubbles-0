@@ -28,6 +28,9 @@ async function start() {
     if (desktop) process.env.XAUTHORITY = desktop.env.XAUTHORITY;
     const { open } = await import("./linux.mjs");
     screen = await open(desktop?.env.DISPLAY, desktop ? { paint: 0xa9bcb1 } : {});
+    // A desktop that was only just made isn't ready the moment it exists. A program opened before its window
+    // manager is, never gets to be the window in front.
+    if (desktop?.managed) await screen.managed();
   } else {
     const native = await import("./native.mjs");
     screen = await native.open();

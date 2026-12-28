@@ -43,6 +43,8 @@ export async function startDesktop({ width = 1280, height = 800 } = {}) {
   if (manager) children.push(spawn(manager, [], { env, stdio: "ignore" }).on("error", () => {}));
   return {
     env,
+    /** Whether a window manager was started. It takes a moment to be ready: the helper waits for it (managed in linux.mjs). */
+    managed: Boolean(manager),
     stop() {
       for (const c of children.reverse()) c.kill();
       fs.rmSync(dir, { recursive: true, force: true });
