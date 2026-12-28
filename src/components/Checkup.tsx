@@ -25,6 +25,8 @@ export function updateWords(u: UpdateState): string {
   if (u.phase === "ready") return `${next} is here, ready to switch to.`;
   if (u.phase === "available") return `${next} is out.`;
   if (u.phase === "reinstall") return `${next} is out. It needs a fresh install, because the app around the screen changed too.`;
+  // A newer one that was set aside here isn't offered, and this isn't the newest then.
+  if (u.latest) return `Staying on ${u.version}. ${ago(u.checkedAt)}`.trim();
   return `This is the newest version. ${ago(u.checkedAt)}`.trim();
 }
 

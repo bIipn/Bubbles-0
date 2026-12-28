@@ -77,6 +77,7 @@ What the feed is trusted for: it comes from this repository's releases over HTTP
 | Job | Where | What it proves |
 | --- | --- | --- |
 | Check | Linux and Linux ARM, Mac Apple and Intel, Windows and Windows ARM | The types, the tests and a full build pass there. The check-up runs there, and its report is kept as a note. On Linux, the screen helper works a real browser window on a desktop of its own |
+| Working the screen | Mac Apple and Intel, Windows | On the machine's own screen, a real browser window is seen, clicked, typed in, scrolled and dragged, and a program is opened by name. A window with this app's name refuses a model's clicks and keys, and takes the person's |
 | The app's server | Linux | Builds the server once, and from it the update file and the command-line package |
 | App | Mac, Windows, Linux | Packs every download for that system, around that same server. Opens the packed app, has it find, fetch and switch to a stand-in update, opens it again, then feeds it an update that doesn't start and one that shows nothing, and checks both are taken back |
 | Install | All six | Lays this build out as a release, served from the machine itself, runs the install line against it, opens what was installed, has it update itself, and installs over it once more |
