@@ -27,7 +27,13 @@ const LOOK_IN = [
   path.join(home, ".bun", "bin"),
   path.join(home, ".volta", "bin"),
   ...(WINDOWS
-    ? [process.env.APPDATA && path.join(process.env.APPDATA, "npm"), local && path.join(local, "Microsoft", "WinGet", "Links"), local && path.join(local, "Programs", "OpenAI", "Codex", "bin")]
+    ? [
+        process.env.APPDATA && path.join(process.env.APPDATA, "npm"),
+        local && path.join(local, "Microsoft", "WinGet", "Links"),
+        local && path.join(local, "Programs", "OpenAI", "Codex", "bin"),
+        // Where winget's installer for Copilot CLI puts it, as seen on GitHub's Windows machine.
+        local && path.join(local, "GitHubCopilotCLI"),
+      ]
     : ["/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin", "/snap/bin"]),
 ].filter((d): d is string => Boolean(d));
 
