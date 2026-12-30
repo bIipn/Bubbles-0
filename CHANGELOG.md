@@ -3,6 +3,24 @@
 What's written under a version's heading is what the app shows when it offers
 that version, and what its page on GitHub says. Plain sentences, newest first.
 
+## 0.10.0
+
+The Hub: ready-made prompts, fill-in templates, plays and payloads, for whatever you are doing. It is the first tab at the top of a chat. Pick a theme, from Coding, Design and Robots to Trading, Science, Cooking and Career, and all four parts show what there is for it. The search box sifts it as you type.
+
+A prompt goes to the message box with one press, where you can still change it. A template has blanks to fill in first, and you watch the prompt take shape underneath.
+
+A play sets up a whole run in one tap: who has which role, how they work (at once, in turns or swarm), how many rounds, whether they all have to agree, and whether your project's tests are run. You see all of it, with the models you have and the least number of answers it takes from your plans, before you send. There are 17 to start from, such as "Ship a change", "Bug hunt" and "Three ways to see it". Your own are small files in the plays folder of your Bubbles folder, and "Copy as a file" gives you one to change.
+
+A play is words and settings. Nothing in it is run, and it can't change what the models may do. When a play asks for tests, the models run the ones your project already has, in a copy of it. In Ask first you are asked before anything is run, and in Read only nothing is.
+
+Payloads are public GitHub repositories, the most-starred first, for each theme's topics or for what you search. Load copies one into the project for the models to read, and they are told it is there. GitHub is asked without any account, nothing in a payload is run, and each one keeps its own licence.
+
+`/prompts`, `/templates`, `/plays` and `/payloads` open the Hub from the message box, and look for what you write after them.
+
+The Bridge panel gives the steps for ChatGPT, Claude and Le Chat as those apps have them today. ChatGPT adds a connector of your own under Plugins now, and not on every plan.
+
+Fixed: the program that gives the bridge its web address could stay behind when the app was told to stop while a model was in the middle of an answer. It always ends with the app now.
+
 ## 0.9.0
 
 The bridge: other AI apps can ask the models in Bubbles. In ChatGPT, Claude, Gemini, Grok or any other app that takes connectors, say "ask Grok what it thinks", or "have ChatGPT make a picture of a red kite", and the answer comes back into that chat. Each model answers on the plan you already have with its company. The bridge isn't made for one app: open Bridge at the top and pick yours.

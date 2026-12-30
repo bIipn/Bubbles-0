@@ -123,11 +123,11 @@ Next, in this order:
 7. **ChatGPT's own tunnel.** ChatGPT's page offers a "Secure MCP Tunnel" where it asks for a connector's address, for a server that has none. If a person can set one up for nothing, ChatGPT wouldn't need Tailscale, ngrok or Cloudflare. Read its guide, and say in the panel which of the two is less work.
 8. **Keeping the steps right.** Each app's menus are its own and they move. ChatGPT's had moved from "Developer mode" to Plugins before 0.9.0, and 0.9.0 still gave the old path, because it was written from an out-of-date copy of ChatGPT's page. The steps are text in one file (`shared/bridge.ts`), so a correction is a small update. Before a release that touches the bridge, read each company's page itself again, in full, and not a search result's line from it.
 
-## 6. The Prompt hub: built, not released yet
+## 6. The Prompt hub: 0.10.0
 
 Asked for on 30 December: a prompt hub for the most common prompts, whatever the work is, with options at the top for the kind of work, ready-made prompts, templates to fill in, and a payloads part with a search bar that finds much-starred GitHub repositories and loads them. And, the same morning: payloads for everything, with robots, gaming (Xbox, PlayStation), engineering and trading as easy to find as coding.
 
-What is built, on the branch `try/hub`:
+What is built:
 
 - A **Hub** tab, first in the row, and `/prompts`, `/templates`, `/plays` and `/payloads`.
 - Twenty-one themes at the top that sort all four parts: Coding, Design, AI, Data, Automation, Robots, Gaming, Engineering, Trading, Business, Writing, Learning, Science, Media, Maps, Home, Cooking, Health, Career, Security, Systems. Science, Maps, Home, Cooking, Health and Career came with the plays.
@@ -174,10 +174,6 @@ Next, in this order:
 6. **A sign-in for GitHub, as a button**, for people who want more than ten searches a minute or their private repositories. Only behind a button that says what it does.
 7. **Loading part of a repository**: one folder of a big one.
 8. **Payloads for a swarm's helpers.** In a swarm, the one who puts the result into the project is told about the project's payloads. The helpers, who each work in a copy of the project that leaves payloads out, are not told yet.
-
-What the release note will say, when it is released (a new feature, so the next version is 0.10.0):
-
-> The Hub: ready-made prompts, fill-in templates, plays and payloads, for whatever you are doing. Pick a theme at the top, from Coding, Design and Robots to Trading, Science, Cooking and Career, and all four parts show what there is for it. A prompt goes to the message box with one press. A template has blanks to fill in first. A play sets up a whole run in one tap: who has which role, how they work, how many rounds, and whether your tests are run, all shown before you send. Your own plays are files in `~/Bubbles/plays`. A play is words and settings: nothing in it is run, and it can't change what the models may do. Payloads are the most-starred public repositories on GitHub for each theme's topics, with a search box: Load copies one into the project for the models to read, and they are told it is there. GitHub is asked without any account, nothing in a payload is run, and each one keeps its own licence. `/prompts`, `/templates`, `/plays` and `/payloads` open it from the message box.
 
 ## What was asked for on 27 December, and where it stands
 

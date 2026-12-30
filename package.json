@@ -1,6 +1,6 @@
 {
   "name": "bubbles",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "description": "One chat for Claude, ChatGPT, Grok, Gemini and models on your own computer, on the plans you already have.",
