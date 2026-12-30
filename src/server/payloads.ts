@@ -256,33 +256,56 @@ async function load(project: Project, full: string): Promise<Loaded> {
     const place = path.join(dir, folder);
     const old = same ? path.join(dir, `.old-${folder}-${randomBytes(4).toString("hex")}`) : undefined;
     try {
-      if (old) await fsp.rename(place, old);
+      if (old) await move(place, old);
       try {
-        await fsp.rename(making, place);
+        await move(making, place);
       } catch (e) {
-        if (old) await fsp.rename(old, place).catch(() => {});
+        if (old) await move(old, place).catch(() => {});
         throw e;
       }
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code ?? "";
-      // On Windows a folder can't be moved while a program has one of its files open.
-      if (["EPERM", "EBUSY", "EACCES"].includes(code)) {
-        throw new PersonError(`Something has ${name}'s files open, so they couldn't be replaced. Try again in a moment.`, 409);
-      }
       // Two repositories whose names make the same folder name, loaded in the same moment: the first one keeps it.
-      if (["ENOTEMPTY", "EEXIST"].includes(code)) throw new PersonError(`Another load took the folder ${name} was going into. Load it again.`, 409);
+      // Windows says EPERM for that too, so it is told apart by the folder being there.
+      if (["ENOTEMPTY", "EEXIST"].includes(code) || (!old && BUSY.includes(code) && fs.existsSync(place))) {
+        throw new PersonError(`Another load took the folder ${name} was going into. Load it again.`, 409);
+      }
+      if (BUSY.includes(code)) throw new PersonError(`Something has ${name}'s files open, so they couldn't be replaced. Try again in a moment.`, 409);
       throw e;
     }
-    if (old) await fsp.rm(old, { recursive: true, force: true }).catch(() => {});
+    if (old) await clear(old);
     return loaded;
   } catch (e) {
-    await fsp.rm(making, { recursive: true, force: true }).catch(() => {});
+    await clear(making);
     throw e;
   } finally {
     clearTimeout(timer);
     stop.abort();
   }
 }
+
+/** What Windows says when a folder can't be moved or removed because a program has one of its files open. */
+const BUSY = ["EPERM", "EBUSY", "EACCES"];
+const MOVE_TRIES = 8;
+
+/**
+ * Moves a folder. On Windows a virus scanner often holds a file for a moment just after it was
+ * written, and the move is refused meanwhile: that passes, so it is tried again a few times, for
+ * about three seconds in all. A folder already in the way is not that, and is never waited for.
+ */
+async function move(from: string, to: string): Promise<void> {
+  for (let tried = 1; ; tried++) {
+    try {
+      return await fsp.rename(from, to);
+    } catch (e) {
+      if (!BUSY.includes((e as NodeJS.ErrnoException).code ?? "") || tried >= MOVE_TRIES || fs.existsSync(to)) throw e;
+      await new Promise((ok) => setTimeout(ok, 100 * tried));
+    }
+  }
+}
+
+/** Removes a folder of Bubbles's own making. One that can't go right now is left for sweep to clear later. */
+const clear = (dir: string): Promise<void> => fsp.rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }).catch(() => {});
 
 /** Clears away what a load that was cut off left behind, once it is old enough not to be one still going. */
 function sweep(dir: string): void {
@@ -303,7 +326,18 @@ export async function removePayload(project: Project, folder: string): Promise<v
   const dir = await resolveInside(workFolder(project), `${PAYLOADS}/${folder}`);
   const real = await fsp.lstat(dir).catch(() => null);
   if (!real?.isDirectory() || !readNote(dir)) throw new PersonError("That payload isn't here any more.", 404);
-  await fsp.rm(dir, { recursive: true, force: true });
+  // Moved aside in one step first, so it is either still whole or gone: never half removed, with its note
+  // deleted and its files left behind as a folder nobody can remove from the app.
+  const aside = path.join(path.dirname(dir), `.old-${folder}-${randomBytes(4).toString("hex")}`);
+  try {
+    await move(dir, aside);
+  } catch (e) {
+    if (BUSY.includes((e as NodeJS.ErrnoException).code ?? "")) {
+      throw new PersonError("Something has that payload's files open, so it couldn't be removed. Try again in a moment.", 409);
+    }
+    throw e;
+  }
+  await clear(aside);
 }
 
 /**

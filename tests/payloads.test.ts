@@ -3,6 +3,7 @@
 // Run with: npm test
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -312,6 +313,48 @@ test("two repositories that would share a folder, loaded in the same moment, don
   for (const full of ["twin/a-b", "twin-a/b"]) await loadPayload(p, full);
   assert.deepEqual((await payloadsOf(p)).loaded.map((l: { full: string; folder: string }) => `${l.full} in ${l.folder}`).sort().map((l: string) => l.replace(/ in .*/, "")), ["twin-a/b", "twin/a-b"]);
   assert.deepEqual(fs.readdirSync(dir).sort(), ["twin-a-b", "twin-a-b-2"]);
+});
+
+const refusal = (code: string) => Object.assign(new Error(`${code}: as Windows says it, rename`), { code });
+
+test("a folder Windows won't let go of for a moment is waited for, not given up on", async (t) => {
+  const p = createProject("Patient");
+  const place = path.join(workFolder(p), PAYLOADS, "acme-walker");
+  const real = fsp.rename.bind(fsp);
+  let refused = 0;
+  // A virus scanner looking at a file that was just written: the move is refused twice, and then goes through.
+  t.mock.method(fsp, "rename", async (from: fs.PathLike, to: fs.PathLike) => {
+    if (String(to) === place && refused < 2) {
+      refused++;
+      throw refusal("EPERM");
+    }
+    return real(from, to);
+  });
+  const loaded = await loadPayload(p, "acme/walker");
+  assert.equal(refused, 2);
+  assert.equal(loaded.folder, "acme-walker");
+  assert.ok(fs.existsSync(path.join(place, "README.md")));
+  assert.deepEqual(fs.readdirSync(path.dirname(place)), ["acme-walker"]);
+});
+
+test("a payload something has open is left whole: not replaced, and not half removed", async (t) => {
+  const p = createProject("Held");
+  await loadPayload(p, "acme/walker");
+  const dir = path.join(workFolder(p), PAYLOADS);
+  const before = listing(path.join(dir, "acme-walker"));
+  const real = fsp.rename.bind(fsp);
+  // As Windows does for as long as a program has one of its files open: the folder can't be moved at all.
+  t.mock.method(fsp, "rename", async (from: fs.PathLike, to: fs.PathLike) => {
+    if (String(from) === path.join(dir, "acme-walker")) throw refusal("EBUSY");
+    return real(from, to);
+  });
+  await Promise.all([
+    assert.rejects(loadPayload(p, "acme/walker"), person(409, /has acme\/walker's files open, so they couldn't be replaced/)),
+    assert.rejects(removePayload(p, "acme-walker"), person(409, /files open, so it couldn't be removed/)),
+  ]);
+  assert.deepEqual(listing(path.join(dir, "acme-walker")), before, "every file of it is still there, its note too");
+  assert.deepEqual(fs.readdirSync(dir), ["acme-walker"], "and nothing half-made is left beside it");
+  assert.deepEqual((await payloadsOf(p)).loaded.map((l: { full: string }) => l.full), ["acme/walker"]);
 });
 
 test("nothing a repository or its note can say reaches the models as Bubbles's own words", async () => {
