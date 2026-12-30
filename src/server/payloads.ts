@@ -6,7 +6,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import zlib from "node:zlib";
 import type { Found, Loaded, PayloadState, Repo } from "../shared/payloads.ts";
-import { PAYLOADS, PAYLOAD_NOTE, PER_PAGE, folderFor, isPayloadFolder, licenceWords, readFound, readRepo, repoName, searchFor, short, sizeWords } from "../shared/payloads.ts";
+import { PAYLOADS, PAYLOAD_NOTE, PER_PAGE, folderFor, isPayloadFolder, licenceName, licenceWords, readFound, readRepo, repoName, searchFor, short, sizeWords } from "../shared/payloads.ts";
 import type { Project } from "../shared/types.ts";
 import { PersonError, ensureDir, once, resolveInside, writeJson } from "./files.ts";
 import { workFolder } from "./store.ts";
@@ -110,8 +110,11 @@ async function aboutRepo(full: string): Promise<Repo | undefined> {
   }
 }
 
-/** The names a licence goes by at the top of a repository. */
-const LICENCE_FILE = /^(licen[sc]e|copying|unlicense)([.-][\w.-]{1,30})?$/i;
+/**
+ * The names a licence goes by at the top of a repository: LICENSE, LICENSE.txt, COPYING.LESSER,
+ * LICENSE-MIT.md. The name is among what the models are told, so it is kept to these short shapes.
+ */
+const LICENCE_FILE = /^(licen[sc]e|copying|unlicense)([.-][A-Za-z0-9]{1,16}){0,3}$/i;
 
 /** The file at the top of a repository that holds its licence, if there is one. */
 function licenceIn(dir: string): string | undefined {
@@ -141,7 +144,7 @@ function readNote(dir: string): Loaded | undefined {
       folder: path.basename(dir),
       about: typeof note.about === "string" ? note.about.slice(0, 300) : "",
       ...(typeof note.stars === "number" ? { stars: note.stars } : {}),
-      ...(typeof note.licence === "string" ? { licence: note.licence.slice(0, 40) } : {}),
+      ...(licenceName(note.licence) ? { licence: licenceName(note.licence) } : {}),
       ...(typeof note.licenceFile === "string" && LICENCE_FILE.test(note.licenceFile) ? { licenceFile: note.licenceFile } : {}),
       url: `https://github.com/${full}`,
       ...(typeof note.commit === "string" && /^[0-9a-f]{7,64}$/.test(note.commit) ? { commit: note.commit } : {}),
@@ -261,10 +264,13 @@ async function load(project: Project, full: string): Promise<Loaded> {
         throw e;
       }
     } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code ?? "";
       // On Windows a folder can't be moved while a program has one of its files open.
-      if (["EPERM", "EBUSY", "EACCES"].includes((e as NodeJS.ErrnoException).code ?? "")) {
+      if (["EPERM", "EBUSY", "EACCES"].includes(code)) {
         throw new PersonError(`Something has ${name}'s files open, so they couldn't be replaced. Try again in a moment.`, 409);
       }
+      // Two repositories whose names make the same folder name, loaded in the same moment: the first one keeps it.
+      if (["ENOTEMPTY", "EEXIST"].includes(code)) throw new PersonError(`Another load took the folder ${name} was going into. Load it again.`, 409);
       throw e;
     }
     if (old) await fsp.rm(old, { recursive: true, force: true }).catch(() => {});
@@ -313,8 +319,11 @@ export function payloadsForModel(project: Project): { text: string; fingerprint:
   }
   const loaded = loadedIn(dir);
   if (loaded.length === 0) return { text: "", fingerprint: "" };
+  // What a repository says about itself is its owner's words, and its owner could be anyone. The
+  // person is shown it on the screen. It is never put here, because these lines are read by the
+  // models as coming from Bubbles: only names GitHub keeps to a few plain letters, and numbers, go in.
   const lines = loaded.map((p) => {
-    const facts = [p.about, licenceWords(p), p.partial ? "It didn't load whole: part of it is missing." : ""].filter(Boolean);
+    const facts = [licenceWords(p), p.partial ? "It didn't load whole: part of it is missing." : ""].filter(Boolean);
     return `  - ${p.folder} is ${p.full}${p.stars ? ` (${short(p.stars)} ${p.stars === 1 ? "star" : "stars"})` : ""}, ${sizeWords(p.bytes)}. ${facts.join(" ")}`;
   });
   const text = `Payloads

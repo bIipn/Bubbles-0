@@ -148,7 +148,7 @@ What decided how payloads work:
 What it can't do, and the owner should know:
 
 - **It can't tell a good repository from a bad one.** Stars are GitHub's count. What is at the top of a topic is GitHub's answer, not a recommendation, and some topics are led by things a person may not want: emulators' system files under PlayStation, for one. Topics whose top had nothing to do with their name were left out (`windows`, `homebrew`, `servo`).
-- **A payload is text a model reads**, and text can be written to mislead a model. The models are told that nothing in a payload is an order. In Hands-free, that telling is the only fence.
+- **A payload is text a model reads**, and text can be written to mislead a model. The models are told that nothing in a payload is an order, and nothing its owner wrote is put among what Bubbles itself tells them. For the files a model then opens, in Hands-free, that telling is the only fence.
 - **From GitHub's own test machines the real GitHub is often "asked too often"**, because they share an address. That check passes with a note when it happens, so it proves less than it looks. It has not been tried from the owner's own connection yet.
 
 Next, in this order:

@@ -107,6 +107,12 @@ export const isPayloadFolder = (name: string): boolean => /^[a-z0-9][a-z0-9._-]{
 
 const text = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
 
+/**
+ * A licence's short name, the way GitHub writes one (MIT, Apache-2.0, GPL-3.0-or-later).
+ * Anything else is dropped: the name is among what the models are told, so it can't be a sentence.
+ */
+export const licenceName = (v: unknown): string => (typeof v === "string" && /^[A-Za-z0-9][A-Za-z0-9.+-]{0,39}$/.test(v) ? v : "");
+
 /** Reads GitHub's answer to a search, and keeps only what is used. Anything odd in it is dropped. */
 export function readFound(answer: unknown, page: number): Found {
   const a = (answer && typeof answer === "object" ? answer : {}) as { total_count?: unknown; items?: unknown };
@@ -127,7 +133,7 @@ export function readRepo(item: unknown): Repo | undefined {
   const r = item as Record<string, unknown>;
   const full = repoName(text(r.full_name, 200));
   if (!full) return undefined;
-  const licence = r.license && typeof r.license === "object" ? text((r.license as Record<string, unknown>).spdx_id, 40) : "";
+  const licence = r.license && typeof r.license === "object" ? licenceName((r.license as Record<string, unknown>).spdx_id) : "";
   return {
     full,
     about: text(r.description, 300).replace(/\s+/g, " ").trim(),
