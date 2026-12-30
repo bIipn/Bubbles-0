@@ -43,6 +43,7 @@ standIn(
   "cloudflared",
   `import fs from "node:fs";
 fs.writeFileSync(${JSON.stringify(path.join(home, "cloudflared-args.json"))}, JSON.stringify(process.argv.slice(2)));
+fs.writeFileSync(${JSON.stringify(path.join(home, "cloudflared-pid"))}, String(process.pid));
 console.error("2026-12-28T20:01:10Z INF Thank you for trying Cloudflare Tunnel. See https://www.cloudflare.com/website-terms/");
 setTimeout(() => console.error("2026-12-28T20:01:11Z INF |  https://bubbles-test-door.trycloudflare.com  |"), 300);
 setInterval(() => {}, 1000);`,
@@ -54,7 +55,8 @@ const how = fs.existsSync(bundle) ? [bundle] : ["node_modules/next/dist/bin/next
 // What lets an app ask lasts three seconds here, so the test sees it being renewed. One call waits four
 // seconds, so a slow answer is still being written when it returns.
 const env = { ...process.env, PATH: `${tunnels}${path.delimiter}${process.env.PATH}`, BUBBLES_HOME: root, PORT: String(PORT), HOSTNAME: "127.0.0.1", BUBBLES_WEB_ACCESS_SECONDS: "3", BUBBLES_BRIDGE_WAIT_MS: "4000" };
-const app = spawn(process.execPath, how, { env, stdio: ["ignore", "ignore", "inherit"] });
+// The last pipe is for telling the app to close in words, which is how the desktop app does it on every system.
+const app = spawn(process.execPath, how, { env, stdio: ["ignore", "ignore", "inherit", "ipc"] });
 
 const call = async (method, url, body) => {
   const res = await fetch(APP + url, { method, headers: { "x-bubbles": "1", "content-type": "application/json" }, body: body && JSON.stringify(body) });
@@ -511,6 +513,36 @@ try {
     const page = await fetch(`${APP}/api/bridge/web`, { method: "POST", headers: { "content-type": "application/json", "x-bubbles": "1", origin: "https://evil.example" }, body: JSON.stringify({ on: true }) });
     assert.equal(page.status, 403, "from another site's page");
     assert.equal((await web()).on, false);
+  });
+
+  // Last, because it closes the app.
+  await report("when Bubbles closes, the program that gave it a web address closes with it", async () => {
+    const running = (pid) => {
+      try {
+        process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+      // A program that has ended, but whose parent left before collecting it, stays on Linux's list. It isn't running.
+      try {
+        return fs.readFileSync(`/proc/${pid}/stat`, "utf8").split(") ").pop()[0] !== "Z";
+      } catch {
+        return true;
+      }
+    };
+    await call("POST", "/api/bridge/web", { on: true, way: "cloudflared" });
+    for (let i = 0; i < 50 && (await web()).state !== "open"; i++) await wait(100);
+    assert.equal((await web()).state, "open");
+    const pid = Number(fs.readFileSync(path.join(home, "cloudflared-pid"), "utf8"));
+    assert.ok(running(pid), "the stand-in program is running");
+    const left = new Promise((ok) => app.once("exit", ok));
+    // The desktop app asks in words. Started from a Terminal, the app is told by a signal, which Windows doesn't have.
+    if (process.platform === "win32") app.send("close");
+    else app.kill("SIGTERM");
+    await Promise.race([left, wait(8000)]);
+    assert.ok(app.exitCode !== null || app.signalCode !== null, "the app closed when it was told to");
+    for (let i = 0; i < 50 && running(pid); i++) await wait(100);
+    assert.equal(running(pid), false, "the program was left running");
   });
 } finally {
   await Promise.allSettled(clients.map((c) => c.close()));

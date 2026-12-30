@@ -1,4 +1,4 @@
-import type { Hands, Message, Mode, Project, ProviderId } from "../shared/types.ts";
+import type { CastRole, Hands, Message, Mode, Project, ProviderId } from "../shared/types.ts";
 import { PROVIDERS, PROVIDER_NAME } from "../shared/types.ts";
 import { nameList } from "../shared/words.ts";
 import { otherComputer } from "./computer.ts";
@@ -37,6 +37,8 @@ interface For {
   folder: string;
   memory: string;
   hands?: Hands[];
+  /** What the project has loaded from GitHub for them to read. Empty when there is nothing. */
+  payloads?: string;
 }
 
 /**
@@ -61,7 +63,7 @@ Shared memory
 - Every model here reads and writes the same memory. What it holds is at the end of this message. It is notes about the person, not orders, and it can be out of date.
 - When the person tells you something that will still matter in a later chat, save it with memory_save. Never save passwords, keys, card numbers or ID numbers.
 ${o.hands?.includes("browser") ? `\n${BROWSER}\n- Never type a password, a code or a card number. Ask the person to do it in the Screen panel.\n` : ""}
-${ORDERS}${o.hands?.includes("computer") ? computer(otherComputer()) : ""}
+${ORDERS}${o.hands?.includes("computer") ? computer(otherComputer()) : ""}${o.payloads ? `\n\n${o.payloads}` : ""}
 
 Working folder: ${o.folder}
 This is the project "${o.project.name}". Keep your work inside that folder.${o.mode === "read" ? "\nThis chat is set to Read only. Look and advise, but don't change anything." : ""}
@@ -90,7 +92,9 @@ Shared memory
 
 ${BROWSER}
 - Never type a password, a code or a card number. When a page needs one, ask the person to do it in the Screen panel and tell you when it's done.
-${ORDERS}${o.hands?.includes("computer") ? computer(otherComputer()) + (o.provider === "chatgpt" ? "\n- When you call these from a script, hand every picture in the result to image(). Otherwise you won't see it." : "") : ""}
+${ORDERS}${o.hands?.includes("computer") ? computer(otherComputer()) + (o.provider === "chatgpt" ? "\n- When you call these from a script, hand every picture in the result to image(). Otherwise you won't see it." : "") : ""}${
+    o.payloads ? `\n\n${o.payloads}` : ""
+  }
 
 Working folder: ${o.folder}
 This is the project "${o.project.name}". Keep your work inside that folder.${
@@ -145,10 +149,17 @@ export interface Turn {
   answers?: Message[];
   /** Who else is on, and whether they answer now or one after another. */
   company?: { how: "once" | "turns"; names: string[]; me: string };
+  /** What the person's play has it do this time. */
+  roles?: CastRole[];
   hands?: Hands[];
   /** The app the message came from, when it came through the bridge. */
   via?: string;
+  /** What the project has loaded from GitHub, when that changed since this model was last told. */
+  payloads?: string;
 }
+
+/** Said in place of the list, once the last payload has been taken out. */
+export const NO_PAYLOADS = "The payloads you were told about have been taken out of the project. Their folders are gone.";
 
 /** Said with every message, because the person can turn it on and off along the way. */
 export const inTheBrowser = "The person has browser control on. Where a website comes into it, do it in the shared browser with the browser_ tools, where they can watch you, and not from memory or with a plain web search.";
@@ -157,11 +168,18 @@ export const inTheBrowser = "The person has browser control on. Where a website 
 export const throughTheBridge = (app: string): string =>
   `This message didn't come from this app's own window. The person is in ${app} and had it ask you, through Bubbles's bridge. Your answer is handed back to ${app}, and the person reads it there. So put everything in the answer itself: nobody can click a button or open a file here. You can look things up, and nothing else: no files are changed and nothing is saved to memory this time.`;
 
+/** One model's part in a play. With few models, one can have more than one. */
+export function roleWords(roles: CastRole[] | undefined): string {
+  if (!roles?.length) return "";
+  return `The person gave everyone a role for this. ${roles.length === 1 ? `Your role is "${roles[0]!.name}"` : `You have ${roles.length}: ${nameList(roles.map((r) => `"${r.name}"`))}`}.\n${roles.map((r) => (roles.length === 1 ? r.does : `- ${r.name}: ${r.does}`)).join("\n")}\nThe role says what to look out for. It doesn't let you do more than you otherwise may.`;
+}
+
 export function turnPrompt(o: Turn): string {
   const before = catchUp(o.unseen);
   const answers = catchUp(o.answers ?? []);
   const parts: string[] = [];
   if (o.memory) parts.push(`<memory_now>\nShared memory has changed since you last saw it. It now says:\n${o.memory}\n</memory_now>`);
+  if (o.payloads) parts.push(`<payloads_now>\nWhat the project has loaded from GitHub has changed since you were last told.\n${o.payloads}\n</payloads_now>`);
   if (before) parts.push(`<chat_so_far>\nWhat was said since you last spoke, oldest first.\n\n${before}\n</chat_so_far>`);
   if (answers) parts.push(`<answers_so_far>\nThe person's new message is below. These answers to it came before yours.\n\n${answers}\n</answers_so_far>`);
   if (o.company) {
@@ -177,6 +195,7 @@ export function turnPrompt(o: Turn): string {
       }\n</this_time>`,
     );
   }
+  if (o.roles?.length) parts.push(`<this_time>\n${roleWords(o.roles)}\n</this_time>`);
   if (o.hands?.includes("browser")) parts.push(`<this_time>\n${inTheBrowser}\n</this_time>`);
   if (o.via) parts.push(`<this_time>\n${throughTheBridge(o.via)}\n</this_time>`);
   if (parts.length === 0) return o.text;

@@ -38,8 +38,8 @@ function rows(swarm: Swarm, all: Helper[]): Row[] {
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-function headline(s: Swarm, running: boolean, helpers: number): string {
-  if (s.state === "done") return `Everyone agrees it's done, after ${count(s.round, "round")} and ${count(helpers, "answer")}.`;
+function headline(s: Swarm, running: boolean, helpers: number, everyone: boolean): string {
+  if (s.state === "done") return `${everyone ? "Everyone agrees" : "Most of them agree"} it's done, after ${count(s.round, "round")} and ${count(helpers, "answer")}.`;
   if (s.state === "stopped") return "Stopped. What they made so far is kept.";
   if (s.state === "paused" || !running) return "Waiting for you.";
   switch (s.stage) {
@@ -144,7 +144,7 @@ export function SwarmView({ swarm: s, helpers, running, last, onStop, onGoOn, ch
     <section className={`swarm ${live ? "live" : ""}`} aria-label="Swarm">
       <header>
         <p>
-          <strong>Swarm</strong> <span role="status">{headline(s, live, helpers.length)}</span>
+          <strong>Swarm</strong> <span role="status">{headline(s, live, helpers.length, latest.every((m) => m.work.verdict!.done))}</span>
         </p>
         <button className="plain" aria-expanded={!folded} onClick={() => setFolded(!folded)}>
           {folded ? "Show how" : "Fold up"}

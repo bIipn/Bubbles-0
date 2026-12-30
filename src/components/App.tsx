@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { OwnCommand, Reading } from "@/shared/commands";
 import { deepest } from "@/shared/commands";
+import type { Play } from "@/shared/plays";
+import { cast, fewest, poolFor, runOf, wishOf } from "@/shared/plays";
 import type { AppState, Choice, Hands, How, Mode, Project, ProviderId, ProviderStatus, Thread, UpdateState } from "@/shared/types";
 import { BY_HAND, PROVIDERS } from "@/shared/types";
 import { Accounts } from "./Accounts";
@@ -17,6 +19,8 @@ import { Devices } from "./Devices";
 import { Eyes } from "./Eyes";
 import type { Moment, Mood } from "./Eyes";
 import { Files } from "./Files";
+import type { HubAsk } from "./PromptHub";
+import { PromptHub } from "./PromptHub";
 import { Memory } from "./Memory";
 import { COMPUTER_NAME, Screen } from "./Screen";
 import { Sidebar } from "./Sidebar";
@@ -28,8 +32,9 @@ import { Bigger, Close, Menu, Trash } from "./icons";
 import type { Talk } from "./useThread";
 import { useThread } from "./useThread";
 
-type Panel = "memory" | "screen" | "connections" | "files" | "activity" | "usage" | "bridge" | "accounts" | "phone" | "commands" | "checkup";
+type Panel = "hub" | "memory" | "screen" | "connections" | "files" | "activity" | "usage" | "bridge" | "accounts" | "phone" | "commands" | "checkup";
 const PANEL_NAME: Record<Panel, string> = {
+  hub: "Hub",
   memory: "Memory",
   screen: "Screen",
   connections: "Connections",
@@ -42,7 +47,7 @@ const PANEL_NAME: Record<Panel, string> = {
   commands: "Commands",
   checkup: "Check-up",
 };
-const TABS: Panel[] = ["memory", "screen", "connections", "files", "activity", "usage", "bridge"];
+const TABS: Panel[] = ["hub", "memory", "screen", "connections", "files", "activity", "usage", "bridge"];
 
 /** Which version of each model, and how hard it should think. */
 export type Picks = Partial<Record<ProviderId, { model: string; effort?: string }>>;
@@ -81,6 +86,10 @@ export function App() {
   const [big, setBig] = useState(false);
   const [own, setOwn] = useState<OwnCommand[]>([]);
   const [given, setGiven] = useState<{ text: string }>();
+  /** What a /prompts or /payloads command asked the Hub to show. */
+  const [hubAsk, setHubAsk] = useState<HubAsk>();
+  /** The play that is loaded, and what was picked before it. It stays until it's taken off, or another chat is opened. */
+  const [play, setPlay] = useState<{ play: Play; before: { how: How; on: ProviderId[] } }>();
   const [moment, setMoment] = useState<Moment>();
   const [update, setUpdate] = useState<UpdateState>();
 
@@ -121,8 +130,11 @@ export function App() {
       shown.current = e.thread.id;
       // A command may have picked something else for one message. The switches stay where the person left them.
       const { choices, how: way, mode: may } = e.thread.usual ?? e.thread;
-      setHow(way);
-      setOn(choices.map((c) => c.provider));
+      // A new chat that was just started with a play still has it.
+      if (!play) {
+        setHow(way);
+        setOn(choices.map((c) => c.provider));
+      }
       setPicks((now) => ({ ...now, ...Object.fromEntries(choices.map((c) => [c.provider, { model: c.model, effort: c.effort }])) }));
       setMode(may);
       setHands(e.thread.hands ?? []);
@@ -238,7 +250,15 @@ export function App() {
     return () => window.removeEventListener("focus", load);
   }, [project.id]);
 
-  const open = (id: string | undefined) => {
+  /** Back to the models and the way of answering from before the play. */
+  const takeOff = () => {
+    if (!play) return;
+    setHow(play.before.how);
+    setOn(play.before.on);
+    setPlay(undefined);
+  };
+  const open = (id: string | undefined, keepPlay = false) => {
+    if (id !== threadId && !keepPlay) takeOff();
     if (id !== threadId) shown.current = undefined;
     setThreadId(id);
     if (!id) setHands([]);
@@ -260,6 +280,9 @@ export function App() {
   };
   /** Moves between one model, everyone at once, and everyone in turn. */
   const pickHow = (h: How) => {
+    // Another way of answering is another setup, so the play comes off.
+    if (play && h === how) return;
+    setPlay(undefined);
     if (h === "one") return turnOn(h, on.slice(0, 1));
     const ready = PROVIDERS.filter(isReady);
     if (ready.length < (h === "swarm" ? 1 : 2)) {
@@ -273,9 +296,31 @@ export function App() {
   };
   /** One at a time, a click switches to that model. Otherwise it turns the model on or off. */
   const pickModel = (id: ProviderId) => {
+    if (play) {
+      if (!isReady(id) && !on.includes(id)) return setPanel("accounts");
+      const next = on.includes(id) ? on.filter((x) => x !== id) : [...on, id];
+      // Its roles are dealt out again over whoever is on now.
+      return next.length < fewest(play.play) ? undefined : setOn(cast(play.play, next, true).crew);
+    }
     if (how === "one") return turnOn(how, [id]);
     if (on.includes(id)) return on.length > 1 ? turnOn(how, on.filter((x) => x !== id)) : undefined;
     return isReady(id) ? turnOn(how, [...on, id]) : setPanel("accounts");
+  };
+  /** Who a play would work with, if it were loaded now. */
+  const castFor = (p: Play) => (play?.play.id === p.id ? cast(p, on, true) : cast(p, poolFor(p, play?.before.on ?? on, PROVIDERS.filter(isReady))));
+  /** Sets the switches the way the play says. Nothing is sent, and how much they may do stays as it was. */
+  const loadPlay = (p: Play) => {
+    const { crew } = castFor(p);
+    if (crew.length < fewest(p)) {
+      setPanel("accounts");
+      return setProblem(`Set up ${crew.length ? "one more model" : "two models"} to use this play.`);
+    }
+    setProblem("");
+    setPlay({ play: p, before: play?.before ?? { how, on } });
+    setHow(p.how);
+    setOn(crew);
+    if (innerWidth <= 1180) setPanel(undefined);
+    else document.getElementById("message")?.focus();
   };
   const pickVersion = (c: Choice) => {
     const next = { ...picks, [c.provider]: { model: c.model, effort: c.effort } };
@@ -324,6 +369,15 @@ export function App() {
       case "stop":
         if (threadId) stop();
         break;
+      case "prompts":
+      case "templates":
+      case "plays":
+      case "payloads": {
+        const part = c.act;
+        setHubAsk((a) => ({ part, text: r.text, n: (a?.n ?? 0) + 1 }));
+        setPanel("hub");
+        break;
+      }
       case "browser":
       case "computer":
         // The computer is only handed over with its switch, which says what that means.
@@ -351,8 +405,12 @@ export function App() {
       if (await carryOut(r)) return true;
       const ready = PROVIDERS.filter(isReady);
       // What a command picks is for this message. The switches stay as they are.
+      // One that says itself how to answer, or who, leaves the play out of it.
+      const withPlay = play && !c?.how && !c?.on ? play.play : undefined;
+      const usually = play?.before ?? { how, on };
       const way = c?.how ?? how;
-      const who = c?.on ? [c.on] : c?.how ? crewFor(on, ready) : how === "one" ? on : on.filter(isReady);
+      const parts = withPlay && cast(withPlay, on.filter(isReady), true);
+      const who = parts ? parts.crew : c?.on ? [c.on] : c?.how ? crewFor(on, ready) : how === "one" ? on : on.filter(isReady);
       if (c?.on && !isReady(c.on)) {
         setPanel("accounts");
         throw new Error("Set that model up first.");
@@ -362,8 +420,8 @@ export function App() {
         throw new Error("Set up one more model for that.");
       }
       const may = c?.mode ?? mode;
-      const usual = { how, choices: on.map(choiceOf), mode };
-      const changed = way !== how || may !== mode || who.join() !== on.join();
+      const usual = { how: usually.how, choices: usually.on.map(choiceOf), mode };
+      const changed = way !== usually.how || may !== mode || who.join() !== usually.on.join();
       const choices = who.map(choiceOf);
       const efforts = c?.deepest
         ? Object.fromEntries(choices.flatMap((x) => {
@@ -382,7 +440,7 @@ export function App() {
       const paths = files.length ? await upload(project.id, files) : [];
       const added = paths.length ? `Files I added to the project: ${paths.join(", ")}` : "";
       const whole = (text: string) => [text.trim(), added].filter(Boolean).join("\n\n");
-      const id = threadId ?? (await call<Thread>("POST", "/api/threads", { projectId: project.id, how, choices: usual.choices, mode })).id;
+      const id = threadId ?? (await call<Thread>("POST", "/api/threads", { projectId: project.id, how: usual.how, choices: usual.choices, mode })).id;
       await call("POST", `/api/threads/${id}/send`, {
         text: whole(r.text),
         typed: c || r.own ? whole(typed) : undefined,
@@ -393,9 +451,10 @@ export function App() {
         usual: changed ? usual : undefined,
         efforts,
         hands: given,
-        wish: c?.name === "goal" ? { ...c.wish, goal: typed.replace(/^\/\S+\s*/, "") } : c?.wish,
+        play: withPlay && parts ? runOf(withPlay, parts) : undefined,
+        wish: withPlay ? wishOf(withPlay) : c?.name === "goal" ? { ...c.wish, goal: typed.replace(/^\/\S+\s*/, "") } : c?.wish,
       });
-      if (!threadId) open(id);
+      if (!threadId) open(id, true);
       setHands(given);
       if (paths.length) setFilesChanged((n) => n + 1);
       return true;
@@ -641,6 +700,10 @@ export function App() {
           onSend={send}
           onStop={() => stop()}
           onSetUp={() => setPanel("accounts")}
+          onHub={() => toggle("hub")}
+          hubOpen={panel === "hub"}
+          play={play?.play}
+          onTakeOff={takeOff}
         />
       </main>
 
@@ -702,6 +765,23 @@ export function App() {
             {panel === "commands" && (
               <CommandList
                 own={own}
+                onUse={(text) => {
+                  setGiven({ text });
+                  if (innerWidth <= 1180) setPanel(undefined);
+                }}
+              />
+            )}
+            {panel === "hub" && (
+              <PromptHub
+                key={`${project.id} ${project.folder ?? ""}`}
+                project={project}
+                ask={hubAsk}
+                mode={mode}
+                loaded={play?.play.id}
+                castFor={castFor}
+                onPlay={loadPlay}
+                onTakeOff={takeOff}
+                onFiles={() => setFilesChanged((n) => n + 1)}
                 onUse={(text) => {
                   setGiven({ text });
                   if (innerWidth <= 1180) setPanel(undefined);

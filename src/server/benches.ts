@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { PAYLOADS, PAYLOAD_NOTE } from "../shared/payloads.ts";
 import { PersonError, isPrivate, resolveInside } from "./files.ts";
 
 // When several models make something at the same time, each gets a copy of the
@@ -11,6 +12,9 @@ import { PersonError, isPrivate, resolveInside } from "./files.ts";
 const NEVER = new Set(["node_modules", ".git", ".next", ".turbo", ".cache", ".venv", "venv", "__pycache__", ".DS_Store"]);
 /** What a build puts out. Not copied when it's already there. When a helper makes one, it may be the very thing that was asked for. */
 const BUILT = new Set(["dist", "build", "out", "target"]);
+
+/** A folder with Bubbles's own note in it is a payload, and so is one that is still being unpacked. */
+const isPayload = (dir: string): boolean => fs.existsSync(path.join(dir, PAYLOAD_NOTE)) || (path.basename(path.dirname(dir)) === PAYLOADS && /^\.(loading|old)-/.test(path.basename(dir)));
 
 const MOST_FILES = 8_000;
 const MOST_BYTES = 250_000_000;
@@ -35,6 +39,9 @@ export async function listing(root: string, passedOver?: string[]): Promise<List
       const name = inside + e.name;
       if (NEVER.has(e.name) || isPrivate(full)) continue;
       if (e.isDirectory()) {
+        // A payload is a whole repository from GitHub, there to be read. It is loaded again in a moment, so a
+        // helper's copy of the project does without it, and it doesn't count towards a project being too big to copy.
+        if (isPayload(full)) continue;
         if (!passedOver && BUILT.has(e.name)) found.passedOver.push(name);
         if (found.passedOver.includes(name)) continue;
         if (!(await walk(full, `${name}/`))) return false;

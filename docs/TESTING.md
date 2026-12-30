@@ -62,6 +62,32 @@ If the app doesn't open at all, say which device, and what the screen showed.
 - [ ] With two accounts for one model: answer once from each, switching by hand. "Split by version and account" shows both, and the one in use is marked.
 - [ ] On a phone: the tabs fit in one row, or the row can be pushed sideways to reach Bridge. Say so if one can't be reached.
 
+## The Hub: prompts, templates, plays and payloads
+
+The tests work the Hub in a real Chrome and load payloads from a stand-in for GitHub, and one test asks the real GitHub once. What they can't do is tell whether it helps. That takes using it:
+
+- [ ] Open **Hub**, the first tab. Pick Robots, then Gaming, then Trading. Each shows prompts of its own, and the numbers on Prompts and Templates change with it.
+- [ ] Open a prompt, press **Use in chat**, and send it to a model in a project with something in it. Say which prompts gave a better answer than what you would have typed, and which read wrong.
+- [ ] Under Templates, open "Code for a board" in Robots, or "Fix an error" in Coding. Fill in two blanks and leave one. The prompt under the fields changes as you type, and the empty blank is in square brackets in the message box.
+- [ ] Type a word in the search box with **All** picked. Prompts from several themes show, each under its theme's name.
+- [ ] Pick Science, Maps, Home, Cooking, Health and Career, one after the other. Say which prompts read wrong there, and which kind of work still has no theme.
+- [ ] Under Plays, open "Ship a change". It names the models you have, each with a role, and says how many rounds and how many answers it takes. Press **Load this play**: the same setup is above the message box, and Swarm is on.
+- [ ] Turn one of the models off. The roles are handed out again among the ones left. Turn it back on, then press **Take off**: the models and the way of working are what they were before.
+- [ ] Send a small real change with "Ship a change" in Ask first, in a project that has tests. You are asked before the tests are run. Say whether the roles made a difference, and whether the answers it said it would take were about right.
+- [ ] Try "Three ways to see it" on a real decision, and "Draft, doubt, finish" on something you have to write. Say which plays you would use again and which you wouldn't.
+- [ ] Open `plays` in your Bubbles folder, change the name and a role in `my-first-play.json`, and open Plays again. Your change is there, under Yours. Break the file on purpose, by taking out a comma: the Hub names the file and says what is wrong.
+- [ ] Under Payloads, pick Robots, then ESP32. A list comes up with stars, language, licence and size. Say how long it took.
+- [ ] Pick Gaming, then Xbox, then PlayStation. Say whether what is at the top is what you hoped to find there, and which topics are missing from any theme.
+- [ ] Type `esp32 servo` in the box and press Search. The list is for those words inside the picked topic.
+- [ ] Press **Load** on a small one. It moves to "In this project" with its number of files. Open Files: it is under `payloads`.
+- [ ] Ask a model "what payloads do you have, and what is in the first one?". It names the folder and reads from it. Say which models did and which didn't.
+- [ ] Load a big one, such as a game engine. It stops at 250 MB and says part is missing. Say how long that took and whether the app stayed usable meanwhile.
+- [ ] Press **Remove**, then **Keep**. It is still there. Remove it for real: the folder is gone from Files.
+- [ ] Search ten or more times quickly. Bubbles says GitHub wants a minute's rest, in a sentence, and works again after a minute.
+- [ ] Turn the internet off and open Payloads. It says GitHub couldn't be reached, and what is loaded is still listed.
+- [ ] On a phone: the themes and topics wrap inside the screen, a prompt opens and goes to the message box, and Load works from there.
+- [ ] Type `/payloads raspberry pi camera` in the message box. The Hub opens at Payloads with that search. `/plays bug` opens it at Plays.
+
 ## The bridge: asking from another AI app
 
 This is the part nobody but you can try: it needs the apps themselves, and your own accounts. GitHub's machines try it with real connector clients and stand-ins for the models. The list is written with Claude's desktop app as the app that asks, because that one takes a file and nothing else to install. Every line of it holds for any other app on the computer too: pick it in the Bridge panel, under "On this computer". The part after it is for the apps on the web.
@@ -87,13 +113,14 @@ None of this could be tried from here: it needs a real tunnel, and the companies
 
 - [ ] **Get an address.** Install one of the three programs the panel names. Cloudflare's needs no account: `brew install cloudflared` on a Mac, `winget install --id Cloudflare.cloudflared` on Windows. In Bridge, pick "On the web or a phone", pick the program, and turn on "Give the bridge a web address". In a few seconds it says "It is open" and shows an address ending in `/mcp`. If it says the program stopped, say what it said.
 - [ ] **Nothing but the bridge.** Open the address in a browser without the `/mcp`. It shows one small page that says "This is a Bubbles bridge". Add `/api/state` to it: "Nothing here."
-- [ ] **ChatGPT.** Follow the panel's steps for ChatGPT. Say whether your plan has Developer mode, and whether it took the address. It should send you to a page with a six-digit code. The same code is in Bubbles, under "Waiting for your yes", with "ChatGPT" and "chatgpt.com". Press Allow. The page takes you back, and ChatGPT lists three tools: ask, answer, models.
+- [ ] **ChatGPT.** Follow the panel's steps for ChatGPT. Say which plan you are on, whether the plus on its Plugins page has "Add custom MCP server" at all, and whether it took the address. It should send you to a page with a six-digit code. The same code is in Bubbles, under "Waiting for your yes", with "ChatGPT" and "chatgpt.com". Press Allow. The page takes you back, and ChatGPT lists three tools: ask, answer, models.
 - [ ] **Ask from ChatGPT.** "Use Bubbles to ask Grok what it thinks of pineapple on pizza." ChatGPT may ask before it uses the tool. Grok's answer comes back. In Bubbles, the Bridge project has the chat, marked "Asked through ChatGPT".
 - [ ] **Never itself.** From ChatGPT, name nobody: "ask Bubbles for a second opinion". Whoever answers, it isn't ChatGPT.
 - [ ] **Claude on the web or your phone.** The same, with the panel's steps for Claude. It should then also work from Claude on your phone, with nothing more to set up there.
 - [ ] **Gemini and Grok,** if you have them: the same. For Gemini, say whether "Custom apps" was there at all for your account.
 - [ ] **A no.** Add it to another app, and press "Don't allow". The page takes you back, and that app says it couldn't connect.
 - [ ] **Take off.** Under "Allowed to ask from the web", press "Take off" next to ChatGPT, and ask from ChatGPT again. It can't, and offers to connect again.
+- [ ] **Closing Bubbles closes the address.** With the address open, quit Bubbles. In Activity Monitor on a Mac, or Task Manager on Windows, the program that gave the address (tailscale, ngrok or cloudflared) is gone too, and the address no longer answers. Open Bubbles again: the door opens again by itself, with the same address for Tailscale and ngrok and a new one for Cloudflare.
 - [ ] **Shut.** Turn "Give the bridge a web address" off. Asking from ChatGPT fails. With Cloudflare the address is a new one when you turn it on again, so the app has to be given the new one. With Tailscale or ngrok it is the same one, and the apps you allowed carry on.
 - [ ] **Bubbles closed and opened.** With the door open, quit Bubbles and open it again. The door is open again by itself.
 

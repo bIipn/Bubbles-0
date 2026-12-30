@@ -28,6 +28,8 @@ export const Slash = () => <Icon><path d="M12.5 4 7.5 16" /></Icon>;
 export const Book = () => <Icon><path d="M4 4.5h4.5A1.5 1.5 0 0 1 10 6v10a1.5 1.5 0 0 0-1.5-1.5H4zM16 4.5h-4.5A1.5 1.5 0 0 0 10 6v10a1.5 1.5 0 0 1 1.5-1.5H16z" /></Icon>;
 export const Link = () => <Icon><path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.5-2.5A3 3 0 0 0 11 4.8l-.8.8M11.5 8.5a3 3 0 0 0-4.2 0L4.8 11A3 3 0 0 0 9 15.2l.8-.8" /></Icon>;
 export const Dot = () => <Icon><circle cx="10" cy="10" r="2.5" /></Icon>;
+export const Layers = () => <Icon><path d="M10 3.2 3 6.8l7 3.6 7-3.6zM3.4 10.4 10 13.8l6.6-3.4M3.4 13.6 10 17l6.6-3.4" /></Icon>;
+export const Star = () => <Icon><path d="m10 3 2.1 4.4 4.9.7-3.5 3.4.8 4.8L10 14l-4.3 2.3.8-4.8L3 8.1l4.9-.7z" /></Icon>;
 export const Sun = () => <Icon><circle cx="10" cy="10" r="3.2" /><path d="M10 2.5v1.7M10 15.8v1.7M2.5 10h1.7M15.8 10h1.7M4.7 4.7l1.2 1.2M14.1 14.1l1.2 1.2M4.7 15.3l1.2-1.2M14.1 5.9l1.2-1.2" /></Icon>;
 
 export const Chevron = () => (

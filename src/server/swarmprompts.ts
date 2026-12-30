@@ -1,7 +1,7 @@
-import type { Message, Mode, Project, ProviderId, Score } from "../shared/types.ts";
+import type { CastRole, Message, Mode, Project, ProviderId, Score } from "../shared/types.ts";
 import { PROVIDER_NAME } from "../shared/types.ts";
 import { unsigned } from "../shared/swarm.ts";
-import { BROWSER, ORDERS, catchUp, whoAmI } from "./prompt.ts";
+import { BROWSER, ORDERS, catchUp, roleWords, whoAmI } from "./prompt.ts";
 
 // What each one in a swarm is told. The rules that keep it fair are in these
 // words as much as in the code: the finish line is written before there is any
@@ -82,18 +82,24 @@ function pieceBlock(p: Piece, o: { best?: boolean; inFolder?: boolean; most: num
 const ALL_PIECES = 180_000;
 const share = (n: number) => Math.floor(ALL_PIECES / Math.max(1, n));
 
+/** A role from the person's play. Whoever judges the work isn't told about it, so it mustn't show. */
+const asRole = (roles: CastRole[] | undefined): string => (roles?.length ? `\n${roleWords(roles)}\nDo the whole job below, with that in mind. Don't mention your role in what you make or say.\n` : "");
+
+const RUN_TESTS = "The person wants the project's own tests run. If it has any, run them the way the project says to, and say which ones failed. If it has none, or they can't run here, say that. Don't install or download anything for it that the project doesn't already ask for.";
+
 // ── The jobs ────────────────────────────────────────────────────────────────
 
-export function planJob(o: { most: number; goal?: string; split?: boolean; many?: boolean; crew?: { name: string; good: string }[] }): string {
+export function planJob(o: { most: number; goal?: string; split?: boolean; many?: boolean; crew?: { name: string; good: string; roles?: CastRole[] }[]; test?: boolean }): string {
   // With more than one model, the plan also says who makes which part.
   const crew = (o.crew ?? []).length > 1 ? o.crew! : undefined;
+  const roles = (crew ?? []).some((c) => c.roles?.length);
   return `Several models are about to work on this message at the same time. Then others compare or check what they made, and it goes round until it's right. You plan it. Don't do the work itself.
 
 1. Look around in the folder as far as you need to understand the job.
 
 2. Write the finish line: 2 to 6 short sentences that will be true when it's done. Someone who knows nothing about how it was made has to be able to check each one by looking at the result. Stick to what the person asked for. Don't add wishes of your own, and don't ask for anything nobody here can check.${
     o.goal ? `\n   The person has already said when it's done: "${o.goal}". That goes first.` : ""
-  }
+  }${o.test ? "\n   The person wants the project's own tests run. If the project has any, make it one of the points that they pass." : ""}
 
 3. Choose how to go about it:
    - "versions": everyone does the whole job, and the best one is built on. For anything that is one piece: an answer, a text, a design, a plan, a bug, a small program.
@@ -105,8 +111,8 @@ export function planJob(o: { most: number; goal?: string; split?: boolean; many?
        ? `
 
    For parts, also say who makes each one. These are here, with what each tends to be good at:
-${crew.map((c) => `   - ${c.name}: ${c.good}`).join("\n")}
-   Give each part to whoever suits it. Where it makes no difference, spread the parts out so that nobody waits for someone who has three. Someone may get more than one part, and not everyone has to get one. If the person said who should do something, that settles it. Add in a few words why that one.`
+${crew.map((c) => `   - ${c.name}: ${c.good}${c.roles?.length ? `\n     The person gave it a role: ${c.roles.map((x) => `"${x.name}", ${x.does.replace(/\s+/g, " ")}`).join(" And ")}` : ""}`).join("\n")}
+   Give each part to whoever suits it. Where it makes no difference, spread the parts out so that nobody waits for someone who has three. Someone may get more than one part, and not everyone has to get one. If the person said who should do something, that settles it.${roles ? " That goes for the roles too: a part that belongs to a role goes to whoever has it." : ""} Add in a few words why that one.`
        : ""
    }
 
@@ -117,16 +123,16 @@ End your answer with this block. It has to be valid JSON, in the language the pe
 For parts: {"finish": ["…"], "way": "parts", "parts": [{"name": "Short name", "task": "All someone needs to know to make it"${crew ? `, "who": "${crew[0]!.name}", "why": "A few words"` : ""}}]}`;
 }
 
-export function makeJob(o: { finish: string[]; own: boolean; part?: { name: string; task: string }; others?: { name: string; task: string }[] }): string {
+export function makeJob(o: { finish: string[]; own: boolean; test?: boolean; roles?: CastRole[]; part?: { name: string; task: string }; others?: { name: string; task: string }[] }): string {
   const files = o.own
-    ? "- Your working folder is your own copy of the project. Make real files there, not descriptions of files. If something can be run or tested, do that before you say it works."
+    ? "- Your working folder is your own copy of the project. Make real files there, not descriptions of files. If something can be run or tested, do that before you say it works." + (o.test ? `\n- ${RUN_TESTS}` : "")
     : "- You can't change files this time. If the job needs that, write out exactly what goes in which file.";
   const end = "- End with the finished work. If it's in files, say what you made, how to use it, and what you couldn't check.";
   if (o.part) {
     return `The job is split into parts, and everyone makes a different one right now. Yours is "${o.part.name}":
 
 ${o.part.task}
-
+${asRole(o.roles)}
 The others are making these. You won't see them until later, so stick to what is settled here:
 ${(o.others ?? []).map((p) => `- "${p.name}": ${cut(p.task, 1500)}`).join("\n")}
 
@@ -137,17 +143,17 @@ ${files}
 ${end}`;
   }
   return `Several helpers are doing this whole job at the same time, each on their own. Do all of it, your own way, as well as you can. Afterwards the versions are compared without a name on them, and the best one is built on.
-
+${asRole(o.roles)}
 ${finishLine(o.finish)}
 
 ${files}
 ${end}`;
 }
 
-export function compareJob(o: { finish: string[]; pieces: Piece[] }): string {
+export function compareJob(o: { finish: string[]; pieces: Piece[]; roles?: CastRole[] }): string {
   const files = o.pieces.some((p) => p.files.length);
   return `Several helpers each did the whole job, without seeing each other's. Compare what they made and give each one a score.
-
+${asRole(o.roles)}
 ${finishLine(o.finish)}
 
 How to judge
@@ -235,9 +241,9 @@ If you left out any of the points, end your answer with this block, as valid JSO
 \`\`\``;
 }
 
-export function checkJob(o: { finish: string[]; result: string; files: string[]; left: string[]; own: boolean }): string {
+export function checkJob(o: { finish: string[]; result: string; files: string[]; left: string[]; own: boolean; test?: boolean; roles?: CastRole[] }): string {
   return `There is a result for this message. Check it before the person gets it. You aren't told who made it.
-
+${asRole(o.roles)}
 ${finishLine(o.finish)}
 
 <result>
@@ -246,7 +252,7 @@ ${o.files.length ? `\nFiles that belong to it, in your working folder:\n${o.file
 </result>
 
 How to check
-- Go through the finish line one by one. Look for yourself${o.files.length ? ": open the files" : ""}. Don't take the result's word for it.${o.own ? " Your working folder is a copy, so run it and try it out if you can." : ""}
+- Go through the finish line one by one. Look for yourself${o.files.length ? ": open the files" : ""}. Don't take the result's word for it.${o.own ? " Your working folder is a copy, so run it and try it out if you can." : ""}${o.own && o.test ? `\n- ${RUN_TESTS} A test that fails because of this result is a change to ask for.` : ""}
 - Ask for a change if a point of the finish line isn't met, if something is wrong, or if something is broken. Not for a matter of taste, and not for something the person never asked for.
 - For every change say what is wrong, where it is, and what would make it right, so that someone who hasn't seen what you saw can do it.
 - If it's done, say so. Finding nothing is a good answer.${

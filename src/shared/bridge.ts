@@ -148,26 +148,27 @@ export function lineFor(way: LocalWay, run: BridgeRun, windows: boolean): string
 /**
  * The chat apps that take a connector by its web address, on the web and on a
  * phone, and where each one asks for it. Their own words for the menus, from
- * each company's help pages in December 2026.
+ * each company's help pages on 28 December 2026. These move: ChatGPT's was under
+ * "Developer mode" earlier in 2026, and is under Plugins now.
  */
 export const WEB_APPS = [
   {
     id: "chatgpt",
     name: "ChatGPT",
-    steps: ["On chatgpt.com, open Settings, then Apps, then Advanced settings, and turn on Developer mode.", "Back in Apps, press Create app. Paste the address, and pick OAuth where it asks how to sign in.", "In a chat, type @ and pick Bubbles, or just say “use Bubbles to ask Grok”."],
-    note: "ChatGPT asks before it uses a connector it doesn't know. That is its own check.",
+    steps: ["On chatgpt.com, open Plugins. Press the plus, then Add custom MCP server.", "Give it a name, and paste the address where it asks for the server's URL. Pick OAuth where it asks how to sign in, agree to its warning, and press Create as a plugin.", "Install the plugin it made. Then, in a chat, type @, pick it, and say what you want from whom."],
+    note: "ChatGPT has this on its website only, and not on every plan. If the plus has no Add custom MCP server, your plan doesn't have it. ChatGPT's Codex, under On this computer, is the other way in. ChatGPT asks before it uses a plugin it doesn't know. That is its own check.",
   },
   {
     id: "claude",
     name: "Claude",
-    steps: ["In Claude, open Customize, then Connectors.", "Press +, then Add custom connector. Paste the address and press Add, then Connect.", "It then works in Claude on the web, on your phone and in its desktop app."],
+    steps: ["In Claude, open Customize, then Connectors.", "Press Add, then Add custom connector. Paste the address and press Continue. Under Sign-in method, keep OAuth. If it asks how Claude identifies itself, pick Automatic registration. Then press Add.", "It then works in Claude on the web, on your phone and in its desktop app."],
     note: "Claude's free plan takes one custom connector.",
   },
   {
     id: "gemini",
     name: "Gemini",
     steps: ["On gemini.google.com, open Settings, then Connected Apps. If it isn't there, open Personal Intelligence first.", "Under Custom apps, press Add a custom app. Paste the address and press Next.", "It then works in Gemini on the web and on your phone."],
-    note: "Google has this for personal accounts in the US, for people of 18 and over, with History turned on.",
+    note: "Google has this for personal accounts in the US, for people of 18 and over, in English, with History turned on.",
   },
   {
     id: "grok",
@@ -178,8 +179,8 @@ export const WEB_APPS = [
   {
     id: "lechat",
     name: "Le Chat",
-    steps: ["In Le Chat, open Connectors.", "Press Add connector, then the one for your own server. Paste the address, and pick OAuth where it asks how to sign in.", "In a chat, say what you want from whom."],
-    note: "",
+    steps: ["In Le Chat, open the side panel, then Intelligence, then Connectors.", "Press Add Connector, then Custom MCP Connector. Name it bubbles, as one word, and paste the address as the server's URL.", "In a chat, say what you want from whom."],
+    note: "In a team, only its administrator can add a connector.",
   },
   {
     id: "other",

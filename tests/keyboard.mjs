@@ -12,8 +12,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { startGitHub } from "./github-standin.mjs";
 import { setUp } from "./setup.mjs";
-import { start } from "./stand-ins.mjs";
+import { log as asked, start } from "./stand-ins.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright-core");
@@ -33,7 +34,12 @@ fs.mkdirSync(clis);
 const root = setUp({ home, clis, standins: standins.port, browserArgs: ["--headless", ...(noSandbox ? ["--no-sandbox"] : [])] });
 const bundle = path.resolve(".next/standalone/server.js");
 const how = fs.existsSync(bundle) ? [bundle] : ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(PORT)];
-const app = spawn(process.execPath, how, { env: { ...process.env, BUBBLES_HOME: root, PORT: String(PORT), HOSTNAME: "127.0.0.1" }, stdio: ["ignore", "ignore", "inherit"] });
+// A stand-in plays GitHub for the Hub's payloads, so that no check here reaches the internet.
+const github = await startGitHub();
+const app = spawn(process.execPath, how, {
+  env: { ...process.env, BUBBLES_HOME: root, PORT: String(PORT), HOSTNAME: "127.0.0.1", BUBBLES_GITHUB_API: github.base, BUBBLES_GITHUB_DOWNLOADS: github.base },
+  stdio: ["ignore", "ignore", "inherit"],
+});
 
 const call = async (method, url, body) => {
   const res = await fetch(APP + url, { method, headers: { "x-bubbles": "1", "content-type": "application/json" }, body: body && JSON.stringify(body) });
@@ -225,6 +231,166 @@ try {
     }),
   );
 
+  await report("in the Hub, the arrow keys walk the themes, and a prompt goes to the message box with the keyboard", () =>
+    on(WIDE, undefined, async (page) => {
+      await page.locator('button.tab:has-text("Hub")').click();
+      const themes = page.locator('#panel [role="radiogroup"][aria-label="What you\'re working on"]');
+      await themes.locator('[role="radio"][aria-checked="true"]').focus();
+      assert.match(await keyboardIsOn(page), /^All \(panel\)$/);
+      // One stop for the whole row: the arrows move inside it, and Tab leaves it.
+      await press(page, "ArrowRight", 100);
+      assert.match(await keyboardIsOn(page), /^Coding \(panel\)$/);
+      assert.equal(await themes.locator('[aria-checked="true"]').textContent(), "Coding");
+      await press(page, "End", 100);
+      assert.match(await keyboardIsOn(page), /^Systems \(panel\)$/);
+      await press(page, "Home", 100);
+      for (let i = 0; i < 6; i++) await press(page, "ArrowRight", 60);
+      assert.equal(await themes.locator('[aria-checked="true"]').textContent(), "Robots");
+      assert.equal(await page.locator("#panel .hub-head").count(), 5, "the five ready prompts for robots");
+      await press(page, "Tab", 100);
+      assert.match(await keyboardIsOn(page), /^Prompts ?5 \(panel\)$/);
+      await press(page, "Tab", 100);
+      assert.match(await keyboardIsOn(page), /^Search robots prompts \(panel\)$/);
+      await page.keyboard.type("wiring");
+      await page.waitForTimeout(200);
+      assert.equal(await page.locator("#panel .hub-head").count(), 1);
+      await press(page, "Tab", 100);
+      assert.match(await keyboardIsOn(page), /^Check my wiring before I power it/);
+      assert.equal(await page.locator("#panel .hub-head").getAttribute("aria-expanded"), "false");
+      await press(page, "Enter", 200);
+      assert.equal(await page.locator("#panel .hub-head").getAttribute("aria-expanded"), "true");
+      // The prompt's own text can be reached and scrolled with the keyboard, then its two buttons.
+      await press(page, "Tab", 100);
+      assert.match(await keyboardIsOn(page), /^The prompt \(panel\)$/);
+      await press(page, "Tab", 100);
+      assert.match(await keyboardIsOn(page), /^Use in chat \(panel\)$/);
+      await press(page, "Enter", 300);
+      assert.match(await page.locator(".box textarea").inputValue(), /^Check the wiring of this build before I switch it on\.\n\nGo through it one connection at a time\./);
+      assert.match(await keyboardIsOn(page), /\(message box\)$/, "and the keyboard is where the prompt went");
+    }),
+  );
+
+  await report("a template's blanks are filled in with the keyboard, and what is left empty shows in the message", () =>
+    on(WIDE, undefined, async (page) => {
+      await page.locator(".box textarea").fill("/templates error");
+      await press(page, "Enter", 500);
+      assert.equal(await page.locator('#panel [role="radio"][aria-checked="true"]:has-text("Templates")').count(), 1, "/templates opens the Hub at its templates");
+      assert.equal(await page.locator('#panel input[type="search"]').inputValue(), "error");
+      await page.locator('#panel .hub-head:has-text("Fix an error")').click();
+      for (const label of ["Language", "The error", "The code", "What should have happened"]) assert.equal(await page.getByLabel(label, { exact: true }).count(), 1, `a field called ${label}`);
+      await page.getByLabel("Language", { exact: true }).fill("TypeScript");
+      await page.getByLabel("The error", { exact: true }).fill("TS2532: Object is possibly 'undefined'.");
+      assert.match(await page.locator("#panel .hub-text").textContent(), /I'm working in TypeScript and I get this error:\n\nTS2532: Object is possibly 'undefined'\.\n\nIt comes from this code:\n\n\[the code\]/);
+      assert.match(await page.locator("#panel .hub-body .quiet").textContent(), /^2 blanks are still empty\./);
+      await page.locator('#panel button:has-text("Use in chat")').click();
+      await page.waitForFunction(() => document.querySelector(".box textarea").value.length > 0);
+      const sent = await page.locator(".box textarea").inputValue();
+      assert.ok(sent.includes("TS2532") && sent.includes("[the code]") && sent.includes("What I expected: [what should have happened]") && !sent.includes("{{"), `what went into the message box: ${sent}`);
+    }),
+  );
+
+  await report("a play shows all it sets up, is loaded with the keyboard, runs that way, and comes off again", () =>
+    on(WIDE, "/", async (page) => {
+      const strip = page.locator(".play-strip");
+      const ways = page.locator('[aria-label="How they answer"] [aria-checked="true"]');
+      await page.locator(".box textarea").fill("/plays one round");
+      await press(page, "Enter", 500);
+      assert.equal(await page.locator('#panel [role="radio"][aria-checked="true"]:has-text("Plays")').count(), 1, "/plays opens the Hub at its plays");
+      const head = page.locator('#panel .hub-head:has-text("One round and done")');
+      await head.focus();
+      await press(page, "Enter", 200);
+      const body = await page.locator("#panel .hub-body").innerText();
+      for (const says of [/Gemini/, /Swarm: they make it/, /One\. Then it waits/, /More than half/, /A play can't change that/, /At least \d+ answers/]) assert.match(body, says);
+      await press(page, "Tab", 100);
+      assert.match(await keyboardIsOn(page), /^Load this play \(panel\)$/);
+      await press(page, "Enter", 300);
+      assert.match(await strip.innerText(), /One round and done[\s\S]*up to 1 round · most have to agree/);
+      assert.equal(await ways.textContent(), "Swarm");
+      assert.match(await keyboardIsOn(page), /\(message box\)$/, "the keyboard is where the message goes");
+      assert.equal((await call("GET", "/api/state")).working, 0, "nothing was sent");
+      // The socket still turns a model on, and it takes part.
+      await page.locator('[data-jack="local"]').click();
+      assert.match(await strip.innerText(), /Gemini[\s\S]*Local/);
+      await page.locator('select[aria-label="What it may do"]').selectOption("auto");
+      await page.locator(".box textarea").fill("build play.html never happy");
+      await press(page, "Enter", 300);
+      await page.locator('.swarm button:has-text("Keep going")').waitFor({ timeout: 60_000 });
+      assert.match(await page.locator(".turn.mine .through").textContent(), /^One round and done$/);
+      const id = new URL(page.url()).hash.slice(1);
+      const saved = JSON.parse(fs.readFileSync(path.join(root, ".app/threads", `${id}.json`), "utf8"));
+      const [s] = saved.swarms;
+      assert.deepEqual([s.state, s.round, s.most, s.agree, s.play.name], ["paused", 1, 1, "most", "One round and done"], "it stopped after its one round");
+      assert.equal(await strip.count(), 1, "the play stays on in the chat that was just started");
+      await strip.locator('button:has-text("Take off")').click();
+      assert.equal(await strip.count(), 0);
+      assert.equal(await ways.textContent(), "One", "and the switches are back where they were");
+    }),
+  );
+
+  await report("a play's roles reach the models, in turns, and the chat shows who had which", () =>
+    on(WIDE, "/", async (page) => {
+      await page.locator('[aria-label="How they answer"] [role="radio"]:has-text("At once")').click();
+      if ((await page.locator('[data-jack="local"]').getAttribute("aria-checked")) !== "true") await page.locator('[data-jack="local"]').click();
+      await page.locator(".box textarea").fill("/plays sharpen");
+      await press(page, "Enter", 500);
+      await page.locator('#panel .hub-head:has-text("Sharpen a prompt")').click();
+      await page.locator('#panel button:has-text("Load this play")').click();
+      asked.length = 0;
+      await page.locator(".box textarea").fill("Write a poem about the sea.");
+      await press(page, "Enter", 300);
+      await page.waitForFunction(() => document.querySelectorAll(".prose").length >= 2 && !document.querySelector(".box footer .button:not(.send)"), null, { timeout: 60_000 });
+      const mine = page.locator(".turn.mine");
+      assert.match(await mine.innerText(), /^Sharpen a prompt: Gemini \(Reader, Writer\) and Local \(Troublemaker\)\s+Write a poem about the sea\.$/);
+      const told = asked.map((l) => JSON.stringify(l.body));
+      assert.ok(told.some((t) => /You have 2: .*Reader.* and .*Writer/.test(t)), "Gemini was told both of its roles");
+      assert.ok(told.some((t) => /Your role is .*Troublemaker/.test(t)), "and Local its own");
+      assert.ok(told.every((t) => !/Take on|run_tests/.test(t)) && told.some((t) => /This is a prompt I want to make better/.test(t)), "the play's words went along");
+    }),
+  );
+
+  await report("/payloads with words asks GitHub for them, and a repository is loaded and taken out again with the keyboard", () =>
+    on(WIDE, undefined, async (page) => {
+      await page.locator(".box textarea").fill("/payloads walker");
+      await press(page, "Enter", 300);
+      await page.locator('#panel .hub-repo:has-text("acme/walker")').waitFor();
+      assert.equal(await page.locator("#panel h3").last().textContent(), "“walker” on GitHub1");
+      assert.equal(github.seen.at(-1).query, "walker");
+      const load = page.locator('#panel .hub-repo button:has-text("Load")');
+      await load.focus();
+      await press(page, "Enter", 200);
+      await page.locator('#panel h3:has-text("In this project")').waitFor();
+      assert.match(await page.locator("#panel .items").first().textContent(), /acme\/walker.*payloads\/acme-walker · 5 files · \d+ bytes · MIT/);
+      assert.equal(await page.locator('#panel .hub-repo button:has-text("Load again")').count(), 1);
+      // Ask about it: what to say to a model, ready in the message box.
+      await page.locator('#panel button:has-text("Ask about it")').click();
+      await page.waitForFunction(() => document.querySelector(".box textarea").value.length > 0);
+      assert.equal(await page.locator(".box textarea").inputValue(), "Read payloads/acme-walker (acme/walker) and tell me what it is, how it is laid out, and which parts of it would help with what we're working on.");
+      // Removing asks first, and Keep is one press away.
+      await page.locator('#panel button:has-text("Remove")').click();
+      assert.match(await page.locator("#panel .items").first().textContent(), /Take its files out of this project\?/);
+      await page.locator('#panel button:has-text("Keep")').click();
+      assert.equal(await page.locator('#panel h3:has-text("In this project")').count(), 1);
+      await page.locator('#panel button:has-text("Remove")').click();
+      await page.locator('#panel .items button:has-text("Remove")').click();
+      await page.locator('#panel h3:has-text("In this project")').waitFor({ state: "detached" });
+      assert.deepEqual((await call("GET", "/api/payloads?project=general")).loaded, []);
+    }),
+  );
+
+  await report("when GitHub can't be asked, the Hub says why and still shows what is loaded", () =>
+    on(WIDE, undefined, async (page) => {
+      await page.locator(".box textarea").fill("/payloads toooften");
+      await press(page, "Enter", 300);
+      const alert = page.locator('#panel [role="alert"]');
+      await alert.waitFor();
+      assert.match(await alert.textContent(), /GitHub only lets Bubbles look a few times a minute/);
+      // Emptying the box goes back to the list, without pressing anything.
+      await page.locator('#panel input[type="search"]').fill("");
+      await page.locator("#panel .hub-repo").first().waitFor();
+      assert.equal(await page.locator('#panel [role="alert"]').count(), 0);
+    }),
+  );
+
   console.log("\nthe screen");
   await report("a long list of chats doesn't make the page taller than the window", () =>
     on(WIDE, undefined, async (page) => {
@@ -264,6 +430,18 @@ try {
       });
       assert.ok(line.right <= line.screen, `the line's box ends at ${line.right} on a screen ${line.screen} wide`);
       assert.ok(line.scrolls, "and the long line scrolls inside its own box");
+      // The Hub has the most to pick from: twenty-one themes, and up to thirty topics in one.
+      await page.locator('#panel button[aria-label="Close"]').click();
+      await page.locator('button.tab:has-text("Hub")').click();
+      await page.locator('#panel [role="radio"]:has-text("Payloads")').click();
+      await page.locator('#panel [role="radio"]:has-text("Coding")').click();
+      await page.locator('#panel button:has-text("All 31 topics")').click();
+      await page.locator("#panel .hub-repo").first().waitFor();
+      assert.deepEqual(await wider(), { wider: 0, moved: 0 }, "with the Hub open on its payloads");
+      const chips = await page.evaluate(() => [...document.querySelectorAll('#panel [role="radio"]')].map((b) => Math.round(b.getBoundingClientRect().right)));
+      assert.ok(chips.length >= 22 + 4 + 31 && chips.every((right) => right <= 390), `the choices end at ${Math.max(...chips)}`);
+      const rows = await page.evaluate(() => [...document.querySelectorAll("#panel .hub-repo")].map((r) => Math.round(r.getBoundingClientRect().right)));
+      assert.ok(rows.length >= 4 && rows.every((right) => right <= 390), `the repositories end at ${Math.max(...rows)}`);
     }),
   );
 
@@ -310,7 +488,7 @@ try {
       await page.waitForTimeout(200);
       await checked(page, "the command list");
       await page.locator(".box textarea").fill("");
-      for (const panel of ["Memory", "Screen", "Connections", "Files", "Activity", "Usage", "Bridge"]) {
+      for (const panel of ["Hub", "Memory", "Screen", "Connections", "Files", "Activity", "Usage", "Bridge"]) {
         await page.locator(`button.tab:has-text("${panel}")`).click();
         await page.waitForTimeout(900);
         await checked(page, `the ${panel} panel`);
@@ -332,6 +510,46 @@ try {
       await checked(page, "the computer question");
     }),
   );
+  await report("finds nothing in the Hub: a prompt open, a template with its blanks, and payloads found and loaded", () =>
+    on(WIDE, undefined, async (page) => {
+      await page.locator('button.tab:has-text("Hub")').click();
+      await page.locator('#panel [role="radio"]:has-text("Trading")').click();
+      await page.locator("#panel .hub-head").first().click();
+      await checked(page, "the Hub, with a prompt open");
+      await page.locator('#panel [role="radio"]:has-text("Templates")').click();
+      await page.locator("#panel .hub-head").first().click();
+      await page.locator("#panel .hub-blank input").first().fill("BTC against the dollar");
+      await checked(page, "the Hub, with a template being filled in");
+      await page.locator('#panel [role="radio"]:has-text("Payloads")').click();
+      await page.locator("#panel .hub-repo").first().waitFor();
+      await page.locator('#panel .hub-repo button:has-text("Load")').first().click();
+      await page.locator('#panel h3:has-text("In this project")').waitFor();
+      await checked(page, "the Hub, with payloads found and one loaded");
+      await page.locator('#panel button:has-text("Remove")').click();
+      await checked(page, "the Hub, asking before it removes one");
+      await page.locator('#panel .items button:has-text("Remove")').click();
+      await page.locator('#panel h3:has-text("In this project")').waitFor({ state: "detached" });
+    }),
+  );
+  await report("finds nothing in the Hub's plays, with one open and loaded, in both looks and on a phone", async () => {
+    for (const [size, look] of [[WIDE, "light"], [WIDE, "dark"], [PHONE, "light"]]) {
+      const page = await open(size, "/", look);
+      try {
+        await page.locator('button.tab:has-text("Hub")').click();
+        await page.locator('#panel [role="radio"]:has-text("Plays")').click();
+        await page.locator('#panel .hub-head:has-text("Ship a change")').click();
+        await checked(page, `a play that is open, ${look}`);
+        const right = await page.evaluate(() => Math.max(...[...document.querySelectorAll('#panel [role="radio"], #panel .hub-body *')].map((b) => Math.round(b.getBoundingClientRect().right))));
+        assert.ok(right <= size.width, `it ends at ${right}`);
+        await page.locator('#panel button:has-text("Load this play")').click();
+        await page.locator(".play-strip").waitFor();
+        await checked(page, `a play that is loaded, ${look}`);
+        assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth), 0);
+      } finally {
+        await page.close();
+      }
+    }
+  });
   await report("finds nothing in the dark look, or before any chat", async () => {
     for (const [where, look, name] of [[`/#${chat}`, "dark", "a chat in the dark look"], ["/", "light", "the start"], ["/", "dark", "the start in the dark look"]]) {
       const page = await open(WIDE, where, look);
@@ -351,6 +569,11 @@ try {
       await page.locator(".side .version").click();
       await page.waitForTimeout(1500);
       await checked(page, "the Check-up panel on a phone");
+      await page.locator('#panel button[aria-label="Close"]').click();
+      await page.locator('button.tab:has-text("Hub")').click();
+      await page.locator('#panel [role="radio"]:has-text("Payloads")').click();
+      await page.locator("#panel .hub-repo").first().waitFor();
+      await checked(page, "the Hub's payloads on a phone");
     }),
   );
 
@@ -367,6 +590,7 @@ app.kill("SIGINT");
 await new Promise((r) => (app.exitCode === null ? app.once("exit", r) : r()));
 standins.server.closeAllConnections();
 standins.server.close();
+await github.close();
 if (!failures) fs.rmSync(home, { recursive: true, force: true });
 console.log(failures ? `\n${failures} failed. What it left behind is in ${home}\n` : "\nAll good.\n");
 process.exit(failures ? 1 : 0);

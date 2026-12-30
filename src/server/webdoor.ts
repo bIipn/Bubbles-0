@@ -479,6 +479,21 @@ function end(child: ChildProcess): void {
   child.kill();
 }
 
+/**
+ * However the app goes, the program it started for the web address goes with it.
+ * Closing properly ends it already (shut, below). This is for the ways that skip
+ * that: a crash, or a server that is told to stop and leaves at once, as the one
+ * a developer starts with "npm start" does.
+ */
+let goesWithTheApp = false;
+function endWithTheApp(): void {
+  if (goesWithTheApp) return;
+  goesWithTheApp = true;
+  process.once("exit", () => {
+    if (s.child) end(s.child);
+  });
+}
+
 function stopTunnel(): void {
   const child = s.child;
   s.child = undefined;
@@ -519,6 +534,7 @@ function startTunnel(way: Tunnel): void {
   s.opening = true;
   const child = startTool(program, tunnelArgs(way, s.port!), { env: plainEnv() as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"] });
   s.child = child;
+  endWithTheApp();
   let printed = "";
   const said = (d: Buffer): void => {
     printed = (printed + d.toString()).slice(-20_000);
