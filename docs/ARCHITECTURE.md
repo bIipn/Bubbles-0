@@ -247,21 +247,40 @@ ChatGPT, Claude, Gemini and Grok on the web and on a phone can't start a program
 
 ## The Prompt hub
 
-The **Hub** tab: ready prompts, templates with blanks, and payloads from GitHub, all sorted by the same fifteen themes. In the code it is always the *Prompt hub* (`prompthub.ts`, `PromptHub.tsx`), because `server/hub.ts` already means something else: the one place every model gets its shared tools from.
+The **Hub** tab: ready prompts, templates with blanks, plays that set up a whole run, and payloads from GitHub, all sorted by the same themes. In the code it is always the *Prompt hub* (`prompthub.ts`, `PromptHub.tsx`), because `server/hub.ts` already means something else: the one place every model gets its shared tools from.
 
 | File | What it holds |
 | --- | --- |
 | `src/shared/prompthub.ts` | The themes and each theme's topics, and the small rules: `fill` puts what was typed into a template's `{{blanks}}`, `findPrompts` sifts the library |
 | `src/shared/prompts.ts` | The library itself: every ready prompt and every template, as plain text |
+| `src/shared/plays.ts` | What a play is, how a play's file is read, who gets which role, and the plays that come with the app |
+| `src/server/plays.ts` | The person's own plays, read from `~/Bubbles/plays`, and a second look at the play the screen sends along |
 | `src/shared/payloads.ts` | What a repository and a loaded payload look like, how a name or address becomes `owner/name`, what GitHub's search is asked, and the careful reading of its answer |
 | `src/server/payloads.ts` | Asking GitHub, downloading, unpacking, listing, removing, and what the models are told |
 | `src/server/untar.ts` | Unpacks a download by hand, with every rule about what may be written in one place |
 | `src/app/api/payloads` | Two thin routes: the project's payloads (look, load, remove) and `search` |
+| `src/app/api/plays` | One route that only reads: the person's own plays, and the files that couldn't be read |
 | `src/components/PromptHub.tsx` | The panel |
 
 **Prompts and templates never leave the screen.** They are text in the page. Use in chat hands one to the message box the same way a command picked from the list gets there (`given` in `App.tsx`), and the person sends it, or doesn't. A template is a prompt with `blanks`; the test for the library fails when a blank has no field, or a field no blank.
 
 **Adding a prompt, a template or a topic** is one entry in `prompts.ts` or one pair in `THEMES`. A topic is only added after looking it up on GitHub: the label has to be one many repositories carry, and the ones at the top have to be about what the name says. `servo` is the label of a web browser's engine, so servos are found with `servo topic:arduino`; `windows` and `homebrew` are led by things that have nothing to do with the theme they would sit in, so they aren't there.
+
+### Plays
+
+A play is a setup for one run, written down: who has which role, how they work (at once, in turns, swarm), how many rounds, whether everyone has to agree, whether the project's own tests are run, and words to put around the message. The swarm in `swarm.ts` does the work. A play only fills in what a person could have picked or typed.
+
+- **A play is words and settings, and Bubbles runs nothing in it.** `readPlay` takes the ten lines it knows and leaves out everything else, and names what it left out on the screen, so nobody thinks a `command` or a `mode: auto` in a file did something. There is no line for what the models may do, for loading a payload, or for a command.
+- **What the models may do is never the play's to say.** That is the chat's own setting. A role's words are given with "It doesn't let you do more than you otherwise may" after them (`roleWords` in `server/prompt.ts`).
+- **"Run tests" is asked of the models, not done by Bubbles.** It adds a line to what makers and checkers are told (`RUN_TESTS`), and only where they have a copy of the project to work in. In Ask first that gives a checker a copy too, which it otherwise only gets in Hands-free, and each command it wants to run is asked about. In Read only nobody gets a copy and nobody is told to run anything. Copies leave payloads out, so a payload's own scripts aren't there to be run.
+- **Roles are handed out by `cast`.** A role goes to the model it names if that one is taking part, and otherwise to whoever has the least to do, so with two models and three roles one has two. The screen shows who got what before anything is sent, and the same list goes with the message, so what was shown is what runs. `playOf` looks it over again on the server.
+- **In a swarm, a role goes with a model through the plan, its version, the comparing and the check.** Whoever combines is told nothing about roles: that is one result for everyone. Nobody is told whose version is whose, with a play or without.
+- **`max_rounds` counts checks.** One round is one result and one check. "Keep going" on a swarm that has stopped after its last round gives it more, as before. `require_consensus: false` lets it finish when more than half of the checkers are happy, and the chat says how many were.
+- **The message keeps the person's own words.** The play's prompt goes around them for the models only. The chat shows what was typed, with the play's name and who had which role above it (`Message.play`).
+- **Taking a play off puts back what was there**: the models that were on and how they worked. Pressing another way of working takes it off as well. Turning a model on or off keeps the play and hands the roles out again.
+- **Reading a file is careful, because it may be someone else's.** 64 KB at most, 200 files at most, only `.json` directly in the folder. Characters that hide or turn around text are taken out, since what the person reads in the Hub has to be what the models are told. The same rules hold for what the screen sends.
+
+**Adding a play** is one entry in `PLAYS`. The tests check that it reads back the same from a file, so "Copy as a file" always gives one that works.
 
 ### Payloads
 
@@ -391,6 +410,7 @@ tests/              the app's rules, tested without any model
 - An app on the web gets in only after a yes in the Bubbles window on the computer itself, and is called by the site it sends the person back to, never by the name it gives itself.
 - No model opens the places where sign-ins and keys are kept: not with a file tool, and not with a command that the app can follow there.
 - GitHub is asked for payloads without an account. No key or token is read for it or sent with it, whatever the computer has set.
+- A play is words and settings. It can't hold a command, load a payload, or change what the models may do in a chat, and Bubbles runs nothing in it.
 - What is downloaded as a payload is written as ordinary files inside the project's `payloads` folder, and Bubbles runs none of it. Remove deletes only a folder Bubbles loaded itself.
 - What a model's tool calls a step is never proof of what the step is. Some of those words are the model's own.
 - In anything under `src/`, ask which system it is with `src/server/system.ts`, never with `process.platform`. The same build runs everywhere.

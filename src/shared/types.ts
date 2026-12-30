@@ -159,6 +159,12 @@ export interface Swarm {
   notes: string[];
   /** Where each one's own files are kept. */
   folder?: string;
+  /** Done when more than half of the ones who check say so. Without this, all of them. */
+  agree?: "most";
+  /** The project's own tests are run along the way. */
+  test?: boolean;
+  /** The play it was started with. */
+  play?: Omit<PlayRun, "prompt">;
   /** How much it may do, when a command gave this swarm more than the rest of the chat. */
   mode?: Mode;
 }
@@ -173,6 +179,21 @@ export interface SwarmPart {
   why?: string;
 }
 
+/** A role in a play, and the model that has it this time. */
+export interface CastRole {
+  who: ProviderId;
+  name: string;
+  does: string;
+}
+
+/** The play a message was sent with, as the person saw it before sending. */
+export interface PlayRun {
+  name: string;
+  roles: CastRole[];
+  /** The play's own words around the message. {} is where the message goes. */
+  prompt?: string;
+}
+
 /** Extra wishes for one swarm. */
 export interface SwarmWish {
   size?: number;
@@ -181,6 +202,10 @@ export interface SwarmWish {
   goal?: string;
   /** Split it into parts if that can be done at all. */
   split?: boolean;
+  /** How many of the ones who check have to say it's done. Everyone, unless it says otherwise. */
+  agree?: "all" | "most";
+  /** Run the project's own tests, in the copies that helpers work in. */
+  test?: boolean;
 }
 
 export interface Message {
@@ -192,6 +217,8 @@ export interface Message {
   typed?: string;
   /** The app this message came from, when it came through the bridge and wasn't typed here. */
   via?: string;
+  /** The play it was sent with: its name, and who had which role. */
+  play?: Omit<PlayRun, "prompt">;
   provider?: ProviderId;
   model?: string;
   modelName?: string;

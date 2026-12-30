@@ -62,7 +62,7 @@ If the app doesn't open at all, say which device, and what the screen showed.
 - [ ] With two accounts for one model: answer once from each, switching by hand. "Split by version and account" shows both, and the one in use is marked.
 - [ ] On a phone: the tabs fit in one row, or the row can be pushed sideways to reach Bridge. Say so if one can't be reached.
 
-## The Hub: prompts, templates and payloads
+## The Hub: prompts, templates, plays and payloads
 
 The tests work the Hub in a real Chrome and load payloads from a stand-in for GitHub, and one test asks the real GitHub once. What they can't do is tell whether it helps. That takes using it:
 
@@ -70,6 +70,12 @@ The tests work the Hub in a real Chrome and load payloads from a stand-in for Gi
 - [ ] Open a prompt, press **Use in chat**, and send it to a model in a project with something in it. Say which prompts gave a better answer than what you would have typed, and which read wrong.
 - [ ] Under Templates, open "Code for a board" in Robots, or "Fix an error" in Coding. Fill in two blanks and leave one. The prompt under the fields changes as you type, and the empty blank is in square brackets in the message box.
 - [ ] Type a word in the search box with **All** picked. Prompts from several themes show, each under its theme's name.
+- [ ] Pick Science, Maps, Home, Cooking, Health and Career, one after the other. Say which prompts read wrong there, and which kind of work still has no theme.
+- [ ] Under Plays, open "Ship a change". It names the models you have, each with a role, and says how many rounds and how many answers it takes. Press **Load this play**: the same setup is above the message box, and Swarm is on.
+- [ ] Turn one of the models off. The roles are handed out again among the ones left. Turn it back on, then press **Take off**: the models and the way of working are what they were before.
+- [ ] Send a small real change with "Ship a change" in Ask first, in a project that has tests. You are asked before the tests are run. Say whether the roles made a difference, and whether the answers it said it would take were about right.
+- [ ] Try "Three ways to see it" on a real decision, and "Draft, doubt, finish" on something you have to write. Say which plays you would use again and which you wouldn't.
+- [ ] Open `plays` in your Bubbles folder, change the name and a role in `my-first-play.json`, and open Plays again. Your change is there, under Yours. Break the file on purpose, by taking out a comma: the Hub names the file and says what is wrong.
 - [ ] Under Payloads, pick Robots, then ESP32. A list comes up with stars, language, licence and size. Say how long it took.
 - [ ] Pick Gaming, then Xbox, then PlayStation. Say whether what is at the top is what you hoped to find there, and which topics are missing from any theme.
 - [ ] Type `esp32 servo` in the box and press Search. The list is for those words inside the picked topic.
@@ -80,7 +86,7 @@ The tests work the Hub in a real Chrome and load payloads from a stand-in for Gi
 - [ ] Search ten or more times quickly. Bubbles says GitHub wants a minute's rest, in a sentence, and works again after a minute.
 - [ ] Turn the internet off and open Payloads. It says GitHub couldn't be reached, and what is loaded is still listed.
 - [ ] On a phone: the themes and topics wrap inside the screen, a prompt opens and goes to the message box, and Load works from there.
-- [ ] Type `/payloads raspberry pi camera` in the message box. The Hub opens at Payloads with that search.
+- [ ] Type `/payloads raspberry pi camera` in the message box. The Hub opens at Payloads with that search. `/plays bug` opens it at Plays.
 
 ## The bridge: asking from another AI app
 

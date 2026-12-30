@@ -1947,6 +1947,632 @@ A small image that starts quickly and doesn't run as the administrator. Settings
   ),
 ];
 
+const SCIENCE: Prompt[] = [
+  ready(
+    "science",
+    "paper",
+    "Read this paper with me",
+    "What it claims, how it knows, and how far to trust it.",
+    `
+Read the paper in this chat or project, and tell me about it in plain words.
+
+What question did they ask, and what did they do to answer it? What did they find, with the numbers that matter? Then judge it: how many people, animals or samples, what they compared with, and what else could explain the result.
+
+End with how sure you would be of the main claim, and what would change your mind. Quote the place in the paper for anything important.`,
+  ),
+  ready(
+    "science",
+    "experiment",
+    "Check my experiment",
+    "Finds what could fool you before you spend the time.",
+    `
+Look at the experiment we have been planning, before I run it.
+
+What exactly is it testing? What would I see if I'm right, and what if I'm wrong? Name everything besides the thing I'm changing that could cause the same result, and say how to rule each one out.
+
+Then tell me how many measurements I need and why, and give me the whole plan again with the fixes in it.`,
+  ),
+  ready(
+    "science",
+    "numbers",
+    "What do my results say?",
+    "The right test, what it shows, and what it doesn't.",
+    `
+Look at the results in this chat or project and tell me what they show.
+
+Start with a plain look at the data: how much there is, how spread out it is, and anything that looks like a mistake. Pick a test that fits this kind of data and say why. Give the size of the effect and how uncertain it is, not only whether it passes a line.
+
+Say what these results can't tell me. If a step needs a calculation, do it with code and show it.`,
+  ),
+  ready(
+    "science",
+    "sky",
+    "What's up in the sky tonight?",
+    "What to look for, where, and with what.",
+    `
+Tell me what is worth looking at in the night sky tonight. Ask me first where I am if you don't know, and whether I have only my eyes, binoculars or a telescope.
+
+Look up what depends on the date: the Moon, which planets are up, satellites passing over, meteor showers. For each thing say when to look, in which direction and how high, and what it will really look like, not what it looks like in photographs.
+
+Put the easiest first.`,
+  ),
+  template(
+    "science",
+    "explain",
+    "Explain a piece of science",
+    "At your level, with the part most people get wrong.",
+    [
+      { key: "what", label: "What to explain", hint: "why the sky is blue but sunsets are red" },
+      { key: "level", label: "For", options: ["a curious ten-year-old", "someone who had it at school", "a student of the subject", "an expert in another field"] },
+    ],
+    `
+Explain {{what}} for {{level}}.
+
+Start with something I can picture or have seen myself. Build it up one step at a time, and say where the simple picture stops being true. Finish with the part people most often get wrong, and one thing nobody knows yet, if there is one.`,
+  ),
+  template(
+    "science",
+    "sources",
+    "Find out what is known",
+    "What the studies say, and where they disagree.",
+    [
+      { key: "question", label: "The question", hint: "does coffee affect sleep if you drink it before noon" },
+      { key: "use", label: "What it is for", hint: "deciding when to stop drinking it" },
+    ],
+    `
+Find out what research says about this: {{question}}
+
+I need it for: {{use}}
+
+Look for reviews that weigh many studies first, then the best single ones. Give me the short answer, how sure it is, and where the studies disagree and why. Link every source, and leave out any you haven't opened. Say it plainly if nobody has studied this well.`,
+  ),
+  template(
+    "science",
+    "lab-report",
+    "Write up an experiment",
+    "Purpose, method, results and what they mean.",
+    [
+      { key: "did", label: "What I did", hint: "grew cress under red, blue and white light for ten days" },
+      { key: "found", label: "What I found", hint: "heights in cm for each day, and which pots died", long: true },
+      { key: "style", label: "How it should look", options: ["a school lab report", "a short scientific paper", "a poster", "a plain blog post"] },
+    ],
+    `
+Write this up as {{style}}.
+
+What I did: {{did}}
+
+What I found:
+{{found}}
+
+Use only what I gave you, and mark anything that is missing in square brackets. Keep what I saw apart from what I think it means. Include a table or a chart where it helps, the weak spots, and what to try next.`,
+  ),
+];
+
+const MAPS: Prompt[] = [
+  ready(
+    "maps",
+    "show",
+    "Put this on a map",
+    "A map from the places in this chat or project.",
+    `
+Make a map of the places in this chat or project. Build it as one web page I can open by itself.
+
+Use Leaflet or MapLibre with OpenStreetMap's tiles, and keep the credit line they ask for. Give each place a marker with its name and what matters about it, and start zoomed so that all of them fit. If places only have an address, find where they are and list the ones you weren't sure of.
+
+It should work on a phone.`,
+  ),
+  ready(
+    "maps",
+    "clean",
+    "Clean up these coordinates",
+    "Finds the points that landed in the sea.",
+    `
+Go through the location data in this project and find what is wrong with it.
+
+Look for latitude and longitude the wrong way round, points at zero, zero, points far from all the rest, doubles, and numbers in another coordinate system than the file says. Show me what you found, with a count of each kind, before you change anything.
+
+Then write the cleaned version to a new file, leave the original alone, and say what you changed.`,
+  ),
+  ready(
+    "maps",
+    "route",
+    "Sort out this route",
+    "The stops in a sensible order, with times.",
+    `
+Put the stops in this chat in the order that wastes the least time.
+
+Ask how I'm travelling and when I need to be anywhere, if I haven't said. Keep fixed times fixed. Give me the order, about how long each leg takes, and where the plan is tight. Look up opening hours for places that have them, and say which numbers you looked up and which you estimated.
+
+Finish with the list as plain addresses that I can paste into a maps app.`,
+  ),
+  ready(
+    "maps",
+    "tracks",
+    "What does this GPS track show?",
+    "Distance, climbs, stops and the odd points.",
+    `
+Read the GPS files in this project, such as GPX, FIT or GeoJSON, and tell me what they show.
+
+For each track: the distance, how long it took moving and in all, how much it climbed, the fastest and slowest parts, and where it stopped. Say how you smoothed the heights, because raw ones always add up to too much. Point out places where the signal jumped.
+
+Write the numbers to a table, and draw the track on a simple map.`,
+  ),
+  template(
+    "maps",
+    "trip",
+    "Plan a trip",
+    "Days that fit together, with room to breathe.",
+    [
+      { key: "where", label: "Where", hint: "northern Portugal, by car" },
+      { key: "when", label: "When and how long", hint: "six days in early May" },
+      { key: "like", label: "What we like", hint: "old towns, short walks, good bread" },
+      { key: "avoid", label: "What to avoid", hint: "crowds, and more than two hours of driving a day" },
+    ],
+    `
+Plan a trip to {{where}}. It is for {{when}}.
+
+We like: {{like}}
+We want to avoid: {{avoid}}
+
+Give me each day with two or three things at most, near each other, and what to do if it rains. Say about how long it takes to get between them. Look up what has to be booked and what is closed at that time of year, with a link for each. End with the three bookings to make first.`,
+  ),
+  template(
+    "maps",
+    "app",
+    "Build an app with a map in it",
+    "What it shows, on what, and what it will cost.",
+    [
+      { key: "app", label: "What the app does", hint: "shows drinking fountains near me" },
+      { key: "data", label: "Where the places come from", hint: "OpenStreetMap" },
+      { key: "runs", label: "Runs on", options: ["a web page", "iPhone and Android", "an iPhone", "an Android phone"] },
+    ],
+    `
+Build an app that does this: {{app}}
+
+The places come from: {{data}}
+It runs on: {{runs}}
+
+Pick a map library and a source of map tiles, say what they cost once people use it, and what credit they ask for. Ask for someone's location only when they press something, and make the app useful for those who say no. Show me the smallest version that works first.`,
+  ),
+  template(
+    "maps",
+    "question",
+    "Answer a question with map data",
+    "From the question to layers, steps and an answer.",
+    [
+      { key: "question", label: "The question", hint: "which streets are more than ten minutes' walk from a park" },
+      { key: "area", label: "The area", hint: "Utrecht" },
+      { key: "tool", label: "I'd like to use", options: ["Python", "QGIS", "PostGIS", "whatever suits it"] },
+    ],
+    `
+Help me answer this about {{area}}: {{question}}
+
+I'd like to use: {{tool}}
+
+Say which data it takes and where to get it for free, with its licence. Then the steps in order, and which coordinate system to measure in so that distances come out right. Do as much of it as you can here. End with the answer, a map of it, and what could make it wrong.`,
+  ),
+];
+
+const HOME: Prompt[] = [
+  ready(
+    "home",
+    "broken",
+    "Something at home is broken",
+    "What it probably is, and when to call someone.",
+    `
+Something at home is broken. Ask me what I see, hear and smell, one or two questions at a time, until you can narrow it down.
+
+Before anything else, tell me if I should switch something off or leave the house. Then give me the likely causes, the most likely first, and a check for each that I can do safely.
+
+Say which repairs I can do, with what tools, and which are for a professional: gas, mains electricity, and anything holding up the building.`,
+  ),
+  ready(
+    "home",
+    "year",
+    "A year of looking after the house",
+    "What to do each month, before it breaks.",
+    `
+Make me a plan for looking after my home through the year. Ask first what kind of home it is, how old, what the climate is like, and what is in it that needs care.
+
+Put the jobs in the month they belong to: filters, gutters, heating, smoke alarms, seals, the garden. For each, say how long it takes and what goes wrong if it is skipped. Keep any month under two hours.
+
+Write it as a table that I can print, or as a calendar file if I ask for one.`,
+  ),
+  ready(
+    "home",
+    "declutter",
+    "Help me clear this out",
+    "A plan for one room, in short sessions.",
+    `
+Help me clear out a room. Ask me which room, what is in it, and how much time I have.
+
+Split it into sessions of about half an hour, each one finished by the end of it so the room is never worse than before. Give me one simple rule for what to keep, and say what to do with things I can't decide on. For the rest, say where it can be sold, given away or recycled near me.
+
+Start with the session that makes the biggest difference.`,
+  ),
+  ready(
+    "home",
+    "plants",
+    "What's wrong with this plant?",
+    "The likely cause, and the one thing to change first.",
+    `
+Something is wrong with one of my plants. I'll describe it or add a photo. Ask me about the light, how I water it, the pot, and what changed lately.
+
+Tell me what is most likely going on and what you see that makes you think so. Give me one thing to change first, how long to wait before I judge it, and what I'll see if it is working.
+
+If it is a pest that spreads, say so at once. If the plant is poisonous to pets or children, mention it.`,
+  ),
+  template(
+    "home",
+    "project",
+    "Plan a job around the house",
+    "What to buy, in which order, and where it goes wrong.",
+    [
+      { key: "job", label: "The job", hint: "put up shelves in the hallway" },
+      { key: "have", label: "What I have", hint: "a drill, a level, plasterboard walls" },
+      { key: "skill", label: "I've done this kind of thing", options: ["never", "a few times", "often"] },
+    ],
+    `
+Plan this job for me: {{job}}
+
+What I have: {{have}}
+I've done this kind of thing: {{skill}}
+
+Give me a list of what to buy with sizes and amounts, then the steps in order. Point out the step where it usually goes wrong and how to tell before it is too late. Say what to check for first, such as pipes and cables in the wall, and when it is wiser to hire someone.`,
+  ),
+  template(
+    "home",
+    "compare",
+    "Choose what to buy",
+    "Three that fit, and one honest pick.",
+    [
+      { key: "what", label: "What I need", hint: "a washing machine" },
+      { key: "room", label: "What it has to fit", hint: "60 cm wide, up two flights of stairs, quiet at night" },
+      { key: "budget", label: "The most I'd spend", hint: "600 euros" },
+      { key: "country", label: "Where I live", hint: "the Netherlands" },
+    ],
+    `
+Help me choose {{what}}. I live in {{country}} and would spend at most {{budget}}.
+
+It has to fit this: {{room}}
+
+Look up what is for sale now. Compare three that really fit: what each does better, what owners complain about after a year, what it costs to run, and whether it can be repaired. Link where each fact comes from. Then say which one you would buy, and what would make you choose another.`,
+  ),
+  template(
+    "home",
+    "move",
+    "Plan a move",
+    "What to do when, from now until the last box.",
+    [
+      { key: "from", label: "From", hint: "a two-room flat in Lyon" },
+      { key: "to", label: "To", hint: "a small house outside Nantes" },
+      { key: "date", label: "Moving day", hint: "1 March" },
+      { key: "who", label: "Who is moving", hint: "two adults, a baby and a cat" },
+    ],
+    `
+Plan our move from {{from}} to {{to}}. Moving day: {{date}}. Who is moving: {{who}}.
+
+Work back from that day and give me what to do each week. Include notice periods, who needs the new address, meters to read, what to have fixed or cleaned, and what to keep out of the boxes for the first night. Look up what is different where we are going. Put it in a list that I can tick off.`,
+  ),
+];
+
+const COOKING: Prompt[] = [
+  ready(
+    "cooking",
+    "fridge",
+    "Cook with what I have",
+    "Three dinners from the cupboard and the fridge.",
+    `
+Help me cook with what I already have. Ask me what is in the fridge and the cupboard, how long I have, and who can't eat what.
+
+Give me three different ideas: a quick one, a comforting one, and one I wouldn't have thought of. For each, say what I'm missing and what to use in its place.
+
+When I pick one, write the recipe with amounts and times, and say what to use up first because it won't keep.`,
+  ),
+  ready(
+    "cooking",
+    "rescue",
+    "Save this dish",
+    "Too salty, too thin, split or burnt: what to do now.",
+    `
+Something is going wrong with what I'm cooking, right now. Ask me one short question if you need to. Then tell me what to do in the next minute.
+
+Keep it short, because my hands are busy. Give me the fix that works with things most kitchens have, and a second one if that fails.
+
+When it's over, tell me in two lines what caused it, so that it doesn't happen again. If it isn't safe to eat, say that first.`,
+  ),
+  ready(
+    "cooking",
+    "week",
+    "Plan a week of meals",
+    "Dinners that share ingredients, and one shopping list.",
+    `
+Plan dinners for a week. Ask me how many of us there are, what we don't eat, which evenings are busy, and roughly what we want to spend.
+
+Let the meals share ingredients so that nothing is left to go off. Put the quick ones on the busy evenings, and cook extra once for a lunch or another night.
+
+Give me the week in a table, then one shopping list sorted by where things are in a shop, with amounts added together.`,
+  ),
+  ready(
+    "cooking",
+    "scale",
+    "Change the amounts",
+    "For more or fewer people, without ruining it.",
+    `
+Change the recipe in this chat for a different number of people. Ask me how many, if I haven't said, and what pans I have.
+
+Work out each amount in grams or millilitres, rounded to something I can measure. Don't just multiply everything: say what changes with salt, spices, yeast, oven time and the size of the pan.
+
+Give me the whole recipe again with the new numbers in the steps, so I don't have to look back.`,
+  ),
+  template(
+    "cooking",
+    "recipe",
+    "Write a recipe",
+    "Amounts, times, and how to tell it is ready.",
+    [
+      { key: "dish", label: "What to cook", hint: "mushroom risotto" },
+      { key: "people", label: "For how many", hint: "4" },
+      { key: "diet", label: "What to leave out", hint: "no alcohol, no nuts" },
+      { key: "time", label: "I have", options: ["20 minutes", "45 minutes", "a couple of hours", "the whole day"] },
+    ],
+    `
+Write me a recipe for {{dish}}, for {{people}} people. I have {{time}}. Leave out: {{diet}}
+
+Weigh what matters in grams. Put the ingredients in the order they're used. In each step say what it should look, smell or sound like when it's time to go on, not only the minutes. Name the one step that decides whether it turns out well. End with what can be made ahead, and how long the rest keeps.`,
+  ),
+  template(
+    "cooking",
+    "swap",
+    "Swap an ingredient",
+    "What to use in its place, how much, and what changes.",
+    [
+      { key: "out", label: "What to replace", hint: "eggs" },
+      { key: "dish", label: "In", hint: "banana bread" },
+      { key: "why", label: "Because", options: ["an allergy", "I've run out", "I'd rather not eat it", "it's too expensive"] },
+    ],
+    `
+I need to replace {{out}} in {{dish}}. The reason: {{why}}
+
+Say what that ingredient does in this dish, then give me the three best swaps, with the amount of each and what will be different about the taste and the texture. If it is for an allergy, warn me about other ingredients that may hold the same thing. Tell me which one you would use.`,
+  ),
+  template(
+    "cooking",
+    "party",
+    "Cook for a crowd",
+    "A menu, a timetable, and hot food at the right moment.",
+    [
+      { key: "occasion", label: "The occasion", hint: "a birthday lunch" },
+      { key: "guests", label: "Who is coming", hint: "14 people, two vegetarian, one can't have gluten" },
+      { key: "kitchen", label: "What I have", hint: "one oven, four rings, a small fridge" },
+      { key: "serve", label: "On the table at", hint: "1 pm" },
+    ],
+    `
+Help me cook for {{occasion}}. Who is coming: {{guests}}
+
+What I have: {{kitchen}}
+It has to be on the table at {{serve}}.
+
+Give me a menu that one person can manage, with most of it made the day before. Then a timetable that works back from serving, showing what is in the oven and on each ring at each moment. Add the shopping list with amounts, and how to keep food safely hot or cold.`,
+  ),
+];
+
+const HEALTH: Prompt[] = [
+  ready(
+    "health",
+    "start",
+    "Start exercising again",
+    "Three small sessions a week that you'll keep up.",
+    `
+Help me start exercising again. Ask me what I used to do, what I like, any injury or condition, and how much time I really have.
+
+Give me a plan for four weeks with three sessions a week, starting easier than I think I need. For each session say what to do, for how long, and an easier version for a bad day. Say how to tell when to do more.
+
+If something I mention should be seen by a doctor before I start, tell me so first.`,
+  ),
+  ready(
+    "health",
+    "sleep",
+    "Look at how I sleep",
+    "One change at a time, the likeliest first.",
+    `
+Help me sleep better. Ask me about my usual day: when I go to bed and get up, light, coffee, alcohol, screens, exercise, and what happens when I lie awake.
+
+Tell me which one thing is most likely to help me, and why, based on what is well studied. Have me try only that for a week, and say what to write down each morning.
+
+Tell me which signs mean I should talk to a doctor, such as loud snoring with pauses, or months of bad sleep.`,
+  ),
+  ready(
+    "health",
+    "appointment",
+    "Get ready for the doctor",
+    "A page to bring along, and the questions to ask.",
+    `
+Help me get ready for a doctor's appointment. Ask me what is bothering me, since when, what makes it better or worse, what I take, and what worries me most about it.
+
+Then write one page that I can bring: the main thing first, a short timeline, my medicines, and my questions with the most important at the top.
+
+Don't diagnose me. If something I tell you shouldn't wait for the appointment, say that before anything else.`,
+  ),
+  ready(
+    "health",
+    "habit",
+    "Build one habit",
+    "Small enough to do on the worst day.",
+    `
+Help me make one thing a habit. Ask me which one, why it matters to me, and what got in the way before.
+
+Make it so small that I would do it on my worst day. Tie it to something I already do every day, and say what to put in place so that it's easy to begin. Decide with me what counts as done, and what I do the day after I miss one.
+
+Give me a simple page to keep track for thirty days, and no lecture.`,
+  ),
+  template(
+    "health",
+    "training",
+    "Train for something",
+    "Week by week, with rest, up to the day.",
+    [
+      { key: "goal", label: "What for", hint: "a 10 km run" },
+      { key: "date", label: "When", hint: "the last Sunday of April" },
+      { key: "now", label: "What I can do now", hint: "run 3 km without stopping" },
+      { key: "days", label: "Days a week", options: ["2", "3", "4", "5"] },
+      { key: "care", label: "Injuries or conditions", hint: "a knee that aches going downhill" },
+    ],
+    `
+Make me a plan to train for {{goal}}, {{date}}. I can train {{days}} days a week.
+
+What I can do now: {{now}}
+What to be careful with: {{care}}
+
+Go up slowly, with an easier week every third or fourth, and rest before the day itself. For each session give what to do and how hard it should feel. Say what kind of pain means stop, and what to do after a week off sick. If the date is too soon to get there safely, tell me.`,
+  ),
+  template(
+    "health",
+    "result",
+    "Understand a letter or a result",
+    "What the words mean, and what to ask about it.",
+    [
+      { key: "text", label: "What it says", hint: "paste the letter or the result, without your name on it", long: true },
+      { key: "know", label: "What I want to know", hint: "whether this is something to worry about" },
+    ],
+    `
+Explain this in plain words:
+
+{{text}}
+
+What I want to know: {{know}}
+
+Go through it line by line. Say what each word or number means, what the usual range is and what a value outside it can mean, from harmless to serious. You can't examine me, so don't tell me what I have. Give me the questions to ask my doctor, and say if any of it shouldn't wait.`,
+  ),
+  template(
+    "health",
+    "track",
+    "Keep track of something",
+    "A small log, and what to look for in it.",
+    [
+      { key: "what", label: "What to track", hint: "headaches" },
+      { key: "why", label: "What I'd like to find out", hint: "what sets them off" },
+      { key: "where", label: "Keep it in", options: ["a spreadsheet", "a page to print", "a small web page", "a text file"] },
+    ],
+    `
+Set up a simple way for me to keep track of {{what}}, in {{where}}.
+
+What I'd like to find out: {{why}}
+
+Keep it under a minute a day, with only the things that help answer that. Make it for me here, with one example day filled in. Say how many weeks it takes before it can show anything, what pattern to look for, and how I could fool myself. Keep the log in this project, and don't send it anywhere.`,
+  ),
+];
+
+const CAREER: Prompt[] = [
+  ready(
+    "career",
+    "resume",
+    "Go over my resume",
+    "As someone who reads two hundred of them would.",
+    `
+Read my resume in this chat or project the way someone does who has two hundred to get through.
+
+First: what do you remember after ten seconds, and is that what I'd want? Then go through it line by line. Turn duties into results, and ask me for the numbers where they're missing. Cut what doesn't help.
+
+Never add anything I haven't told you. Give me the new version, and a list of what you changed and why.`,
+  ),
+  ready(
+    "career",
+    "practise",
+    "Practise an interview",
+    "One question at a time, with honest notes.",
+    `
+Interview me for a job. Ask me first which job it is, for the posting if I have it, and how hard you should be on me.
+
+Then be the interviewer. Ask one question at a time and wait for my answer. Follow up when I'm vague, as a real one would. After each answer tell me in two lines what worked and what to change.
+
+After six questions, stop. Tell me the two things to work on, and give me a better version of my weakest answer in my own words.`,
+  ),
+  ready(
+    "career",
+    "next",
+    "What could I do next?",
+    "Paths that fit what you know and what you want.",
+    `
+Help me think about what to do next in my work. Ask me, a few questions at a time, what I'm good at, what I like and can't stand, what I need to earn, and what I can't change.
+
+Then give me four paths: one close to what I do now, one a step up, one sideways, and one bold. For each, say what I already have, what is missing, how to get it, and what is hard about it.
+
+End with something small to try for each one within two weeks, before I decide anything.`,
+  ),
+  ready(
+    "career",
+    "week",
+    "Write up what I did",
+    "Your week as results, for a boss or a review.",
+    `
+Turn what I have been working on into a short report on what I got done. Use this chat and the files in this project, and ask me about whatever isn't in there.
+
+Lead with results and who they helped, not with how busy I was. Then what is stuck and what I need from someone. Then what is next.
+
+Keep it under two hundred words. Add a line for each result that I could keep for my next review, with numbers where I have them.`,
+  ),
+  template(
+    "career",
+    "letter",
+    "Write a cover letter",
+    "About them and you, on half a page.",
+    [
+      { key: "job", label: "The job", hint: "paste the posting", long: true },
+      { key: "me", label: "Why me", hint: "five years in a bakery, and I ran the night shift", long: true },
+      { key: "tone", label: "It should sound", options: ["warm and direct", "formal", "lively", "very short"] },
+    ],
+    `
+Write a cover letter for this job. It should sound {{tone}}.
+
+The job:
+{{job}}
+
+Why me:
+{{me}}
+
+Half a page. Open with something that is true only of this job and me. Pick the two things they need most and show, with something I did, that I have them. Say honestly how I'd close a gap that matters. No empty phrases, and nothing that I haven't told you.`,
+  ),
+  template(
+    "career",
+    "salary",
+    "Ask for more money",
+    "What to ask, what to say, and what if they say no.",
+    [
+      { key: "job", label: "My job", hint: "shift leader in a warehouse, three years" },
+      { key: "where", label: "Where", hint: "Leeds" },
+      { key: "now", label: "What I earn or was offered", hint: "31,000 a year" },
+      { key: "case", label: "Why I'm worth more", hint: "I trained six people and cut returns by a fifth" },
+    ],
+    `
+Help me ask for more. My job: {{job}}, in {{where}}. What I earn or was offered: {{now}}
+
+Why I'm worth more: {{case}}
+
+Look up what this work pays there, and link where the numbers come from. Suggest what to ask for and the least I should be happy with. Write what I say to open the conversation, in words a person would use. Then the three answers I'm likely to get, and what I say to each. Include what to ask for if there is no money.`,
+  ),
+  template(
+    "career",
+    "freelance",
+    "Quote for a job",
+    "What is in it, what isn't, and a price that holds.",
+    [
+      { key: "work", label: "The work", hint: "a website for a dentist, five pages" },
+      { key: "client", label: "Who for", hint: "a practice with two dentists" },
+      { key: "rate", label: "What I need to earn", hint: "400 a day" },
+      { key: "due", label: "They want it by", hint: "the end of next month" },
+    ],
+    `
+Write a quote for this work: {{work}}
+
+Who for: {{client}}
+What I need to earn: {{rate}}
+They want it by: {{due}}
+
+List what is included and what isn't. Estimate the days for each part, with room for what always goes wrong, and say if the date isn't realistic. Set out when they pay and what an extra round of changes costs. Keep it to one page. Then tell me, separately, what to ask them before I send it.`,
+  ),
+];
+
 /** Every prompt and template, in the order the themes are shown. */
 export const PROMPTS: Prompt[] = [
   ...CODING,
@@ -1961,7 +2587,13 @@ export const PROMPTS: Prompt[] = [
   ...BUSINESS,
   ...WRITING,
   ...LEARNING,
+  ...SCIENCE,
   ...MEDIA,
+  ...MAPS,
+  ...HOME,
+  ...COOKING,
+  ...HEALTH,
+  ...CAREER,
   ...SECURITY,
   ...SYSTEMS,
 ];

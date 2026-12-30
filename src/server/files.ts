@@ -16,6 +16,7 @@ import { LINUX } from "./system.ts";
 //       files/                the project's own folder, unless another was picked
 //       versions/             what each helper in a swarm made, before it was combined
 //     commands/               the person's own / commands, one Markdown file each
+//     plays/                  the person's own plays: a run set up beforehand, one JSON file each
 //     .app/                   settings, sign-ins and the chats themselves
 //     .accounts/              a folder for each extra account, kept by the companies' tools
 
@@ -38,6 +39,7 @@ export function homeFolder(home = os.homedir()): string {
 export const APP = path.join(ROOT, ".app");
 export const ACCOUNTS = path.join(ROOT, ".accounts");
 export const COMMANDS = path.join(ROOT, "commands");
+export const PLAYS = path.join(ROOT, "plays");
 export const MEMORY = path.join(ROOT, "memory");
 export const PROJECTS = path.join(ROOT, "projects");
 

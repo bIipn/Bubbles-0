@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { castWords } from "@/shared/plays";
 import type { CSSProperties, ReactNode } from "react";
 import type { Approval, Decision, FormField, FormValues, How, Message, ProviderId, ProviderStatus } from "@/shared/types";
 import { PROVIDERS, PROVIDER_NAME } from "@/shared/types";
@@ -276,6 +277,7 @@ function Round({ exchange, first, last, next, talk, accounts, onAskAgain, onStop
     <div className={`turn mine ${first ? "first" : ""}`} data-model={answers[0]?.provider ?? next}>
       {/* Not typed here: another app passed it on through the bridge. */}
       {question.via && <p className="through">Asked through {question.via}</p>}
+      {question.play && <p className="through">{question.play.name}{question.play.roles.length > 0 && `: ${castWords({ crew: [...new Set(question.play.roles.map((r) => r.who))], roles: question.play.roles })}`}</p>}
       <div>{question.typed ?? question.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n")}</div>
     </div>
   );

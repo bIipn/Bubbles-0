@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { OwnCommand, Reading } from "@/shared/commands";
 import { readMessage } from "@/shared/commands";
+import type { Play } from "@/shared/plays";
+import { cast, factsOf, rolesOf } from "@/shared/plays";
 import type { Choice, Hands, How, Mode, ProviderId, ProviderStatus } from "@/shared/types";
 import { BY_HAND, PROVIDERS, PROVIDER_NAME } from "@/shared/types";
 import { nameList } from "@/shared/words";
@@ -67,6 +69,9 @@ interface Props {
   /** Opens the Hub, where the ready prompts are, or closes it. */
   onHub: () => void;
   hubOpen: boolean;
+  /** The play that is loaded, if any. */
+  play?: Play;
+  onTakeOff: () => void;
 }
 
 const COUNT = ["", "", "both", "all three", "all four", "all five", "all six", "all seven", "all eight", "all nine"];
@@ -186,6 +191,7 @@ export function Composer(p: Props) {
           </div>
         )}
         {menu.length > 0 && <CommandMenu list={menu} at={picked} onAt={setAt} onPick={pick} />}
+        {p.play && !reading.command?.how && !reading.command?.on && <PlayStrip play={p.play} on={on} mode={mode} running={running} onTakeOff={p.onTakeOff} />}
         {(reading.command || reading.own) && (
           <p className="will" role="status">
             <span>
@@ -257,7 +263,7 @@ export function Composer(p: Props) {
           >
             <Slash />
           </button>
-          <button type="button" className="plain icon hub-button" aria-label="Prompts and payloads" aria-expanded={p.hubOpen} aria-controls={p.hubOpen ? "panel" : undefined} title="Prompts and payloads" onClick={p.onHub}>
+          <button type="button" className="plain icon hub-button" aria-label="Prompts, plays and payloads" aria-expanded={p.hubOpen} aria-controls={p.hubOpen ? "panel" : undefined} title="Prompts, plays and payloads" onClick={p.onHub}>
             <Layers />
           </button>
           <input
@@ -307,6 +313,30 @@ export function Composer(p: Props) {
           )}
         </footer>
       </form>
+    </div>
+  );
+}
+
+/** What sending will set going, while a play is loaded: who does what, and how far it can go. */
+function PlayStrip({ play, on, mode, running, onTakeOff }: { play: Play; on: ProviderId[]; mode: Mode; running: boolean; onTakeOff: () => void }) {
+  const { crew, roles } = cast(play, on, true);
+  return (
+    <div className="play-strip" role="status" aria-label="The play that is loaded">
+      <div className="play-top">
+        <b>{play.name}</b>
+        <span>{factsOf(play, crew.length, mode).join(" · ")}</span>
+        <button type="button" className="plain" disabled={running} onClick={onTakeOff}>
+          Take off
+        </button>
+      </div>
+      <ul className="play-cast">
+        {crew.map((id) => (
+          <li key={id} data-model={id}>
+            <span className="socket in" />
+            <b>{PROVIDER_NAME[id]}</b> {rolesOf(roles, id).map((r) => r.name).join(", ")}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

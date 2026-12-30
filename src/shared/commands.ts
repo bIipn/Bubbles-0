@@ -6,8 +6,8 @@ import { isBig } from "./swarm.ts";
 // screen reads a message with this before it's sent, and shows what will happen.
 
 export type PanelName = "memory" | "browser" | "computer" | "connections" | "files" | "accounts" | "phone";
-/** The three parts of the Hub. Each has a command that opens it, and looks for the words written after it. */
-export type HubPartName = "prompts" | "templates" | "payloads";
+/** The four parts of the Hub. Each has a command that opens it, and looks for the words written after it. */
+export type HubPartName = "prompts" | "templates" | "plays" | "payloads";
 
 export interface Command {
   name: string;
@@ -62,6 +62,7 @@ export const COMMANDS: Command[] = [
   { name: "files", group: "Go to", about: "The project's files.", act: "files" },
   { name: "prompts", group: "Go to", takes: "what you're after, if you like", about: "Ready-made prompts for the work at hand, by theme.", act: "prompts" },
   { name: "templates", group: "Go to", takes: "what you're after, if you like", about: "Prompts with blanks that you fill in.", act: "templates" },
+  { name: "plays", group: "Go to", takes: "what you're after, if you like", about: "Runs that are set up already: who does what, how many rounds, and who has to agree.", act: "plays" },
   { name: "payloads", group: "Go to", takes: "what to look for on GitHub, if you like", about: "Popular GitHub repositories to load into the project, by theme.", act: "payloads" },
   { name: "connections", group: "Go to", about: "Google, Notion, GitHub and the rest.", act: "connections" },
   { name: "accounts", group: "Go to", about: "Sign in, switch accounts, and see what's left of each plan.", act: "accounts" },

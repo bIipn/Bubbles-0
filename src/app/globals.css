@@ -548,6 +548,26 @@ kbd { font: 0.88em/1.4 var(--code); background: var(--raised); border: 1px solid
 .will b { font-weight: 600; color: var(--ink); margin-right: 3px; }
 .will .plain { padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 .will .plain:hover { background: none; }
+.play-strip { display: grid; gap: 7px; padding: 11px 16px 10px; border-bottom: 1px solid var(--line); font: 500 15px/1.4 var(--label); color: var(--soft); }
+.play-top { display: flex; align-items: baseline; gap: 2px 10px; flex-wrap: wrap; }
+.play-top b { font-weight: 600; color: var(--ink); }
+.play-top .plain { margin-left: auto; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.play-top .plain:hover { background: none; }
+.play-cast { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.play-cast li { display: flex; align-items: center; gap: 6px; }
+.play-cast b { font-weight: 600; color: var(--ink); }
+.play-cast .socket, .play-roles .socket { width: 14px; height: 14px; flex: none; }
+.play-on { margin-left: 5px; font: 500 14px/1 var(--label); color: var(--soft); }
+.play-roles { list-style: none; padding: 0; display: grid; gap: 10px; font: 400 15px/1.45 var(--text); }
+.play-roles li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; }
+.play-roles .socket { margin-top: 4px; }
+.play-roles b, .play-roles strong { font-family: var(--label); font-weight: 600; }
+.play-roles p { margin: 2px 0 0; color: var(--soft); }
+.play-roles strong { color: var(--ink); }
+.play-facts { display: grid; gap: 6px; margin: 0; padding-top: 11px; border-top: 1px solid var(--line); font: 500 15px/1.4 var(--label); }
+.play-facts > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; }
+.play-facts dt { font-weight: 600; color: var(--soft); }
+.play-facts dd { margin: 0; }
 .commands button { align-items: flex-start; }
 .commands small { color: var(--soft); font: 500 14px/1.4 var(--label); }
 .commands small.says { display: block; }
@@ -886,6 +906,9 @@ ol.items, ul.items { list-style: none; margin: 0; padding: 0; }
   .pick select { padding: 8px 20px 8px 6px; }
   .pick svg { right: 5px; }
   .effort { display: none; }
+  /* The play's name and the way out of it share the first line, and what it sets goes under them. */
+  .play-top .plain { order: 1; }
+  .play-top span { order: 2; flex-basis: 100%; }
   .swarm { margin-left: calc(var(--cord-x) + 18px); padding: 11px 12px 13px; }
   .stage-row, .finish, .dealt { grid-template-columns: minmax(0, 1fr); }
   .stage-row > b { padding-top: 0; }

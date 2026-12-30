@@ -1,4 +1,4 @@
-import type { Hands, Message, Mode, Project, ProviderId } from "../shared/types.ts";
+import type { CastRole, Hands, Message, Mode, Project, ProviderId } from "../shared/types.ts";
 import { PROVIDERS, PROVIDER_NAME } from "../shared/types.ts";
 import { nameList } from "../shared/words.ts";
 import { otherComputer } from "./computer.ts";
@@ -149,6 +149,8 @@ export interface Turn {
   answers?: Message[];
   /** Who else is on, and whether they answer now or one after another. */
   company?: { how: "once" | "turns"; names: string[]; me: string };
+  /** What the person's play has it do this time. */
+  roles?: CastRole[];
   hands?: Hands[];
   /** The app the message came from, when it came through the bridge. */
   via?: string;
@@ -165,6 +167,12 @@ export const inTheBrowser = "The person has browser control on. Where a website 
 /** Said with every message that another app passed on. */
 export const throughTheBridge = (app: string): string =>
   `This message didn't come from this app's own window. The person is in ${app} and had it ask you, through Bubbles's bridge. Your answer is handed back to ${app}, and the person reads it there. So put everything in the answer itself: nobody can click a button or open a file here. You can look things up, and nothing else: no files are changed and nothing is saved to memory this time.`;
+
+/** One model's part in a play. With few models, one can have more than one. */
+export function roleWords(roles: CastRole[] | undefined): string {
+  if (!roles?.length) return "";
+  return `The person gave everyone a role for this. ${roles.length === 1 ? `Your role is "${roles[0]!.name}"` : `You have ${roles.length}: ${nameList(roles.map((r) => `"${r.name}"`))}`}.\n${roles.map((r) => (roles.length === 1 ? r.does : `- ${r.name}: ${r.does}`)).join("\n")}\nThe role says what to look out for. It doesn't let you do more than you otherwise may.`;
+}
 
 export function turnPrompt(o: Turn): string {
   const before = catchUp(o.unseen);
@@ -187,6 +195,7 @@ export function turnPrompt(o: Turn): string {
       }\n</this_time>`,
     );
   }
+  if (o.roles?.length) parts.push(`<this_time>\n${roleWords(o.roles)}\n</this_time>`);
   if (o.hands?.includes("browser")) parts.push(`<this_time>\n${inTheBrowser}\n</this_time>`);
   if (o.via) parts.push(`<this_time>\n${throughTheBridge(o.via)}\n</this_time>`);
   if (parts.length === 0) return o.text;

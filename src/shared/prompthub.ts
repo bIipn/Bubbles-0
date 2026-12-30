@@ -15,7 +15,13 @@ export type ThemeId =
   | "business"
   | "writing"
   | "learning"
+  | "science"
   | "media"
+  | "maps"
+  | "home"
+  | "cooking"
+  | "health"
+  | "career"
   | "security"
   | "systems";
 
@@ -344,6 +350,20 @@ export const THEMES: Theme[] = [
     ["Maths", "topic:math"],
     ["Flashcards", "topic:anki"],
   ]),
+  theme("science", "Science", "Papers, experiments, and the living and starry world", [
+    ["Science", "topic:science"],
+    ["Astronomy", "topic:astronomy"],
+    ["Biology", "topic:biology"],
+    ["Chemistry", "topic:chemistry"],
+    ["Neuroscience", "topic:neuroscience"],
+    ["Bioinformatics", "topic:bioinformatics"],
+    ["Genomics", "topic:genomics"],
+    ["Molecules", "topic:molecular-dynamics"],
+    ["Quantum computing", "topic:quantum-computing"],
+    ["Zotero", "topic:zotero"],
+    ["Julia", "topic:julia"],
+    ["Plots", "topic:scientific-visualization"],
+  ]),
   theme("media", "Media", "Video, sound, pictures and 3D", [
     ["Video", "topic:video"],
     ["ffmpeg", "topic:ffmpeg"],
@@ -364,6 +384,75 @@ export const THEMES: Theme[] = [
     ["Screen recording", "topic:screen-recorder"],
     ["Photography", "topic:photography"],
     ["Picture editing", "topic:image-editing"],
+  ]),
+  theme("maps", "Maps", "Maps, places, weather and getting around", [
+    ["Maps", "topic:maps"],
+    ["GIS", "topic:gis"],
+    ["OpenStreetMap", "topic:openstreetmap"],
+    ["Leaflet", "topic:leaflet"],
+    ["MapLibre", "topic:maplibre"],
+    ["Mapbox", "topic:mapbox"],
+    ["Location data", "topic:geospatial"],
+    ["GeoJSON", "topic:geojson"],
+    ["GPS", "topic:gps"],
+    ["Finding addresses", "topic:geocoding"],
+    ["Satellite pictures", "topic:satellite-imagery"],
+    ["Remote sensing", "topic:remote-sensing"],
+    ["QGIS", "topic:qgis"],
+    ["Globes", "topic:cesium"],
+    ["Weather", "topic:weather"],
+    ["Travel", "topic:travel"],
+  ]),
+  theme("home", "Home", "The house, the garden and what runs them", [
+    ["Smart home", "topic:smart-home"],
+    ["Home Assistant", "topic:home-assistant"],
+    ["HomeKit", "topic:homekit"],
+    ["ESPHome", "topic:esphome"],
+    ["Zigbee", "topic:zigbee"],
+    ["Energy use", "topic:energy-monitoring"],
+    ["Gardening", "topic:gardening"],
+    ["Growing in water", "topic:hydroponics"],
+    ["Woodworking", "topic:woodworking"],
+    ["What you own", "topic:inventory"],
+    ["Floor plans", "topic:floorplan"],
+    ["Family trees", "topic:genealogy"],
+  ]),
+  theme("cooking", "Cooking", "Recipes, meals and what is in the cupboard", [
+    ["Cooking", "topic:cooking"],
+    ["Recipes", "topic:recipes"],
+    ["Recipe keepers", "topic:recipe-manager"],
+    ["Meal plans", "topic:meal-planner"],
+    ["Food", "topic:food"],
+    ["Nutrition", "topic:nutrition"],
+    ["Shopping lists", "topic:grocery-list"],
+    ["Restaurants", "topic:restaurant"],
+    ["Coffee", "topic:coffee"],
+  ]),
+  theme("health", "Health", "Moving, sleeping, habits and keeping track", [
+    ["Fitness", "topic:fitness"],
+    ["Workouts", "topic:workout"],
+    ["Health", "topic:health"],
+    ["Habits", "topic:habit-tracker"],
+    ["Meditation", "topic:meditation"],
+    ["Mental health", "topic:mental-health"],
+    ["Calories", "topic:calorie-tracker"],
+    ["Wearables", "topic:wearables"],
+    ["Garmin", "topic:garmin"],
+    ["Apple Health", "topic:apple-health"],
+    ["Strava", "topic:strava"],
+    ["Healthcare", "topic:healthcare"],
+    ["Medical pictures", "topic:medical-imaging"],
+  ]),
+  theme("career", "Career", "Finding work, interviews and working for yourself", [
+    ["Job search", "topic:job-search"],
+    ["Resumes", "topic:resume"],
+    ["Interviews", "topic:interview-preparation"],
+    ["Cover letters", "topic:cover-letter"],
+    ["Job boards", "topic:job-board"],
+    ["Getting ahead", "topic:career"],
+    ["Remote work", "topic:remote-work"],
+    ["Freelancing", "topic:freelance"],
+    ["Tracking time", "topic:time-tracker"],
   ]),
   theme("security", "Security", "Keeping things safe, and taking them apart to see how they work", [
     ["Hardening", "topic:hardening"],
