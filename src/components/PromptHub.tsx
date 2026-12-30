@@ -6,16 +6,20 @@ import type { Blank, Prompt, ThemeId } from "@/shared/prompthub";
 import { THEMES, emptyBlanks, fill, findPrompts, themeOf } from "@/shared/prompthub";
 import type { Found, Loaded, PayloadState, Repo } from "@/shared/payloads";
 import { PAYLOADS, askAbout, repoName, short, sizeWords } from "@/shared/payloads";
+import type { Cast, OwnPlay, OwnPlays, Play } from "@/shared/plays";
+import { PLAYS, PLAY_HOW, USUAL_ROUNDS, answersFor, fewest, findPlays, rolesOf, writePlay } from "@/shared/plays";
 import { PROMPTS } from "@/shared/prompts";
-import type { Project } from "@/shared/types";
+import type { Mode, Project } from "@/shared/types";
+import { PROVIDER_NAME } from "@/shared/types";
+import { logProblem } from "@/shared/errors";
 import { moveRadio } from "./a11y";
 import { call, copyText, messageOf, remembered } from "./client";
 import { Chevron, Star } from "./icons";
 
-// The Hub: prompts that are ready to send, templates with blanks, and payloads from
-// GitHub. One row of themes at the top sorts all three.
+// The Hub: prompts that are ready to send, templates with blanks, plays that set up a
+// run, and payloads from GitHub. One row of themes at the top sorts all four.
 
-export type HubPart = "prompts" | "templates" | "payloads";
+export type HubPart = "prompts" | "templates" | "plays" | "payloads";
 
 /** Something typed in the chat that opens the Hub at one part, looking for something. */
 export interface HubAsk {
@@ -36,6 +40,7 @@ interface Kept {
 const PARTS: { id: HubPart; name: string }[] = [
   { id: "prompts", name: "Prompts" },
   { id: "templates", name: "Templates" },
+  { id: "plays", name: "Plays" },
   { id: "payloads", name: "Payloads" },
 ];
 const READY = PROMPTS.filter((p) => !p.blanks);
@@ -62,7 +67,7 @@ function Pick<T extends string>({ label, options, value, onPick, kind }: { label
   );
 }
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -73,7 +78,7 @@ function CopyButton({ text }: { text: string }) {
         setTimeout(() => setCopied(false), 1500);
       }}
     >
-      <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+      <span aria-live="polite">{copied ? "Copied" : label}</span>
     </button>
   );
 }
@@ -175,6 +180,89 @@ function PromptList({ list, grouped, open, onOpen, onUse }: { list: Prompt[]; gr
   );
 }
 
+const isOwn = (p: Play): p is OwnPlay => "file" in p;
+const MAY: Record<Mode, string> = { read: "Read only", ask: "Ask first", auto: "Hands-free" };
+
+/** One play: a row that opens to show all of what it sets up, before it's loaded. */
+function PlayRow({ p, open, onToggle, mode, loaded, cast, onLoad, onTakeOff }: { p: Play; open: boolean; onToggle: () => void; mode: Mode; loaded: boolean; cast: Cast; onLoad: () => void; onTakeOff: () => void }) {
+  const body = useId();
+  const swarm = p.how === "swarm";
+  const enough = cast.crew.length >= fewest(p);
+  const rounds = p.most ?? USUAL_ROUNDS;
+  const facts: [string, ReactNode][] = [
+    ["How", { once: "At once: everyone answers side by side, and only looks.", turns: "In turns: each one builds on the last.", swarm: "Swarm: they make it, compare, combine and check." }[p.how]],
+    ...(swarm
+      ? ([
+          ["Rounds", rounds === 1 ? "One. Then it waits for you if it isn't done." : `Up to ${rounds}. Then it waits for you if it isn't done.`],
+          ["Done when", p.agree === "most" ? "More than half of those who check it agree." : "Everyone who checks it agrees."],
+          ["Tests", !p.test ? "It doesn't ask for any to be run." : mode === "read" ? "Not run now, because this chat is Read only." : `Your project's own, in a copy of it.${mode === "ask" ? " You're asked before each command." : ""}`],
+        ] as [string, ReactNode][])
+      : []),
+    ["May do", p.how === "once" ? "Look, and nothing else." : `What you've set: ${MAY[mode]}. A play can't change that.`],
+    ["Uses", enough ? `${swarm ? "At least " : ""}${answersFor(p, cast.crew.length)} answers from your plans.` : "More models than you have set up."],
+  ];
+  return (
+    <div className="item hub-item">
+      <button type="button" className="hub-head" aria-expanded={open} aria-controls={open ? body : undefined} onClick={onToggle}>
+        <span>
+          <b>
+            {p.name} {loaded && <em className="play-on">Loaded</em>}
+          </b>
+          <small>{p.about || (isOwn(p) ? p.file : "")}</small>
+        </span>
+        <Chevron />
+      </button>
+      {open && (
+        <div id={body} className="hub-body">
+          <ul className="play-roles">
+            {cast.crew.map((id) => (
+              <li key={id} data-model={id}>
+                <span className="socket in" />
+                <div>
+                  <b>{PROVIDER_NAME[id]}</b>
+                  {rolesOf(cast.roles, id).length === 0 && <p>Helps with everything.</p>}
+                  {rolesOf(cast.roles, id).map((r) => (
+                    <p key={r.name}>
+                      <strong>{r.name}.</strong> {r.does}
+                    </p>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <dl className="play-facts">
+            {facts.map(([name, says]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{says}</dd>
+              </div>
+            ))}
+          </dl>
+          {p.prompt && (
+            <pre className="hub-text" tabIndex={0} aria-label="What it says around your message">
+              {p.prompt.split("{}").flatMap((part, i) => (i ? [<span key={i} className="hub-empty">[your message]</span>, part] : [part]))}
+              {!p.prompt.includes("{}") && <span className="hub-empty">{"\n\n"}[your message]</span>}
+            </pre>
+          )}
+          {isOwn(p) && p.ignored.length > 0 && <p className="note">A play can&apos;t do everything. Left out: {p.ignored.join("; ")}.</p>}
+          <div className="row wrap">
+            {loaded ? (
+              <button type="button" className="button small" onClick={onTakeOff}>
+                Take off
+              </button>
+            ) : (
+              <button type="button" className="button main small" onClick={onLoad}>
+                {enough ? "Load this play" : "Set up models"}
+              </button>
+            )}
+            <CopyButton text={writePlay(p)} label="Copy as a file" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RepoRow({ r, mine, busy, onLoad }: { r: Repo; mine: boolean; busy: boolean; onLoad: () => void }) {
   const facts = [r.language, r.licence ?? "no licence named", r.size ? sizeWords(r.size * 1000) : "", month(r.updated) && `updated ${month(r.updated)}`, r.archived ? "archived" : ""].filter(Boolean);
   return (
@@ -248,7 +336,21 @@ function LoadedRow({ p, busy, onUse, onRemove }: { p: Loaded; busy: boolean; onU
   );
 }
 
-export function PromptHub({ project, ask, onUse, onFiles }: { project: Project; ask?: HubAsk; onUse: (text: string) => void; onFiles: () => void }) {
+interface HubProps {
+  project: Project;
+  ask?: HubAsk;
+  /** How much the models may do now, which no play changes. */
+  mode: Mode;
+  /** The play that is loaded, by its id. */
+  loaded?: string;
+  castFor: (p: Play) => Cast;
+  onPlay: (p: Play) => void;
+  onTakeOff: () => void;
+  onUse: (text: string) => void;
+  onFiles: () => void;
+}
+
+export function PromptHub({ project, ask, mode, loaded, castFor, onPlay, onTakeOff, onUse, onFiles }: HubProps) {
   const [kept, setKept] = useState<Kept>(() => {
     const k = remembered.get<Partial<Kept>>("hub", {});
     return {
@@ -291,6 +393,28 @@ export function PromptHub({ project, ask, onUse, onFiles }: { project: Project; 
   const templates = useMemo(() => findPrompts(inTheme(TEMPLATES), text), [inTheme, text]);
   const shown = part === "templates" ? templates : ready;
   const elsewhere = useMemo(() => (theme === "all" || !text.trim() ? 0 : findPrompts(part === "templates" ? TEMPLATES : READY, text).length - shown.length), [theme, text, part, shown.length]);
+
+  // ── Plays. The person's own are files, so they may have changed while the window was away.
+  const [own, setOwn] = useState<OwnPlays>({ plays: [], problems: [] });
+  useEffect(() => {
+    let live = true;
+    const read = () => void call<OwnPlays>("GET", "/api/plays").then((o) => live && setOwn(o), (e) => logProblem("plays", e));
+    read();
+    window.addEventListener("focus", read);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", read);
+    };
+  }, []);
+  const everyPlay = useMemo<Play[]>(() => [...own.plays, ...PLAYS], [own]);
+  // One without a theme fits any work, so it shows in all of them.
+  const plays = useMemo(() => findPlays(theme === "all" ? everyPlay : everyPlay.filter((p) => !p.theme || p.theme === theme), text), [everyPlay, theme, text]);
+  const playsElsewhere = theme === "all" || !text.trim() ? 0 : findPlays(everyPlay, text).length - plays.length;
+  const playGroups = [
+    { name: "Yours", list: plays.filter(isOwn) },
+    ...[...THEMES].sort((a, b) => Number(b.id === theme) - Number(a.id === theme)).map((t) => ({ name: t.name, list: plays.filter((p) => !isOwn(p) && p.theme === t.id) })),
+    { name: "For any work", list: plays.filter((p) => !isOwn(p) && !p.theme) },
+  ].filter((g) => g.list.length);
 
   // ── Payloads
   const topic = picked ? (picked.topics.find((t) => t.id === kept.topics[picked.id]) ?? picked.topics[0]!) : undefined;
@@ -380,6 +504,7 @@ export function PromptHub({ project, ask, onUse, onFiles }: { project: Project; 
 
   const isMine = (full: string) => Boolean(mine?.loaded.some((p) => p.full.toLowerCase() === full.toLowerCase()));
   const topics = picked ? (allTopics || picked.topics.length <= FIRST_TOPICS + 1 ? picked.topics : picked.topics.filter((t, i) => i < FIRST_TOPICS || t.id === topic?.id)) : [];
+  const isPrompts = part === "prompts" || part === "templates";
   const where = topic ? `GitHub in ${topic.name}` : "all of GitHub";
 
   return (
@@ -402,6 +527,7 @@ export function PromptHub({ project, ask, onUse, onFiles }: { project: Project; 
           options={[
             { id: "prompts", name: "Prompts", count: ready.length },
             { id: "templates", name: "Templates", count: templates.length },
+            { id: "plays", name: "Plays", count: plays.length },
             { id: "payloads", name: "Payloads", ...(mine?.loaded.length ? { count: mine.loaded.length } : {}) },
           ]}
           onPick={(id) => keep({ part: id })}
@@ -436,7 +562,7 @@ export function PromptHub({ project, ask, onUse, onFiles }: { project: Project; 
         {picked && <p className="quiet">{picked.about}.</p>}
       </div>
 
-      {part !== "payloads" &&
+      {isPrompts &&
         (shown.length > 0 ? (
           <PromptList list={shown} grouped={theme === "all"} open={open} onOpen={setOpen} onUse={onUse} />
         ) : (
@@ -444,7 +570,39 @@ export function PromptHub({ project, ask, onUse, onFiles }: { project: Project; 
             {text.trim() ? `No ${part} ${picked ? `in ${picked.name} ` : ""}have “${text.trim()}” in them.` : `No ${part} here yet.`}
           </p>
         ))}
-      {part !== "payloads" && elsewhere > 0 && (
+      {part === "plays" && (
+        <>
+          {playGroups.map((g) => (
+            <div className="group" key={g.name}>
+              <h3>{g.name}</h3>
+              <div className="items">
+                {g.list.map((p) => (
+                  <PlayRow key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? undefined : p.id)} mode={mode} loaded={loaded === p.id} cast={castFor(p)} onLoad={() => onPlay(p)} onTakeOff={onTakeOff} />
+                ))}
+              </div>
+            </div>
+          ))}
+          {plays.length === 0 && (
+            <p className="quiet" role="status">
+              No plays {picked ? `in ${picked.name} ` : ""}have “{text.trim()}” in them.
+            </p>
+          )}
+          {playsElsewhere > 0 && (
+            <button type="button" className="plain hub-wider" onClick={() => keep({ theme: "all" })}>
+              {playsElsewhere} more in other themes
+            </button>
+          )}
+          {own.problems.map((x) => (
+            <p key={x.file} className="note">
+              <b>{x.file}</b> can’t be used. {x.says}
+            </p>
+          ))}
+          <p className="quiet">
+            A play sets up a run: who does what, how many rounds, and who has to agree. Loading one sends nothing, and it can’t run a program or change what the models may do. To make your own, put a file in the <code>plays</code> folder of your Bubbles folder. There’s one there to start from.
+          </p>
+        </>
+      )}
+      {isPrompts && elsewhere > 0 && (
         <button type="button" className="plain hub-wider" onClick={() => keep({ theme: "all" })}>
           {elsewhere} more in other themes
         </button>

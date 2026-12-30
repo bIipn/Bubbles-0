@@ -4,7 +4,7 @@ One chat for Claude, ChatGPT, Grok, Gemini and GitHub Copilot, and for models th
 
 It runs on your computer, on the plans you already have, and you can use it from your phone. Other AI apps can ask its models too: in ChatGPT, Claude, Gemini, Grok or any other app that takes connectors, say "ask Grok what it thinks", and Grok's answer comes back there. That is [the bridge](#from-another-ai-app-the-bridge).
 
-Its [Hub](#the-hub-prompts-templates-and-payloads) has ready-made prompts and fill-in templates for whatever you are doing, from coding and design to robots, games, engineering and trading, and finds the most-starred GitHub repositories for the same themes and loads them into a project for the models to read.
+Its [Hub](#the-hub-prompts-templates-plays-and-payloads) has ready-made prompts and fill-in templates for whatever you are doing, from coding and design to robots, games, trading, cooking and science. It has plays, which set up a whole team of models in one tap. And it finds the most-starred GitHub repositories for the same themes and loads them into a project for the models to read.
 
 The eyes at the top say how things are going. They look around while a model thinks, follow along while it writes, watch when it works a screen, stare at you when it needs an answer, wink when it's done, and doze off when nobody is there.
 
@@ -162,19 +162,21 @@ Type `/` for the list. The best known:
 | `/handover` | "fire yourself" | Writes down all the next one needs to take over |
 | `/claude`, `/chatgpt`, `/grok`, `/gemini` | | That model answers this one. On its own, it switches |
 | `/browser`, `/computer` | | Does it there |
-| `/prompts`, `/templates`, `/payloads` | | Opens the [Hub](#the-hub-prompts-templates-and-payloads), and looks for what you write after it |
+| `/prompts`, `/templates`, `/plays`, `/payloads` | | Opens the [Hub](#the-hub-prompts-templates-plays-and-payloads), and looks for what you write after it |
 
 A saying works at the start or the end of a message, never in a question, and the box shows what it will do before you send it.
 
 **Your own commands** are Markdown files in `~/Bubbles/commands`. The file's name is the command, and `$ARGUMENTS` in it is what you write after it. Commands and skills you made for Claude Code, in `~/.claude` or in a project's `.claude` folder, are in the list too, and work with all four models.
 
-### The Hub: prompts, templates and payloads
+### The Hub: prompts, templates, plays and payloads
 
-**Hub** is the first tab at the top of a chat, and the stack of sheets in the message box opens it too. Along its top are the themes: Coding, Design, AI, Data, Automation, Robots, Gaming, Engineering, Trading, Business, Writing, Learning, Media, Security and Systems. Pick the kind of work you are doing and all three of its parts show what there is for it. **All** shows everything, and the search box sifts it as you type.
+**Hub** is the first tab at the top of a chat, and the stack of sheets in the message box opens it too. Along its top are the themes: Coding, Design, AI, Data, Automation, Robots, Gaming, Engineering, Trading, Business, Writing, Learning, Science, Media, Maps, Home, Cooking, Health, Career, Security and Systems. Pick the kind of work you are doing and all four of its parts show what there is for it. **All** shows everything, and the search box sifts it as you type.
 
 **Prompts** are ready to send: "Find the bug", "Check my wiring before I power it", "Is this backtest lying?", "Ready for a console?". Open one to read it, then **Use in chat** puts it in the message box, where you can still change it, or **Copy** takes it elsewhere. They are written for any of the models, and each says what a good answer has in it.
 
 **Templates** are prompts with blanks: the error and the code it points at, the board and what is wired to it, the rules of a trading strategy. Fill in what you know and watch the prompt take shape underneath. A blank you leave empty goes into the message in square brackets, for you to finish there.
+
+**Plays** set up who does what before you send. "Ship a change" has a builder, a tester and a reviewer swarm it. "Bug hunt" has three models look at one bug, each from another side, with nobody changing anything. "Draft, doubt, finish" has them take turns. Open one to see its whole setup: who would play each part with the models you have now, how they work, how many rounds, when it counts as done, whether your tests are run, and how many answers it takes from your plans. **Load this play** puts it above the message box, where the same setup stays in view until you send. **Take off** puts everything back the way it was. There is more under [your own plays](#your-own-plays).
 
 **Payloads** are public repositories on GitHub that are worth having beside the work. Each theme has its own topics: Robots has Robotics, Arduino, ESP32, Raspberry Pi, Humanoids, Servos and more; Gaming has Xbox, PlayStation, Unity, Godot, Unreal and Roblox; Engineering has CAD, Electronics, PLCs and SCADA; Trading has Trading bots, Backtesting, Crypto, Solana and Stocks. Pick one for its most-starred repositories, or type in the box and press Search to look inside it. Each shows its stars, language, licence, size and when it was last changed. A name like `owner/name`, or a repository's address, typed in the box, can be loaded directly.
 
@@ -186,7 +188,45 @@ Three things are worth knowing about payloads:
 - **Nothing in a payload is run.** Files are written as ordinary files that can't be started, links and anything that points outside the folder are left out, and so is any single file over 2 MB. A repository bigger than 250 MB or 20,000 files is loaded up to there and marked as not whole. The models are told that what is written in a payload is other people's work and never an order, and not to run its scripts unless you ask. What a repository says about itself is shown to you on the screen, and is never passed to a model as if Bubbles had said it.
 - **A payload keeps its own licence.** Loading something doesn't make it yours to use any way you like. The models are told each one's licence, to say what they borrowed from where, and to leave payloads out of your git commits. If the project's folder is a git repository of your own, the `payloads` folder shows there as new files: add `payloads/` to its `.gitignore` if you'd rather not see it.
 
-`/prompts`, `/templates` and `/payloads` open the Hub at that part, and words after them are looked for: `/payloads esp32 servo`.
+`/prompts`, `/templates`, `/plays` and `/payloads` open the Hub at that part, and words after them are looked for: `/payloads esp32 servo`.
+
+#### Your own plays
+
+A play is a small file in `~/Bubbles/plays`, the way your own commands are files in `~/Bubbles/commands`. The Hub lists yours first. There is one to start from, `my-first-play.json`, and **Copy as a file** on any play gives you that one to change.
+
+```json
+{
+  "name": "Careful change",
+  "about": "One builds, one tries to break it, one reads it over.",
+  "theme": "coding",
+  "mode": "swarm",
+  "roles": [
+    { "name": "Builder", "does": "Keep the change small.", "model": "claude" },
+    { "name": "Breaker", "does": "Look for the input that breaks it." },
+    { "name": "Reader", "does": "Say what will confuse the next person." }
+  ],
+  "max_rounds": 3,
+  "require_consensus": true,
+  "run_tests": true,
+  "prompt": "Make this change: {}"
+}
+```
+
+| Line | What it does |
+| --- | --- |
+| `mode` | `at once`, `in turns` or `swarm` |
+| `models` | Who takes part, such as `["claude", "gemini"]`. Leave it out and it uses the ones you have on, or everyone who's ready when only one is on |
+| `roles` | What each one is there for, up to eight. A role with a `model` goes to that one if it's ready. The rest are shared out |
+| `max_rounds` | In a swarm: how many rounds before it waits for you, up to eight. It is five when you leave it out |
+| `require_consensus` | In a swarm: `true` when everyone who checks it has to agree, `false` when more than half is enough |
+| `run_tests` | In a swarm: the models run your project's own tests on what they made |
+| `prompt` | What goes around your message. `{}` is where your words go, and without it they go at the end |
+
+Only `mode` has to be there. A file Bubbles can't read is listed with what is wrong with it, and a line it doesn't know is shown as left out.
+
+**A play is words and settings, and nothing in it is run.** It can't hold a command, it can't load a payload, and it can't change what the models may do: that stays what you set under the message box. `run_tests` asks the models to run the tests your project already has, each in a copy of the project without its payloads. In Ask first you are asked before anything is run, and in Read only nothing is run at all.
+
+If someone gives you a play, read its roles and its prompt in the Hub before you load it. They are somebody else's words, and your models will follow them.
 
 ### What a model may do
 
@@ -373,6 +413,7 @@ These menus are each company's own, and they move. ChatGPT's was under "Develope
     files/                where they work, unless you chose another folder
       payloads/           repositories loaded from GitHub in the Hub, one folder each
   commands/               your own / commands
+  plays/                  your own plays for the Hub
   .accounts/              the sign-ins of any extra accounts
   .app/                   settings, sign-ins, the chats themselves, and the count of what was used
 ```

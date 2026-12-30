@@ -129,11 +129,24 @@ Asked for on 30 December: a prompt hub for the most common prompts, whatever the
 
 What is built, on the branch `try/hub`:
 
-- A **Hub** tab, first in the row, and `/prompts`, `/templates` and `/payloads`.
-- Fifteen themes at the top that sort all three parts: Coding, Design, AI, Data, Automation, Robots, Gaming, Engineering, Trading, Business, Writing, Learning, Media, Security, Systems.
-- 70 ready prompts and 56 templates, at least four and three in every theme, written for this app and for any model.
-- 293 payload topics, each looked up on GitHub on 30 December before it was written down. Search inside a topic or across GitHub, most-starred first, a page of twenty at a time.
+- A **Hub** tab, first in the row, and `/prompts`, `/templates`, `/plays` and `/payloads`.
+- Twenty-one themes at the top that sort all four parts: Coding, Design, AI, Data, Automation, Robots, Gaming, Engineering, Trading, Business, Writing, Learning, Science, Media, Maps, Home, Cooking, Health, Career, Security, Systems. Science, Maps, Home, Cooking, Health and Career came with the plays.
+- 94 ready prompts and 74 templates, at least four and three in every theme, written for this app and for any model.
+- 17 plays, and the owner's own as files in `~/Bubbles/plays`. More about them below.
+- 364 payload topics, each looked up on GitHub on 30 December before it was written down. Search inside a topic or across GitHub, most-starred first, a page of twenty at a time.
 - Load, Load again, Ask about it and Remove. The models are told what is loaded.
+
+**Plays** were asked for later the same day: a small setup for a run (which models, roles, at once or in turns or swarm, how many rounds, whether all have to agree, whether tests are run), kept as files like the owner's own commands, listed in the Hub, one tap to load. Loading one shows the whole setup before anything is sent, which also answers a review that said a swarm doesn't show what it is about to do.
+
+What decided how plays work:
+
+| Question | Answer | Why |
+| --- | --- | --- |
+| Can a play run code? | No | It is words and settings. Bubbles never runs a payload, and a play is no way around that |
+| Can a play set what the models may do? | No | A file from someone else could then turn on Hands-free. It stays the chat's own setting, and the Hub shows it next to the play |
+| Whose tests does "run tests" run? | The project's own, in a helper's copy | The models are asked to. In Ask first the person is asked before anything is run, and in Read only nothing is run. Copies have no payloads in them |
+| What if a role is for a model that isn't there? | Someone else takes it | With one or two models, a play still works. The Hub shows who got what |
+| Why not call them payloads too? | Payloads are repositories the models read | Two things under one name would make people expect the kind that runs |
 
 What decided how payloads work:
 
@@ -154,15 +167,17 @@ What it can't do, and the owner should know:
 Next, in this order:
 
 1. **The owner uses it** (TESTING.md, "The Hub"), and says which prompts read wrong and which topics are missing. The library is one file, so both are quick to change.
-2. **The owner's own prompts in the Hub.** Own commands already exist as Markdown files in the `commands` folder. A "Save as my own" on a prompt or a filled-in template would put one there, and the Hub would list them first.
-3. **Starring a payload** to find it again without loading it, and the owner's own saved searches as topics.
-4. **A sign-in for GitHub, as a button**, for people who want more than ten searches a minute or their private repositories. Only behind a button that says what it does.
-5. **Loading part of a repository**: one folder of a big one.
-6. **Payloads for a swarm's helpers.** In a swarm, the one who puts the result into the project is told about the project's payloads. The helpers, who each work in a copy of the project that leaves payloads out, are not told yet.
+2. **Making a play in the app**, by saving the models, way and rounds that are set now. Today it is a file, and "Copy as a file" gives one to start from.
+3. **Plays from other people.** A shared play is a stranger's words that the models will follow, so bringing one in has to show all of it first, as other people's words, and start nothing by itself. Nothing of this is built. Until it is, a play someone sends is a file put in the folder by hand.
+4. **The owner's own prompts in the Hub.** Own commands already exist as Markdown files in the `commands` folder. A "Save as my own" on a prompt or a filled-in template would put one there, and the Hub would list them first.
+5. **Starring a payload** to find it again without loading it, and the owner's own saved searches as topics.
+6. **A sign-in for GitHub, as a button**, for people who want more than ten searches a minute or their private repositories. Only behind a button that says what it does.
+7. **Loading part of a repository**: one folder of a big one.
+8. **Payloads for a swarm's helpers.** In a swarm, the one who puts the result into the project is told about the project's payloads. The helpers, who each work in a copy of the project that leaves payloads out, are not told yet.
 
 What the release note will say, when it is released (a new feature, so the next version is 0.10.0):
 
-> The Hub: ready-made prompts, fill-in templates and payloads, for whatever you are doing. Pick a theme at the top (Coding, Design, AI, Data, Automation, Robots, Gaming, Engineering, Trading, Business, Writing, Learning, Media, Security or Systems) and all three parts show what there is for it. A prompt goes to the message box with one press. A template has blanks to fill in first. Payloads are the most-starred public repositories on GitHub for each theme's topics, with a search box: Load copies one into the project for the models to read, and they are told it is there. GitHub is asked without any account, nothing in a payload is run, and each one keeps its own licence. `/prompts`, `/templates` and `/payloads` open it from the message box.
+> The Hub: ready-made prompts, fill-in templates, plays and payloads, for whatever you are doing. Pick a theme at the top, from Coding, Design and Robots to Trading, Science, Cooking and Career, and all four parts show what there is for it. A prompt goes to the message box with one press. A template has blanks to fill in first. A play sets up a whole run in one tap: who has which role, how they work, how many rounds, and whether your tests are run, all shown before you send. Your own plays are files in `~/Bubbles/plays`. A play is words and settings: nothing in it is run, and it can't change what the models may do. Payloads are the most-starred public repositories on GitHub for each theme's topics, with a search box: Load copies one into the project for the models to read, and they are told it is there. GitHub is asked without any account, nothing in a payload is run, and each one keeps its own licence. `/prompts`, `/templates`, `/plays` and `/payloads` open it from the message box.
 
 ## What was asked for on 27 December, and where it stands
 

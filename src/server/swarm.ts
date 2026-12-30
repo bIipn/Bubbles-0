@@ -1,6 +1,7 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { isBig, orderFor, rank, readLeft, readPlan, readScores, readVerdict, shuffled, unsigned, withoutBlock } from "../shared/swarm.ts";
+import { rolesOf } from "../shared/plays.ts";
 import { STRENGTHS, leadsFirst, makersFor } from "../shared/strengths.ts";
 import type { Message, Mode, ProviderId, Stage, Swarm, SwarmWish, Thread, Work } from "../shared/types.ts";
 import { PROVIDER_NAME } from "../shared/types.ts";
@@ -87,6 +88,9 @@ export function newSwarm(question: Message, crew: Asked[], wish: SwarmWish): Swa
     wanted: 1,
     ...(wish.goal ? { goal: wish.goal } : {}),
     ...(wish.split ? { split: true } : {}),
+    ...(wish.agree === "most" ? { agree: "most" as const } : {}),
+    ...(wish.test ? { test: true } : {}),
+    ...(question.play ? { play: question.play } : {}),
     finish: [],
     notes: [],
   };
@@ -98,7 +102,8 @@ export async function runSwarm(o: Omit<Run, "strikes">): Promise<void> {
   const { swarm: s } = r;
   s.state = "running";
   s.crew = [...new Set([...s.crew, ...r.crew.map((c) => c.provider)])];
-  if (s.round >= s.most) s.most = s.round + MORE_ROUNDS;
+  // More rounds are for when the last one has been checked and it still isn't done, not for a swarm that is on its only one.
+  if (s.round >= s.most && s.stage === "check" && finished(r, "check", s.round).some((m) => m.work.verdict)) s.most = s.round + MORE_ROUNDS;
   tell(r);
   try {
     while (s.state === "running") {
@@ -278,12 +283,12 @@ async function plan(r: Run): Promise<Stage> {
   tell(r);
   // What each one is good at goes to the planner, so it can say who makes which part. A small model on this
   // computer plans only when nobody else can.
-  const crew = able(r).map((c) => ({ name: PROVIDER_NAME[c.provider], good: STRENGTHS[c.provider] }));
+  const crew = able(r).map((c) => ({ name: PROVIDER_NAME[c.provider], good: STRENGTHS[c.provider], roles: rolesOf(s.play?.roles, c.provider) }));
   for (const asked of leadsFirst(able(r))) {
     const reply = await give(r, {
       asked,
       stage: "plan",
-      job: planJob({ most: s.size, goal: s.goal, split: s.split, many: s.size > 8, crew }),
+      job: planJob({ most: s.size, goal: s.goal, split: s.split, many: s.size > 8, crew, test: s.test && thread.mode !== "read" }),
       folder: workFolder(getProject(thread.projectId)),
       mode: "read",
     });
@@ -331,7 +336,7 @@ async function make(r: Run): Promise<Stage> {
   s.wanted = have.length + makers.length;
   tell(r);
   // Handed out at random, so that a letter doesn't give away who it is.
-  const jobs = shuffled(makers).map((asked, i) => makeOne(r, { asked, letter: free[i]!, job: (own) => makeJob({ finish: s.finish, own }), folder, original }));
+  const jobs = shuffled(makers).map((asked, i) => makeOne(r, { asked, letter: free[i]!, job: (own) => makeJob({ finish: s.finish, own, test: s.test, roles: rolesOf(s.play?.roles, asked.provider) }), folder, original }));
   await together(jobs);
   if (r.stop.aborted) return "make";
   const made = finished(r, "make").length;
@@ -342,7 +347,7 @@ async function make(r: Run): Promise<Stage> {
 async function makePart(r: Run, i: number, folder: string, original: Listing | undefined): Promise<void> {
   const parts = r.swarm.parts!;
   const part = parts[i]!;
-  const job = (own: boolean) => makeJob({ finish: r.swarm.finish, own, part, others: parts.filter((p) => p !== part) });
+  const job = (own: boolean, who: ProviderId) => makeJob({ finish: r.swarm.finish, own, test: r.swarm.test, roles: rolesOf(r.swarm.play?.roles, who), part, others: parts.filter((p) => p !== part) });
   // Whoever the plan gave it to goes first. When that one can't do it, another takes it over.
   const tried = new Set<ProviderId>();
   for (let tries = 0; tries < 3; tries++) {
@@ -361,7 +366,7 @@ interface ToMake {
   asked: Asked;
   letter: string;
   part?: string;
-  job: (own: boolean) => string;
+  job: (own: boolean, who: ProviderId) => string;
   folder: string;
   original: Listing | undefined;
 }
@@ -381,7 +386,7 @@ async function makeOne(r: Run, o: ToMake): Promise<Message> {
     stage: "make",
     version: o.letter,
     part: o.part,
-    job: o.job(Boolean(before)),
+    job: o.job(Boolean(before), o.asked.provider),
     folder: before ? dir : o.folder,
     mode: before ? thread.mode : "read",
     own: Boolean(before),
@@ -440,7 +445,7 @@ async function compare(r: Run): Promise<Stage> {
       return give(r, {
         asked,
         stage: "compare",
-        job: compareJob({ finish: s.finish, pieces: order.map((l) => made.find((p) => p.letter === l)!) }),
+        job: compareJob({ finish: s.finish, pieces: order.map((l) => made.find((p) => p.letter === l)!), roles: rolesOf(s.play?.roles, asked.provider) }),
         folder: hasFiles ? s.folder! : project,
         look: hasFiles ? [project] : undefined,
         mode: "read",
@@ -544,7 +549,8 @@ async function check(r: Run): Promise<Stage | "done" | "paused"> {
   const files = itsFiles(r);
   const left = [...new Set(finished(r, "combine").flatMap((m) => m.work.left ?? []))];
   // Hands-free is the person's word that things may be run, and in a copy that can't hurt the project.
-  const original = thread.mode === "auto" ? await listing(folder) : undefined;
+  // A play that runs the tests gives them a copy in Ask first too, and there each command still asks.
+  const original = thread.mode === "auto" || (s.test && thread.mode === "ask") ? await listing(folder) : undefined;
   await together(
     checkers.map(async (asked, i) => {
       const dir = path.join(s.folder ?? versionsFolder(thread.projectId, s.id), `check-${i + 1}`);
@@ -555,7 +561,7 @@ async function check(r: Run): Promise<Stage | "done" | "paused"> {
       return give(r, {
         asked,
         stage: "check",
-        job: checkJob({ finish: s.finish, result: unsigned(plainText(result)), files, left, own: Boolean(original) }),
+        job: checkJob({ finish: s.finish, result: unsigned(plainText(result)), files, left, own: Boolean(original), test: s.test, roles: rolesOf(s.play?.roles, asked.provider) }),
         folder: original ? dir : folder,
         mode: original ? thread.mode : "read",
         own: Boolean(original),
@@ -569,7 +575,12 @@ async function check(r: Run): Promise<Stage | "done" | "paused"> {
   if (r.stop.aborted) return "check";
   const verdicts = finished(r, "check", s.round).flatMap((m) => m.work.verdict ?? []);
   if (verdicts.length === 0) throw new Stuck("Nobody could check the result, so look it over yourself.");
-  if (verdicts.every((v) => v.done)) return "done";
+  const happy = verdicts.filter((v) => v.done).length;
+  if (happy === verdicts.length) return "done";
+  if (s.agree === "most" && happy * 2 > verdicts.length) {
+    note(r, `${happy} of the ${verdicts.length} who checked it say it's done, and that is enough for this play. What the others still wanted is under Check.`);
+    return "done";
+  }
   if (s.round >= s.most) {
     note(r, `They went round ${s.round} times and still want changes, so it's waiting for you.`);
     return "paused";
