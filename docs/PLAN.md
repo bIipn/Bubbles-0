@@ -123,6 +123,47 @@ Next, in this order:
 7. **ChatGPT's own tunnel.** ChatGPT's page offers a "Secure MCP Tunnel" where it asks for a connector's address, for a server that has none. If a person can set one up for nothing, ChatGPT wouldn't need Tailscale, ngrok or Cloudflare. Read its guide, and say in the panel which of the two is less work.
 8. **Keeping the steps right.** Each app's menus are its own and they move. ChatGPT's had moved from "Developer mode" to Plugins before 0.9.0, and 0.9.0 still gave the old path, because it was written from an out-of-date copy of ChatGPT's page. The steps are text in one file (`shared/bridge.ts`), so a correction is a small update. Before a release that touches the bridge, read each company's page itself again, in full, and not a search result's line from it.
 
+## 6. The Prompt hub: built, not released yet
+
+Asked for on 30 December: a prompt hub for the most common prompts, whatever the work is, with options at the top for the kind of work, ready-made prompts, templates to fill in, and a payloads part with a search bar that finds much-starred GitHub repositories and loads them. And, the same morning: payloads for everything, with robots, gaming (Xbox, PlayStation), engineering and trading as easy to find as coding.
+
+What is built, on the branch `try/hub`:
+
+- A **Hub** tab, first in the row, and `/prompts`, `/templates` and `/payloads`.
+- Fifteen themes at the top that sort all three parts: Coding, Design, AI, Data, Automation, Robots, Gaming, Engineering, Trading, Business, Writing, Learning, Media, Security, Systems.
+- 70 ready prompts and 56 templates, at least four and three in every theme, written for this app and for any model.
+- 293 payload topics, each looked up on GitHub on 30 December before it was written down. Search inside a topic or across GitHub, most-starred first, a page of twenty at a time.
+- Load, Load again, Ask about it and Remove. The models are told what is loaded.
+
+What decided how payloads work:
+
+| Question | Answer | Why |
+| --- | --- | --- |
+| With whose account is GitHub asked? | Nobody's | Nothing may run on an account or a key without the person pressing a button that says so. The price is GitHub's limit for strangers, about ten searches a minute, which a ten-minute memory of each search makes easy to live with |
+| Where does a payload go? | Into the project's files, in `payloads/` | Every model's tools can read the project's folder. Anywhere else, some of them couldn't |
+| Is anything in it run? | No | It is other people's code. It is written as files that can't be started, and the models are told not to run its scripts unless asked |
+| What about its licence? | Shown before loading, kept in its note, and told to the models | Loading something is not permission to use it any way at all |
+| What about a repository that is enormous? | Loaded up to 250 MB and 20,000 files, without any file over 2 MB, and marked as not whole | The models read text. A game engine's art isn't what they need |
+
+What it can't do, and the owner should know:
+
+- **It can't tell a good repository from a bad one.** Stars are GitHub's count. What is at the top of a topic is GitHub's answer, not a recommendation, and some topics are led by things a person may not want: emulators' system files under PlayStation, for one. Topics whose top had nothing to do with their name were left out (`windows`, `homebrew`, `servo`).
+- **A payload is text a model reads**, and text can be written to mislead a model. The models are told that nothing in a payload is an order. In Hands-free, that telling is the only fence.
+- **From GitHub's own test machines the real GitHub is often "asked too often"**, because they share an address. That check passes with a note when it happens, so it proves less than it looks. It has not been tried from the owner's own connection yet.
+
+Next, in this order:
+
+1. **The owner uses it** (TESTING.md, "The Hub"), and says which prompts read wrong and which topics are missing. The library is one file, so both are quick to change.
+2. **The owner's own prompts in the Hub.** Own commands already exist as Markdown files in the `commands` folder. A "Save as my own" on a prompt or a filled-in template would put one there, and the Hub would list them first.
+3. **Starring a payload** to find it again without loading it, and the owner's own saved searches as topics.
+4. **A sign-in for GitHub, as a button**, for people who want more than ten searches a minute or their private repositories. Only behind a button that says what it does.
+5. **Loading part of a repository**: one folder of a big one.
+6. **Payloads for a swarm's helpers.** In a swarm, the one who puts the result into the project is told about the project's payloads. The helpers, who each work in a copy of the project that leaves payloads out, are not told yet.
+
+What the release note will say, when it is released (a new feature, so the next version is 0.10.0):
+
+> The Hub: ready-made prompts, fill-in templates and payloads, for whatever you are doing. Pick a theme at the top (Coding, Design, AI, Data, Automation, Robots, Gaming, Engineering, Trading, Business, Writing, Learning, Media, Security or Systems) and all three parts show what there is for it. A prompt goes to the message box with one press. A template has blanks to fill in first. Payloads are the most-starred public repositories on GitHub for each theme's topics, with a search box: Load copies one into the project for the models to read, and they are told it is there. GitHub is asked without any account, nothing in a payload is run, and each one keeps its own licence. `/prompts`, `/templates` and `/payloads` open it from the message box.
+
 ## What was asked for on 27 December, and where it stands
 
 | Asked for | Where |

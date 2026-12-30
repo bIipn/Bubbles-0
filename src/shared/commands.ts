@@ -6,6 +6,8 @@ import { isBig } from "./swarm.ts";
 // screen reads a message with this before it's sent, and shows what will happen.
 
 export type PanelName = "memory" | "browser" | "computer" | "connections" | "files" | "accounts" | "phone";
+/** The three parts of the Hub. Each has a command that opens it, and looks for the words written after it. */
+export type HubPartName = "prompts" | "templates" | "payloads";
 
 export interface Command {
   name: string;
@@ -27,7 +29,7 @@ export interface Command {
   /** What they are given when there's nothing after it. Without this, it needs some. */
   alone?: string;
   /** Not a message at all, but something the app does right away. */
-  act?: "new" | "stop" | "account" | "commands" | PanelName;
+  act?: "new" | "stop" | "account" | "commands" | PanelName | HubPartName;
 }
 
 const FINISH = "Take what this chat has been working on and finish it, all the way.";
@@ -58,6 +60,9 @@ export const COMMANDS: Command[] = [
   { name: "stop", group: "Go to", about: "Stops everyone.", act: "stop" },
   { name: "memory", group: "Go to", about: "What every model here knows about you.", act: "memory" },
   { name: "files", group: "Go to", about: "The project's files.", act: "files" },
+  { name: "prompts", group: "Go to", takes: "what you're after, if you like", about: "Ready-made prompts for the work at hand, by theme.", act: "prompts" },
+  { name: "templates", group: "Go to", takes: "what you're after, if you like", about: "Prompts with blanks that you fill in.", act: "templates" },
+  { name: "payloads", group: "Go to", takes: "what to look for on GitHub, if you like", about: "Popular GitHub repositories to load into the project, by theme.", act: "payloads" },
   { name: "connections", group: "Go to", about: "Google, Notion, GitHub and the rest.", act: "connections" },
   { name: "accounts", group: "Go to", about: "Sign in, switch accounts, and see what's left of each plan.", act: "accounts" },
   { name: "phone", group: "Go to", about: "Use this from your phone, or work this screen from another computer.", act: "phone" },

@@ -9,7 +9,8 @@ import { handBackComputer, otherComputer } from "./computer.ts";
 import { emit } from "./events.ts";
 import { PersonError, newId, once } from "./files.ts";
 import { memoryForModel } from "./memory.ts";
-import { instructions, turnPrompt } from "./prompt.ts";
+import { payloadsForModel } from "./payloads.ts";
+import { NO_PAYLOADS, instructions, turnPrompt } from "./prompt.ts";
 import { bridgeReadsMemory, getProject, getThread, heard, plainText, saveThread, workFolder, writeReadableCopy } from "./store.ts";
 import { newSwarm, runSwarm, tidyVersions } from "./swarm.ts";
 import type { Going } from "./swarm.ts";
@@ -262,6 +263,7 @@ function begin(thread: Thread, round: Round, asked: Asked, where: Where): void {
   const via = messages[where.at]?.via;
   const bridged = Boolean(via);
   let memory = { text: "", fingerprint: "" };
+  let payloads = { text: "", fingerprint: "" };
 
   const done = perform({
     thread,
@@ -278,6 +280,9 @@ function begin(thread: Thread, round: Round, asked: Asked, where: Where): void {
       const mode = onlyLooks || bridged ? "read" : thread.mode;
       const { known, unseen } = read(account);
       memory = bridged && !bridgeReadsMemory() ? { text: "", fingerprint: "" } : memoryForModel(thread.projectId);
+      payloads = payloadsForModel(project);
+      // A model that was told about payloads earlier in this chat hears when they change, or go.
+      const changed = known && (known.payloads ?? "") !== payloads.fingerprint ? payloads.text || NO_PAYLOADS : undefined;
       // Side by side there's no sharing one mouse, so then nobody has it.
       const hands = bridged ? [] : (thread.hands ?? []).filter((h) => h !== "computer" || !onlyLooks);
       const company =
@@ -287,8 +292,8 @@ function begin(thread: Thread, round: Round, asked: Asked, where: Where): void {
       return {
         mode,
         folder,
-        instructions: instructions({ provider, project, mode, folder, memory: memory.text, hands }),
-        prompt: turnPrompt({ text, unseen, answers, company, hands, via, memory: known && known.memory !== memory.fingerprint ? memory.text : undefined }),
+        instructions: instructions({ provider, project, mode, folder, memory: memory.text, hands, payloads: payloads.text }),
+        prompt: turnPrompt({ text, unseen, answers, company, hands, via, memory: known && known.memory !== memory.fingerprint ? memory.text : undefined, payloads: changed }),
         fullPrompt: turnPrompt({ text, unseen: before, answers, company, hands, via }),
         question: turnPrompt({ text, unseen: [], answers, company, hands, via }),
         // Like a swarm's helper, it does without what is connected to the person's own account.
@@ -308,6 +313,7 @@ function begin(thread: Thread, round: Round, asked: Asked, where: Where): void {
         cursor: answers.length ? messages.indexOf(reply) : where.at + 1,
         answer: reply.id,
         memory: wroteMemory ? memoryForModel(thread.projectId).fingerprint : memory.fingerprint,
+        ...(payloads.fingerprint ? { payloads: payloads.fingerprint } : {}),
         cwd: folder,
         ...(computer ? { computer } : {}),
       };

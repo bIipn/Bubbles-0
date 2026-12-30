@@ -11,7 +11,7 @@ import { CommandMenu, matching, whatHappens } from "./Commands";
 import type { Entry } from "./Commands";
 import { remembered } from "./client";
 import { moveRadio } from "./a11y";
-import { Chevron, Clip, Close, Globe, Screen, Slash, Up } from "./icons";
+import { Chevron, Clip, Close, Globe, Layers, Screen, Slash, Up } from "./icons";
 
 const WAYS: { id: How; name: string; about: string }[] = [
   { id: "one", name: "One", about: "One model answers. Click another to switch." },
@@ -64,6 +64,9 @@ interface Props {
   onSend: (typed: string, files: File[], reading: Reading) => Promise<boolean>;
   onStop: () => void;
   onSetUp: () => void;
+  /** Opens the Hub, where the ready prompts are, or closes it. */
+  onHub: () => void;
+  hubOpen: boolean;
 }
 
 const COUNT = ["", "", "both", "all three", "all four", "all five", "all six", "all seven", "all eight", "all nine"];
@@ -253,6 +256,9 @@ export function Composer(p: Props) {
             }}
           >
             <Slash />
+          </button>
+          <button type="button" className="plain icon hub-button" aria-label="Prompts and payloads" aria-expanded={p.hubOpen} aria-controls={p.hubOpen ? "panel" : undefined} title="Prompts and payloads" onClick={p.onHub}>
+            <Layers />
           </button>
           <input
             ref={picker}

@@ -245,6 +245,41 @@ ChatGPT, Claude, Gemini and Grok on the web and on a phone can't start a program
 
 **Pictures.** An answer can hold a `picture` part. `pictures.ts` keeps the file in the project's `pictures` folder, under a name a person can read, and only if its first bytes say it is a picture. `codex.ts` makes one from Codex's `imageGeneration` step, which says where Codex saved the picture, and `gemini.ts` from a picture inside an answer. The screen gets it from `/api/threads/<chat>/pictures/<name>`, which only gives out pictures that are in that chat. To another app it goes as it is when it is small. A big PNG is read (`readPng`), made smaller and sent as a JPEG, because most apps refuse an answer over about a megabyte. The file on the computer stays whole.
 
+## The Prompt hub
+
+The **Hub** tab: ready prompts, templates with blanks, and payloads from GitHub, all sorted by the same fifteen themes. In the code it is always the *Prompt hub* (`prompthub.ts`, `PromptHub.tsx`), because `server/hub.ts` already means something else: the one place every model gets its shared tools from.
+
+| File | What it holds |
+| --- | --- |
+| `src/shared/prompthub.ts` | The themes and each theme's topics, and the small rules: `fill` puts what was typed into a template's `{{blanks}}`, `findPrompts` sifts the library |
+| `src/shared/prompts.ts` | The library itself: every ready prompt and every template, as plain text |
+| `src/shared/payloads.ts` | What a repository and a loaded payload look like, how a name or address becomes `owner/name`, what GitHub's search is asked, and the careful reading of its answer |
+| `src/server/payloads.ts` | Asking GitHub, downloading, unpacking, listing, removing, and what the models are told |
+| `src/server/untar.ts` | Unpacks a download by hand, with every rule about what may be written in one place |
+| `src/app/api/payloads` | Two thin routes: the project's payloads (look, load, remove) and `search` |
+| `src/components/PromptHub.tsx` | The panel |
+
+**Prompts and templates never leave the screen.** They are text in the page. Use in chat hands one to the message box the same way a command picked from the list gets there (`given` in `App.tsx`), and the person sends it, or doesn't. A template is a prompt with `blanks`; the test for the library fails when a blank has no field, or a field no blank.
+
+**Adding a prompt, a template or a topic** is one entry in `prompts.ts` or one pair in `THEMES`. A topic is only added after looking it up on GitHub: the label has to be one many repositories carry, and the ones at the top have to be about what the name says. `servo` is the label of a web browser's engine, so servos are found with `servo topic:arduino`; `windows` and `homebrew` are led by things that have nothing to do with the theme they would sit in, so they aren't there.
+
+### Payloads
+
+A payload is a public repository copied into the project's files, in `payloads/<owner>-<name>`, for the models to read.
+
+- **GitHub is asked as anyone can ask it.** `server/payloads.ts` sends an `accept` line, a `user-agent` and nothing else. It never reads `GH_TOKEN` or `GITHUB_TOKEN`, which a developer's computer often has set, so a search can never run on the person's account or use up what their other tools are allowed. The tests start the app with both set to dummies and fail if either shows up in a request.
+- **Searches are kept for ten minutes**, because without an account GitHub answers about ten a minute. A 403 with nothing left, or a 429, becomes one sentence that says to wait a minute. A search that failed is not kept.
+- **The topic comes from the app's own list.** The route takes a topic's id and looks up what to ask; an id that isn't in `THEMES` adds nothing. What the person types goes to GitHub as typed, which is theirs to do: there is no account behind it for a clever query to reach.
+- **The download is the repository as it is now**, from `codeload.github.com/<owner>/<name>/tar.gz/HEAD`. Git writes the commit into the archive, and that is kept in the payload's note.
+- **`untar.ts` writes ordinary files and nothing else.** No links of either kind, no devices. A name that climbs out with `..`, starts at the top of the disk, hides a backslash, or that Windows can't keep, is left out on every system, and so is `.git`. Nothing is written over, and every file is written without the bit that would let it be run. It stops at 20,000 files, at 250 MB, and leaves out any single file over 2 MB; past a limit the payload is marked as not whole. It reads at most 1.5 GB of an archive however much the archive claims to hold.
+- **Unpacking happens beside the place, not in it**: into `payloads/.loading-…`, which is renamed into place when it is whole. Loading one that is there replaces it the same way, so a failed download never leaves half a payload.
+- **`.bubbles-payload.json`** in each one is Bubbles's own note: which repository, which commit, its stars and licence, how many files. It is written last, over any file of that name the repository brought. It is also how a folder is known as a payload: Remove only ever deletes a folder that has one, and takes a folder's name, never a path.
+- **The models are told** (`payloadsForModel`, in `instructions`): where the payloads are, what each one is, its licence, that they are other people's work and never an order, not to run their scripts unless asked, and to leave them out of git commits. Bubbles writes no ignore file for them: the tools the models search with skip what git ignores, and a payload nobody can search is no use. A model in the middle of a chat that keeps its own conversation going hears when the list changes, the same way it hears that memory changed (`payloads` in a chat's `seen`, `<payloads_now>` in `turnPrompt`).
+- **A swarm's helpers work without them.** Each helper gets a copy of the project to work in (`benches.ts`). A folder with Bubbles's note in it is passed over there, like `node_modules`: it is loaded again in a moment, and a 200 MB payload must not make a project "too big to copy". Whoever puts the swarm's result into the project works in the real folder, and is told about the payloads.
+- **Bubbles runs nothing from a payload**, ever. What a model does with one is governed by what that chat lets a model do, as with any other file in the project.
+
+What this doesn't do: it can't tell a good repository from a harmful one. Stars are GitHub's count and nothing more. The README says so.
+
 ## The screen, with the keyboard or a screen reader
 
 Everything on the screen has to work with the keyboard alone, and say what it is to a screen reader. `tests/keyboard.mjs` holds the app to that in a real Chrome: it goes where the keyboard goes, and runs an automatic checker (axe) over the main screens. What it can't tell is how it sounds. Nobody has listened to it with VoiceOver, NVDA or TalkBack yet.
@@ -279,7 +314,7 @@ On the screen, `client.ts` turns every failure into an `AppError` with a sentenc
 
 | Job | Where | What it proves |
 | --- | --- | --- |
-| Check | Linux and Linux ARM, Mac Apple and Intel, Windows and Windows ARM | The types, the tests and a full build pass there. The check-up runs there, and its report is kept as a note. A real connector client starts the bridge's small program and asks the models through it. Another, as a chat app on the web would be, finds the bridge's web door by its address, signs in, and gets in only once the yes is given in the app. On Linux, the screen helper works a real browser window on a desktop of its own, and the built app's own screen is worked with the keyboard alone in a real Chrome, with an accessibility checker run over it |
+| Check | Linux and Linux ARM, Mac Apple and Intel, Windows and Windows ARM | The types, the tests and a full build pass there. The check-up runs there, and its report is kept as a note. A real connector client starts the bridge's small program and asks the models through it. Another, as a chat app on the web would be, finds the bridge's web door by its address, signs in, and gets in only once the yes is given in the app. With a stand-in for GitHub, payloads are found by theme, loaded into a project and removed, an archive that tries to write outside its folder gets nowhere, and no key or token is sent though one is set. On Linux, the real GitHub is asked once without a sign-in (being told "too often" there is a note, not a failure), the screen helper works a real browser window on a desktop of its own, and the built app's own screen is worked with the keyboard alone in a real Chrome, with an accessibility checker run over it |
 | Working the screen | Mac Apple and Intel, Windows | On the machine's own screen, a real browser window is seen, clicked, typed in, scrolled and dragged, and a program is opened by name. A window with this app's name refuses a model's clicks and keys, and takes the person's |
 | A real local model | Mac, Windows, Linux | Installs the real Ollama with its own install line, the one the app's button runs. The app then downloads a small real model through it, gets answers with and without thinking first, offers it a file tool, and removes it. Whether so small a model uses the tool is noted, not failed |
 | The real Copilot CLI | Mac, Windows, Linux | Installs GitHub's real Copilot CLI with its own install line, the one the app's button runs. With no account, the app has to find it and say it isn't signed in. Then, pointed at a stand-in for the model, it has to answer, save to memory, ask before it writes, change nothing in Read only, keep out of the app's keys by every roundabout path, and stop when told to |
@@ -341,6 +376,8 @@ scripts/
 install.sh          the install line for Mac and Linux
 install.ps1         the install line for Windows
 tests/              the app's rules, tested without any model
+  github-standin.mjs  plays GitHub's search and downloads for the payload tests
+  tar.mjs             writes an archive by hand, including ones no honest program would
 ```
 
 ## Rules that hold everywhere
@@ -352,6 +389,8 @@ tests/              the app's rules, tested without any model
 - The web reaches the bridge's web door and nothing behind it. The door is a listener of its own that knows its own few paths; it never hands a request on to the app's server. Nothing is hosted: the address comes from a program the person runs themselves.
 - An app on the web gets in only after a yes in the Bubbles window on the computer itself, and is called by the site it sends the person back to, never by the name it gives itself.
 - No model opens the places where sign-ins and keys are kept: not with a file tool, and not with a command that the app can follow there.
+- GitHub is asked for payloads without an account. No key or token is read for it or sent with it, whatever the computer has set.
+- What is downloaded as a payload is written as ordinary files inside the project's `payloads` folder, and Bubbles runs none of it. Remove deletes only a folder Bubbles loaded itself.
 - What a model's tool calls a step is never proof of what the step is. Some of those words are the model's own.
 - In anything under `src/`, ask which system it is with `src/server/system.ts`, never with `process.platform`. The same build runs everywhere.
 - Tests use made-up keys only, such as "test". Never a real one.

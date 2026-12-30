@@ -64,6 +64,16 @@ jobs:
       # gives the computer its web address, so nothing is put on the internet.
       - name: A chat app on the web asks the models, through the bridge's web door
         run: node scripts/ci.mjs "Web door" node tests/webdoor.mjs
+      # The Prompt hub's payloads, through the running app. A stand-in plays GitHub, so nothing comes from the internet:
+      # finding repositories by theme, loading one into a project, an archive that tries to write outside its folder,
+      # and that no key or token is sent though the machine has one set.
+      - name: Payloads are found, loaded and removed
+        run: node scripts/ci.mjs "Payloads" node tests/payloads.mjs
+      # And once with the real GitHub, asked without a sign-in as the app asks it. These machines share an address that
+      # GitHub often says has asked too much: that is noted, and doesn't fail the check.
+      - name: The real GitHub answers without a sign-in
+        if: matrix.os == 'ubuntu-latest'
+        run: node scripts/ci.mjs "The real GitHub" node tests/real-github.mjs
       # The app's own screen in a real Chrome, with no mouse: where the keyboard lands when a panel or a question opens,
       # that a list is walked in the order it is shown, and what an automatic accessibility checker finds.
       - name: The app's screen, with the keyboard alone

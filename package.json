@@ -31,6 +31,8 @@
     "test:keyboard": "node tests/keyboard.mjs",
     "test:bridge": "node tests/bridge.mjs",
     "test:web": "node tests/webdoor.mjs",
+    "test:payloads": "node tests/payloads.mjs",
+    "test:github": "node tests/real-github.mjs",
     "bundle": "node scripts/bundle.mjs",
     "app": "npm run bundle && electron desktop",
     "dist": "npm run bundle && node scripts/pack-app.mjs",

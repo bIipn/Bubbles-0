@@ -62,6 +62,26 @@ If the app doesn't open at all, say which device, and what the screen showed.
 - [ ] With two accounts for one model: answer once from each, switching by hand. "Split by version and account" shows both, and the one in use is marked.
 - [ ] On a phone: the tabs fit in one row, or the row can be pushed sideways to reach Bridge. Say so if one can't be reached.
 
+## The Hub: prompts, templates and payloads
+
+The tests work the Hub in a real Chrome and load payloads from a stand-in for GitHub, and one test asks the real GitHub once. What they can't do is tell whether it helps. That takes using it:
+
+- [ ] Open **Hub**, the first tab. Pick Robots, then Gaming, then Trading. Each shows prompts of its own, and the numbers on Prompts and Templates change with it.
+- [ ] Open a prompt, press **Use in chat**, and send it to a model in a project with something in it. Say which prompts gave a better answer than what you would have typed, and which read wrong.
+- [ ] Under Templates, open "Code for a board" in Robots, or "Fix an error" in Coding. Fill in two blanks and leave one. The prompt under the fields changes as you type, and the empty blank is in square brackets in the message box.
+- [ ] Type a word in the search box with **All** picked. Prompts from several themes show, each under its theme's name.
+- [ ] Under Payloads, pick Robots, then ESP32. A list comes up with stars, language, licence and size. Say how long it took.
+- [ ] Pick Gaming, then Xbox, then PlayStation. Say whether what is at the top is what you hoped to find there, and which topics are missing from any theme.
+- [ ] Type `esp32 servo` in the box and press Search. The list is for those words inside the picked topic.
+- [ ] Press **Load** on a small one. It moves to "In this project" with its number of files. Open Files: it is under `payloads`.
+- [ ] Ask a model "what payloads do you have, and what is in the first one?". It names the folder and reads from it. Say which models did and which didn't.
+- [ ] Load a big one, such as a game engine. It stops at 250 MB and says part is missing. Say how long that took and whether the app stayed usable meanwhile.
+- [ ] Press **Remove**, then **Keep**. It is still there. Remove it for real: the folder is gone from Files.
+- [ ] Search ten or more times quickly. Bubbles says GitHub wants a minute's rest, in a sentence, and works again after a minute.
+- [ ] Turn the internet off and open Payloads. It says GitHub couldn't be reached, and what is loaded is still listed.
+- [ ] On a phone: the themes and topics wrap inside the screen, a prompt opens and goes to the message box, and Load works from there.
+- [ ] Type `/payloads raspberry pi camera` in the message box. The Hub opens at Payloads with that search.
+
 ## The bridge: asking from another AI app
 
 This is the part nobody but you can try: it needs the apps themselves, and your own accounts. GitHub's machines try it with real connector clients and stand-ins for the models. The list is written with Claude's desktop app as the app that asks, because that one takes a file and nothing else to install. Every line of it holds for any other app on the computer too: pick it in the Bridge panel, under "On this computer". The part after it is for the apps on the web.

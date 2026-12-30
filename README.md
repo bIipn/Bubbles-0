@@ -4,6 +4,8 @@ One chat for Claude, ChatGPT, Grok, Gemini and GitHub Copilot, and for models th
 
 It runs on your computer, on the plans you already have, and you can use it from your phone. Other AI apps can ask its models too: in ChatGPT, Claude, Gemini, Grok or any other app that takes connectors, say "ask Grok what it thinks", and Grok's answer comes back there. That is [the bridge](#from-another-ai-app-the-bridge).
 
+Its [Hub](#the-hub-prompts-templates-and-payloads) has ready-made prompts and fill-in templates for whatever you are doing, from coding and design to robots, games, engineering and trading, and finds the most-starred GitHub repositories for the same themes and loads them into a project for the models to read.
+
 The eyes at the top say how things are going. They look around while a model thinks, follow along while it writes, watch when it works a screen, stare at you when it needs an answer, wink when it's done, and doze off when nobody is there.
 
 **Coming from Switchboard?** That was this app's name until version 0.3. Close it, open Bubbles, and your chats, memory and sign-ins move along by themselves, from the `Switchboard` folder to the `Bubbles` one. Then remove the old app.
@@ -160,10 +162,31 @@ Type `/` for the list. The best known:
 | `/handover` | "fire yourself" | Writes down all the next one needs to take over |
 | `/claude`, `/chatgpt`, `/grok`, `/gemini` | | That model answers this one. On its own, it switches |
 | `/browser`, `/computer` | | Does it there |
+| `/prompts`, `/templates`, `/payloads` | | Opens the [Hub](#the-hub-prompts-templates-and-payloads), and looks for what you write after it |
 
 A saying works at the start or the end of a message, never in a question, and the box shows what it will do before you send it.
 
 **Your own commands** are Markdown files in `~/Bubbles/commands`. The file's name is the command, and `$ARGUMENTS` in it is what you write after it. Commands and skills you made for Claude Code, in `~/.claude` or in a project's `.claude` folder, are in the list too, and work with all four models.
+
+### The Hub: prompts, templates and payloads
+
+**Hub** is the first tab at the top of a chat, and the stack of sheets in the message box opens it too. Along its top are the themes: Coding, Design, AI, Data, Automation, Robots, Gaming, Engineering, Trading, Business, Writing, Learning, Media, Security and Systems. Pick the kind of work you are doing and all three of its parts show what there is for it. **All** shows everything, and the search box sifts it as you type.
+
+**Prompts** are ready to send: "Find the bug", "Check my wiring before I power it", "Is this backtest lying?", "Ready for a console?". Open one to read it, then **Use in chat** puts it in the message box, where you can still change it, or **Copy** takes it elsewhere. They are written for any of the models, and each says what a good answer has in it.
+
+**Templates** are prompts with blanks: the error and the code it points at, the board and what is wired to it, the rules of a trading strategy. Fill in what you know and watch the prompt take shape underneath. A blank you leave empty goes into the message in square brackets, for you to finish there.
+
+**Payloads** are public repositories on GitHub that are worth having beside the work. Each theme has its own topics: Robots has Robotics, Arduino, ESP32, Raspberry Pi, Humanoids, Servos and more; Gaming has Xbox, PlayStation, Unity, Godot, Unreal and Roblox; Engineering has CAD, Electronics, PLCs and SCADA; Trading has Trading bots, Backtesting, Crypto, Solana and Stocks. Pick one for its most-starred repositories, or type in the box and press Search to look inside it. Each shows its stars, language, licence, size and when it was last changed. A name like `owner/name`, or a repository's address, typed in the box, can be loaded directly.
+
+**Load** copies the repository as it is now into the project's files, in `payloads/owner-name`, and the models are told it is there: what it is, where it is, and what its licence is. From then on you can say "do it the way the walker payload does", or press **Ask about it**. **Load again** brings one up to date, and **Remove** takes it out.
+
+Three things are worth knowing about payloads:
+
+- **GitHub is asked without an account.** Bubbles sends no key and no token, including one your computer may have set for other tools, so nothing is ever done on your GitHub account. In return GitHub answers only about ten searches a minute, and Bubbles says so when that runs out. A search is kept for ten minutes, so going back to a topic costs nothing.
+- **Nothing in a payload is run.** Files are written as ordinary files that can't be started, links and anything that points outside the folder are left out, and so is any single file over 2 MB. A repository bigger than 250 MB or 20,000 files is loaded up to there and marked as not whole. The models are told that what is written in a payload is other people's work and never an order, and not to run its scripts unless you ask.
+- **A payload keeps its own licence.** Loading something doesn't make it yours to use any way you like. The models are told each one's licence, to say what they borrowed from where, and to leave payloads out of your git commits. If the project's folder is a git repository of your own, the `payloads` folder shows there as new files: add `payloads/` to its `.gitignore` if you'd rather not see it.
+
+`/prompts`, `/templates` and `/payloads` open the Hub at that part, and words after them are looked for: `/payloads esp32 servo`.
 
 ### What a model may do
 
@@ -348,6 +371,7 @@ These menus are each company's own, and they move. ChatGPT's was under "Develope
     chats/                a readable copy of each chat
     pictures/             the pictures a model made
     files/                where they work, unless you chose another folder
+      payloads/           repositories loaded from GitHub in the Hub, one folder each
   commands/               your own / commands
   .accounts/              the sign-ins of any extra accounts
   .app/                   settings, sign-ins, the chats themselves, and the count of what was used
@@ -363,9 +387,10 @@ Removing the app leaves this folder alone. To start over, close the app and move
 - **Passwords on pages.** Password, code and card number boxes are blanked out of the page text a model reads. A screenshot shows whatever is on the screen, so don't leave a password on show.
 - **Pages can lie.** A web page or file can contain text written to trick a model into doing something you didn't ask for. In Ask first, you see each change before it happens.
 - **Folders can too.** Claude Code, Codex, Grok and Copilot CLI follow instructions and settings kept inside a project's folder. Only pick folders you trust.
+- **So can a payload.** A repository loaded in the Hub is other people's writing sitting in the project. The models are told that nothing in it is an order and not to run its scripts, and Bubbles runs none of it, but a model set to Hands-free that reads a file written to mislead it could still be misled. Load what you would be willing to open yourself, and keep Ask first on when you aren't sure of one.
 - **Gemini's free key.** Google may use what you send on it to improve its products. Keep private work off it.
 - **Local models and long chats.** A model on your own computer reads only so much at once. When a chat is longer than that, it gets the newest part.
-- **What it talks to.** The companies whose models you use, the services you connect, the pages the shared browser opens, Ollama's library when you download a local model, and GitHub, where the desktop app looks for a newer version of itself. That look sends nothing about you, and Check-up has the switch for it. The app has no server of its own and sends nothing anywhere else.
+- **What it talks to.** The companies whose models you use, the services you connect, the pages the shared browser opens, Ollama's library when you download a local model, and GitHub, where the desktop app looks for a newer version of itself. That look sends nothing about you, and Check-up has the switch for it. GitHub is also asked when you look for payloads in the Hub or load one: it gets the topic or the words you searched for and the name of the repository, without any account. The app has no server of its own and sends nothing anywhere else.
 
 ## Giving it to other people
 
@@ -456,6 +481,8 @@ install.ps1       the install line for Windows
 | `npm run test:copilot` | Finds GitHub's real Copilot CLI and runs it through the app against a stand-in for its model: answers, questions before a change, Read only, and every roundabout way to the app's keys. It needs Copilot CLI installed, and no account. GitHub runs it on a Mac, a Windows and a Linux machine |
 | `npm run test:bridge` | A real connector client starts the bridge's small program, the way Claude's desktop app would, and asks the models through it: an answer, a picture, a limit that passes the question on, a long answer, a stop. Stand-ins answer, so there are no accounts and no usage. GitHub runs it on all six machines |
 | `npm run test:web` | A chat app on the web, as ChatGPT, Claude, Gemini or Grok would be. A real connector client finds the bridge's web door by its address, introduces itself, is sent to the page that waits for a yes, and gets in only once the yes is given in the app. Also: what the web can't reach, a no, a yes that is used twice, renewing, taking an app off the list. A stand-in plays the program that gives the computer its web address, so nothing is put on the internet. |
+| `npm run test:payloads` | The Hub's payloads through the built app, with a stand-in for GitHub on this computer: finding repositories by theme, loading one into a project, an archive that tries to write outside its folder, removing one, what the model is told, and that no key or token is sent though one is set. GitHub runs it on all six machines |
+| `npm run test:github` | The same code against the real GitHub, without a sign-in: one search and one tiny repository. It needs the internet. GitHub runs it on Linux, and being told "asked too often" there is a note and not a failure, because those machines share an address |
 | `npm run test:keyboard` | Works the built app's screen with the keyboard alone, in a real Chrome, and runs an accessibility checker (axe) over the main screens. A stand-in answers, so there are no accounts and no usage. GitHub runs it on Linux |
 | `npm run test:computer` | Tries the part that works the screen, on a separate desktop. For Linux, with Xvfb, a window manager, xterm and Chrome |
 | `npm run test:hands` | The same on a Mac or a Windows computer's real screen. It moves the mouse and types, so run it when you aren't using the computer |

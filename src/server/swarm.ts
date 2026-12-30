@@ -14,6 +14,7 @@ import type { Versions } from "./hub.ts";
 import { memoryForModel } from "./memory.ts";
 import { keepProblem } from "./problems.ts";
 import { instructions } from "./prompt.ts";
+import { payloadsForModel } from "./payloads.ts";
 import { getProject, heard, plainText, saveThread, versionsFolder, workFolder } from "./store.ts";
 import { checkJob, combineJob, compareJob, fixJob, helperInstructions, jobPrompt, makeJob, opinions, planJob } from "./swarmprompts.ts";
 import type { Piece } from "./swarmprompts.ts";
@@ -199,7 +200,7 @@ async function give(r: Run, a: Assignment): Promise<Message> {
         passing: true,
         helper: !a.hands,
         instructions: a.hands
-          ? instructions({ provider, project, mode: a.mode, folder: a.folder, memory, hands: thread.hands })
+          ? instructions({ provider, project, mode: a.mode, folder: a.folder, memory, hands: thread.hands, payloads: payloadsForModel(project).text })
           : helperInstructions({ provider, project, mode: a.mode, folder: a.folder, own: a.own === true, memory }),
         prompt: jobPrompt({ talk, text, job: a.job }),
         fullPrompt: jobPrompt({ talk, text, job: a.job }),

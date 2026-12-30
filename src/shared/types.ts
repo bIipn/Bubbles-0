@@ -217,6 +217,8 @@ export interface Seen {
   answer?: string;
   /** Fingerprint of the memory it was last given. */
   memory?: string;
+  /** Fingerprint of the payloads it was last told about. Missing when there were none. */
+  payloads?: string;
   cwd?: string;
 }
 

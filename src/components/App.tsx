@@ -17,6 +17,8 @@ import { Devices } from "./Devices";
 import { Eyes } from "./Eyes";
 import type { Moment, Mood } from "./Eyes";
 import { Files } from "./Files";
+import type { HubAsk } from "./PromptHub";
+import { PromptHub } from "./PromptHub";
 import { Memory } from "./Memory";
 import { COMPUTER_NAME, Screen } from "./Screen";
 import { Sidebar } from "./Sidebar";
@@ -28,8 +30,9 @@ import { Bigger, Close, Menu, Trash } from "./icons";
 import type { Talk } from "./useThread";
 import { useThread } from "./useThread";
 
-type Panel = "memory" | "screen" | "connections" | "files" | "activity" | "usage" | "bridge" | "accounts" | "phone" | "commands" | "checkup";
+type Panel = "hub" | "memory" | "screen" | "connections" | "files" | "activity" | "usage" | "bridge" | "accounts" | "phone" | "commands" | "checkup";
 const PANEL_NAME: Record<Panel, string> = {
+  hub: "Hub",
   memory: "Memory",
   screen: "Screen",
   connections: "Connections",
@@ -42,7 +45,7 @@ const PANEL_NAME: Record<Panel, string> = {
   commands: "Commands",
   checkup: "Check-up",
 };
-const TABS: Panel[] = ["memory", "screen", "connections", "files", "activity", "usage", "bridge"];
+const TABS: Panel[] = ["hub", "memory", "screen", "connections", "files", "activity", "usage", "bridge"];
 
 /** Which version of each model, and how hard it should think. */
 export type Picks = Partial<Record<ProviderId, { model: string; effort?: string }>>;
@@ -81,6 +84,8 @@ export function App() {
   const [big, setBig] = useState(false);
   const [own, setOwn] = useState<OwnCommand[]>([]);
   const [given, setGiven] = useState<{ text: string }>();
+  /** What a /prompts or /payloads command asked the Hub to show. */
+  const [hubAsk, setHubAsk] = useState<HubAsk>();
   const [moment, setMoment] = useState<Moment>();
   const [update, setUpdate] = useState<UpdateState>();
 
@@ -324,6 +329,14 @@ export function App() {
       case "stop":
         if (threadId) stop();
         break;
+      case "prompts":
+      case "templates":
+      case "payloads": {
+        const part = c.act;
+        setHubAsk((a) => ({ part, text: r.text, n: (a?.n ?? 0) + 1 }));
+        setPanel("hub");
+        break;
+      }
       case "browser":
       case "computer":
         // The computer is only handed over with its switch, which says what that means.
@@ -641,6 +654,8 @@ export function App() {
           onSend={send}
           onStop={() => stop()}
           onSetUp={() => setPanel("accounts")}
+          onHub={() => toggle("hub")}
+          hubOpen={panel === "hub"}
         />
       </main>
 
@@ -702,6 +717,18 @@ export function App() {
             {panel === "commands" && (
               <CommandList
                 own={own}
+                onUse={(text) => {
+                  setGiven({ text });
+                  if (innerWidth <= 1180) setPanel(undefined);
+                }}
+              />
+            )}
+            {panel === "hub" && (
+              <PromptHub
+                key={`${project.id} ${project.folder ?? ""}`}
+                project={project}
+                ask={hubAsk}
+                onFiles={() => setFilesChanged((n) => n + 1)}
                 onUse={(text) => {
                   setGiven({ text });
                   if (innerWidth <= 1180) setPanel(undefined);
